@@ -13,7 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class PublicApiTest extends IntegrationTest {
 
-    @Autowired MockMvc mvc;
+    @Autowired
+    MockMvc mvc;
 
     @Test
     void linksHideInactiveOnes() throws Exception {
@@ -29,5 +30,14 @@ class PublicApiTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.trace").doesNotExist())
                 .andExpect(jsonPath("$.code").value("invalid_input"));
+    }
+
+    @Test
+    void eventsHideDraftsAndInternalColumns() throws Exception {
+        mvc.perform(get("/api/events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].title", hasItem("Free Workshop")))
+                .andExpect(jsonPath("$[*].title", not(hasItem("Hidden Draft"))))
+                .andExpect(jsonPath("$[0].google_sheet_url").doesNotExist());
     }
 }
