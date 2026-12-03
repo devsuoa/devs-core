@@ -1,5 +1,6 @@
 package com.devsuoa.api.rsvp;
 
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,6 +24,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @RestController
 public class RsvpController {
@@ -145,10 +147,13 @@ public class RsvpController {
                     .query(Integer.class).single();
 
             if (seatsTaken + groupSize > event.maxAttendees()) {
-                throw ApiException.conflict("not_enough_spots", "There are not enough spots to accomodate your group.");
+                throw ApiException.conflict("not_enough_spots",
+                        "There are not enough spots to accommodate your group.");
             }
 
         }
+
+        checkAnswers(event.rsvpQuestions(), form.answers());
 
         jdbc.sql("""
                 insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers)
@@ -163,4 +168,71 @@ public class RsvpController {
 
     }
 
+    private static final int MAX_TEXT_ANSWER = 1000;
+
+    /**
+     * Checks the answers against the event's questions (see eventRsvpTypes.ts for
+     * their shape):
+     * required ones are answered, select answers are among the options, text isn't
+     * too long,
+     * and nothing is answered that wasn't asked.
+     */
+    private static void checkAnswers(JsonNode questions, JsonNode answers) {
+        if (answers == null || answers.isNull())
+            answers = JsonNodeFactory.instance.objectNode();
+        if (!answers.isObject())
+            throw invalidAnswers("Answers must be an object.");
+
+        Set<String> asked = new HashSet<>();
+        for (JsonNode q : questions) {
+            String id = q.path("id").asString();
+            String prompt = q.path("prompt").asString();
+            asked.add(id);
+
+            JsonNode answer = answers.path(id);
+            boolean blank = answer.isMissingNode() || answer.isNull()
+                    || (answer.isString() && answer.asString().isBlank())
+                    || (answer.isArray() && answer.isEmpty());
+            if (blank) {
+                if (q.path("required").asBoolean())
+                    throw invalidAnswers("Please answer: " + prompt);
+                continue;
+            }
+
+            Set<String> options = new HashSet<>();
+            q.path("options").forEach(o -> options.add(o.asString()));
+
+            switch (q.path("type").asString()) {
+                case "text" -> {
+                    if (!answer.isString() || answer.asString().length() > MAX_TEXT_ANSWER) {
+                        throw invalidAnswers("Your answer to \"" + prompt + "\" is too long.");
+                    }
+                }
+                case "single_select" -> {
+                    if (!answer.isString() || !options.contains(answer.asString())) {
+                        throw invalidAnswers("Pick one of the options for: " + prompt);
+                    }
+                }
+                case "multi_select" -> {
+                    if (!answer.isArray())
+                        throw invalidAnswers("Pick from the options for: " + prompt);
+                    for (JsonNode choice : answer) {
+                        if (!choice.isString() || !options.contains(choice.asString())) {
+                            throw invalidAnswers("Pick from the options for: " + prompt);
+                        }
+                    }
+                }
+                default -> throw new IllegalStateException("Unknown RSVP question type: " + q.path("type"));
+            }
+        }
+
+        for (String id : answers.propertyNames()) {
+            if (!asked.contains(id))
+                throw invalidAnswers("That answer doesn't match a question on this event.");
+        }
+    }
+
+    private static ApiException invalidAnswers(String message) {
+        return ApiException.badRequest("invalid_answers", message);
+    }
 }
