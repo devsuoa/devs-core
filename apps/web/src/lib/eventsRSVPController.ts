@@ -1,3 +1,4 @@
+import { api, ApiError } from "./api";
 import { supabase } from "./supabase";
 
 export class NotMemberError extends Error {
@@ -225,36 +226,33 @@ export async function startPaidEventCheckout(payload: RSVPSubmissionPayload) {
 }
 
 export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
-  await assertCanSubmitRSVP(payload);
-  const normalizedGroupEmails = normalizeEmails(payload.leaderEmail, payload.groupEmails);
-
-  const { error } = await supabase.from("events_rsvp").insert({
-    event_id: payload.eventId,
-    email: payload.leaderEmail.trim().toLowerCase(),
-    dietary_requirements: payload.dietaryRequirements || null,
-    group_emails: normalizedGroupEmails,
-    rsvp_answers: payload.answers ?? {},
-    payment_method: payload.paymentMethod ?? null,
-    bank_payment_proof_path: payload.bankPaymentProofPath ?? null,
-  });
-
-  if (error) {
-    // Prevent duplicate RSVPs
-    if (error.code === "23505") {
-      throw new AlreadyRSVPedError();
+  try {
+    await api(`/api/events/${payload.eventId}/rsvps`, {
+      method: "POST",
+      body: {
+        leader_email: payload.leaderEmail.trim(),
+        group_emails: payload.groupEmails.map((email) => email.trim()).filter(Boolean),
+        dietary_requirements: payload.dietaryRequirements || null,
+        answers: payload.answers ?? {},
+      },
+    });
+  } catch (err) {
+    // Turn the API's error codes into the errors GenericRSVPDialog shows messages for.
+    if (err instanceof ApiError) {
+      switch (err.code) {
+        case "not_a_member":
+          throw new NotMemberError();
+        case "already_rsvped":
+          throw new AlreadyRSVPedError();
+        case "not_enough_spots":
+          throw new EventFullError();
+        case "group_rsvp_disabled":
+          throw new GroupRSVPDisabledError();
+        case "group_too_large":
+          throw new GroupRSVPSizeExceededError();
+      }
     }
-
-    const message = error.message?.toLowerCase() ?? "";
-    if (message.includes("event is full")) {
-      throw new EventFullError();
-    }
-    if (message.includes("group rsvp is not enabled")) {
-      throw new GroupRSVPDisabledError();
-    }
-    if (message.includes("group rsvp size exceeds configured max")) {
-      throw new GroupRSVPSizeExceededError();
-    }
-
-    throw error;
+    // Anything else (e.g. invalid_answers) keeps the API's readable message.
+    throw err;
   }
 }
