@@ -1,22 +1,26 @@
 package com.devsuoa.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.devsuoa.api.storage.BlobStore;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * POST /api/events/{id}/rsvps (free RSVPs).
+ * POST /api/events/{id}/rsvps (free RSVPs) and /rsvps/bank-transfer.
  *
  * <p>All tests share one database and can run in any order, so each person/event pair that
- * actually gets saved is used by one test only: Kiri on the free workshop, Tane on the tiny meetup.
+ * actually gets saved is used by one test only: Kiri on the free workshop and the paid hackathon,
+ * Tane on the tiny meetup.
  */
 class RsvpApiTest extends IntegrationTest {
 
@@ -128,5 +132,60 @@ class RsvpApiTest extends IntegrationTest {
                 """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_input"));
+    }
+
+    // ---- Bank transfer: POST /api/events/{id}/rsvps/bank-transfer ----
+
+    /** The first bytes of every PNG, which is all ImageFile looks at. */
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 0};
+
+    private ResultActions bankTransfer(UUID event, String rsvp, byte[] proof) throws Exception {
+        return mvc.perform(multipart("/api/events/" + event + "/rsvps/bank-transfer")
+                .file(new MockMultipartFile("rsvp", "", MediaType.APPLICATION_JSON_VALUE, rsvp.getBytes()))
+                .file(new MockMultipartFile("proof", "proof.png", "image/png", proof)));
+    }
+
+    @Test
+    void savesABankTransferRsvpWithItsProof() throws Exception {
+        bankTransfer(PAID_EVENT, """
+                {"leader_email": "kiri@example.test"}
+                """, PNG)
+                .andExpect(status().isCreated());
+
+        String where = " from public.events_rsvp where event_id = '" + PAID_EVENT + "' and email = 'kiri@example.test'";
+        assertThat(sql("select payment_method" + where, String.class)).isEqualTo("bank_transfer");
+        String path = sql("select bank_payment_proof_path" + where, String.class);
+        assertThat(path).startsWith("events/payments/" + PAID_EVENT + "/").endsWith(".png");
+        assertThat(storageDir.resolve(BlobStore.PAYMENT_PROOFS).resolve(path)).exists();
+    }
+
+    @Test
+    void refusesBankTransfersForEventsWithoutThem() throws Exception {
+        bankTransfer(FREE_EVENT, """
+                {"leader_email": "tane@example.test", "answers": {"level": "Some"}}
+                """, PNG)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("bank_transfer_unavailable"));
+    }
+
+    @Test
+    void refusesProofsThatAreNotImages() throws Exception {
+        bankTransfer(PAID_EVENT, """
+                {"leader_email": "tane@example.test"}
+                """, "not an image".getBytes())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("unsupported_image"));
+
+        assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + PAID_EVENT
+                + "' and email = 'tane@example.test'", Long.class)).isZero();
+    }
+
+    @Test
+    void bankTransfersRunTheSameRsvpChecks() throws Exception {
+        bankTransfer(PAID_EVENT, """
+                {"leader_email": "nobody@example.test"}
+                """, PNG)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("not_a_member"));
     }
 }

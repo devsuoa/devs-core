@@ -6,18 +6,23 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.devsuoa.api.auth.ActorContext;
 import com.devsuoa.api.common.ApiException;
 import com.devsuoa.api.common.Json;
+import com.devsuoa.api.storage.BlobStore;
+import com.devsuoa.api.storage.ImageFile;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -31,11 +36,13 @@ public class RsvpController {
     private final JdbcClient jdbc;
     private final Json json;
     private final ActorContext actor;
+    private final BlobStore store;
 
-    public RsvpController(JdbcClient jdbc, Json json, ActorContext actor) {
+    public RsvpController(JdbcClient jdbc, Json json, ActorContext actor, BlobStore store) {
         this.jdbc = jdbc;
         this.json = json;
         this.actor = actor;
+        this.store = store;
     }
 
     public record RsvpForm(
@@ -51,13 +58,14 @@ public class RsvpController {
             boolean groupRsvpEnabled,
             Integer groupRsvpMaxEmails,
             Integer maxAttendees,
-            JsonNode rsvpQuestions) {
+            JsonNode rsvpQuestions,
+            boolean bankTransferEnabled) {
     }
 
     /** The settings that decide whether an RSVP is allowed. */
     private static final String SELECT = """
             select coalesce(is_active, false) as is_active, payment_enabled, group_rsvp_enabled,
-                   group_rsvp_max_emails, max_attendees, rsvp_questions::text as rsvp_questions
+                   group_rsvp_max_emails, max_attendees, rsvp_questions::text as rsvp_questions, bank_transfer_enabled
             from public.events
             where id = :id
             """;
@@ -77,7 +85,8 @@ public class RsvpController {
                         rs.getBoolean("group_rsvp_enabled"),
                         rs.getObject("group_rsvp_max_emails", Integer.class),
                         rs.getObject("max_attendees", Integer.class),
-                        json.parse(rs.getString("rsvp_questions"))))
+                        json.parse(rs.getString("rsvp_questions")),
+                        rs.getBoolean("bank_transfer_enabled")))
                 .optional()
                 .orElseThrow(() -> ApiException.notFound("Event"));
 
@@ -103,6 +112,56 @@ public class RsvpController {
                 .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
                 .update();
 
+    }
+
+    @PostMapping(path = "/api/events/{eventId}/rsvps/bank-transfer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    void bankTransfer(@PathVariable UUID eventId,
+            @Valid @RequestPart("rsvp") RsvpForm form,
+            @RequestPart("proof") MultipartFile proof) {
+        actor.bind();
+
+        EventRules event = jdbc.sql(SELECT)
+                .param("id", eventId)
+                .query((rs, row) -> new EventRules(
+                        rs.getBoolean("is_active"),
+                        rs.getBoolean("payment_enabled"),
+                        rs.getBoolean("group_rsvp_enabled"),
+                        rs.getObject("group_rsvp_max_emails", Integer.class),
+                        rs.getObject("max_attendees", Integer.class),
+                        json.parse(rs.getString("rsvp_questions")),
+                        rs.getBoolean("bank_transfer_enabled")))
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("Event"));
+
+        if (!event.isActive()) {
+            throw ApiException.notFound("Event");
+        }
+
+        if (!event.paymentEnabled() || !event.bankTransferEnabled()) {
+            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
+        }
+
+        List<String> cleanedEmails = checkRsvp(eventId, form, event);
+        String leader = cleanedEmails.get(0);
+
+        ImageFile image = ImageFile.from(proof);
+        String path = "events/payments/" + eventId + "/" + image.randomName();
+        store.put(BlobStore.PAYMENT_PROOFS, path, image.bytes(), image.contentType());
+
+        jdbc.sql(
+                """
+                            insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers, payment_method, bank_payment_proof_path)
+                            values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb), 'bank_transfer', :bank_payment_proof_path)
+                        """)
+                .param("eventId", eventId)
+                .param("email", leader)
+                .param("dietary", form.dietaryRequirements())
+                .param("groupEmails", json.write(cleanedEmails))
+                .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
+                .param("bank_payment_proof_path", path)
+                .update();
     }
 
     private List<String> checkRsvp(UUID eventId, RsvpForm form, EventRules event) {
