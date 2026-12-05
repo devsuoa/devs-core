@@ -89,6 +89,23 @@ public class RsvpController {
             throw ApiException.badRequest("payment_required", "This event requires a payment.");
         }
 
+        List<String> cleanedEmails = checkRsvp(eventId, form, event);
+        String leader = cleanedEmails.get(0);
+
+        jdbc.sql("""
+                insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers)
+                values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb))
+                """)
+                .param("eventId", eventId)
+                .param("email", leader)
+                .param("dietary", form.dietaryRequirements())
+                .param("groupEmails", json.write(cleanedEmails))
+                .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
+                .update();
+
+    }
+
+    private List<String> checkRsvp(UUID eventId, RsvpForm form, EventRules event) {
         String leader = form.leaderEmail().trim().toLowerCase();
 
         Set<String> notCleanedEmails = new LinkedHashSet<>();
@@ -155,17 +172,7 @@ public class RsvpController {
 
         checkAnswers(event.rsvpQuestions(), form.answers());
 
-        jdbc.sql("""
-                insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers)
-                values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb))
-                """)
-                .param("eventId", eventId)
-                .param("email", leader)
-                .param("dietary", form.dietaryRequirements())
-                .param("groupEmails", json.write(cleanedEmails))
-                .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
-                .update();
-
+        return cleanedEmails;
     }
 
     private static final int MAX_TEXT_ANSWER = 1000;
