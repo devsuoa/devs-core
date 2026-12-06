@@ -79,6 +79,9 @@ public class MarketingController {
         timeouts.setConnectTimeout(Duration.ofSeconds(5));
         timeouts.setReadTimeout(Duration.ofSeconds(10));
         this.sheet = builder.clone().requestFactory(timeouts).build();
+        if (appsScriptUrl == null || appsScriptUrl.isBlank()) {
+            log.info("MARKETING_APPS_SCRIPT_URL is not set: marketing requests are saved but not sent to the Google Sheet");
+        }
     }
 
     @PostMapping("/api/admin/marketing-requests")

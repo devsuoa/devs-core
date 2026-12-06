@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
-import { TIME_OPTIONS, useMarketingPortal } from "../../lib/marketingPortalController";
+import { MAX_LENGTH, TIME_OPTIONS, useMarketingPortal } from "../../lib/marketingPortalController";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 
 /**
@@ -165,6 +165,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <input
                         id="eventName"
+                        maxLength={MAX_LENGTH.name}
                         type="text"
                         value={eventName}
                         onChange={(e) => setEventName(e.target.value)}
@@ -237,6 +238,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <input
                         id="eventLocation"
+                        maxLength={MAX_LENGTH.location}
                         type="text"
                         value={eventLocation}
                         onChange={(e) => setEventLocation(e.target.value)}
@@ -253,6 +255,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <input
                         id="eventDescription"
+                        maxLength={MAX_LENGTH.text}
                         type="text"
                         value={eventDescription}
                         onChange={(e) => setEventDescription(e.target.value)}
@@ -273,6 +276,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <input
                         id="sponsorName"
+                        maxLength={MAX_LENGTH.name}
                         type="text"
                         value={sponsorName}
                         onChange={(e) => setSponsorName(e.target.value)}
@@ -304,6 +308,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <input
                         id="sponsorshipEventName"
+                        maxLength={MAX_LENGTH.name}
                         type="text"
                         value={sponsorshipEventName}
                         onChange={(e) => setSponsorshipEventName(e.target.value)}
@@ -319,6 +324,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <textarea
                         id="sponsorshipLinks"
+                        maxLength={MAX_LENGTH.links}
                         value={sponsorshipLinks}
                         onChange={(e) => setSponsorshipLinks(e.target.value)}
                         className="pixel-input w-full min-h-[100px] resize-y"
@@ -338,6 +344,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <textarea
                         id="marketingDescription"
+                        maxLength={MAX_LENGTH.text}
                         value={marketingDescription}
                         onChange={(e) => setMarketingDescription(e.target.value)}
                         className="pixel-input w-full min-h-[100px] resize-y"
@@ -350,6 +357,7 @@ const MarketingPortal: React.FC = () => {
                       </label>
                       <textarea
                         id="preWrittenCaptions"
+                        maxLength={MAX_LENGTH.text}
                         value={preWrittenCaptions}
                         onChange={(e) => setPreWrittenCaptions(e.target.value)}
                         className="pixel-input w-full min-h-[100px] resize-y"

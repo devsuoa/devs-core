@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "./api";
 import { showSiteToast } from "../components/SiteToast";
@@ -43,6 +43,30 @@ export const TIME_OPTIONS: TimeOption[] = Array.from({ length: 24 * 4 }, (_, i) 
   const value = `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
   return { value, label: formatTime(value) };
 });
+
+/** The API's longest allowed value per field (see MarketingController). Used as each input's maxLength. */
+export const MAX_LENGTH = {
+  name: 200,
+  location: 300,
+  links: 5000,
+  text: 10_000,
+} as const;
+
+/** Form labels for the field names the API reports in a 400's `fields`. */
+const FIELD_LABELS: Record<string, string> = {
+  postType: "post type",
+  eventName: "Name of the Event",
+  eventDate: "Date of Event",
+  eventTime: "Time of Event",
+  eventLocation: "Location of Event",
+  eventDescription: "Description of Event",
+  sponsorName: "Name of the Sponsor",
+  sponsorshipPostDate: "Date it needs to be posted by",
+  sponsorshipEventName: "Name of the Sponsorship Event",
+  sponsorshipLinks: "Related Hyperlinks",
+  marketingDescription: "Description",
+  preWrittenCaptions: "Pre written captions",
+};
 
 export interface MarketingFormState {
   postType: "event" | "sponsorship" | "";
@@ -147,7 +171,10 @@ export async function handleMarketingSubmit(
   } catch (error) {
     // Keep everything the user typed so they can try again.
     if (error instanceof ApiError) {
-      showSiteToast(error.message, { variant: "error" });
+      const badFields = Object.keys(error.fields ?? {}).map((f) => FIELD_LABELS[f] ?? f);
+      showSiteToast(badFields.length ? `Please check: ${badFields.join(", ")}.` : error.message, {
+        variant: "error",
+      });
       if (error.status === 401) onUnauthorized();
     } else {
       showSiteToast("Couldn't reach the server. Check your connection and try again.", {
@@ -176,6 +203,9 @@ export function useMarketingPortal() {
   const [postType, setPostType] = useState<"event" | "sponsorship" | "">("");
   const [showDialog, setShowDialog] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // State only updates on the next render, so quick repeat clicks would all see `false`.
+  // The ref changes at once, so only the first click sends.
+  const submittingRef = useRef(false);
 
   // Event fields
   const [eventName, setEventName] = useState("");
@@ -207,7 +237,9 @@ export function useMarketingPortal() {
     : TIME_OPTIONS;
 
   const handleSubmit = async (e: React.FormEvent) => {
-    if (isSubmitting) return;
+    e.preventDefault(); // also for ignored repeat clicks, or the browser would reload the page
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       await handleMarketingSubmit(
@@ -247,6 +279,7 @@ export function useMarketingPortal() {
         () => navigate("/admin/login"),
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };

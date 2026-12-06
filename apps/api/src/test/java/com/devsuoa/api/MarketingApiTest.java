@@ -112,6 +112,130 @@ class MarketingApiTest extends IntegrationTest {
         assertThat(sql("select label " + task, String.class)).isEqualTo("sponsorship");
     }
 
+    // ---- Edge cases ----
+
+    static long requestCount() {
+        return sql("select count(*) from public.marketing_requests", Long.class);
+    }
+
+    @Test
+    void rejectedRequestsSaveNothing() throws Exception {
+        long before = requestCount();
+        long tasksBefore = sql("select count(*) from public.tasks", Long.class);
+        submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":\"not-a-date\"}").andExpect(status().isBadRequest());
+        submit(ADMIN, "{\"post_type\":\"sponsorship\"}").andExpect(status().isBadRequest());
+        submit(PLAIN_USER, event("Sneaky", "2027-03-01")).andExpect(status().isForbidden());
+        assertThat(requestCount()).isEqualTo(before);
+        assertThat(sql("select count(*) from public.tasks", Long.class)).isEqualTo(tasksBefore);
+    }
+
+    @Test
+    void badBodiesAre400sNot500s() throws Exception {
+        submit(ADMIN, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_input"));
+        submit(ADMIN, "{\"event_date\":\"2027-03-01\"}").andExpect(status().isBadRequest());
+        submit(ADMIN, "{not json").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_input"));
+        submit(ADMIN, "").andExpect(status().isBadRequest());
+        submit(ADMIN, "{\"post_type\":\"EVENT\",\"event_date\":\"2027-03-01\"}").andExpect(status().isBadRequest());
+        submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":12345}").andExpect(status().isBadRequest());
+        mvc.perform(post(PATH).header("Authorization", bearer(ADMIN)).contentType(MediaType.TEXT_PLAIN).content("hello"))
+                .andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    void datesMustBeRealCalendarDates() throws Exception {
+        for (String bad : new String[] {"2027-02-30", "2027-13-01", "27-03-01", "2027/03/01", "2027-03-01T10:00"}) {
+            submit(ADMIN, event("Bad date", bad))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_date"));
+        }
+        submit(ADMIN, event("Blank date", "   "))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("date_required"));
+        submit(ADMIN, event("Leap day", "2028-02-29")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void lengthLimitsAcceptTheMaximumAndRejectOneMore() throws Exception {
+        String[][] limits = {
+            {"event_name", "200"}, {"event_time", "100"}, {"event_location", "300"},
+            {"event_description", "10000"}, {"marketing_description", "10000"}, {"pre_written_captions", "10000"},
+        };
+        for (String[] l : limits) {
+            int max = Integer.parseInt(l[1]);
+            submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":\"2027-03-01\",\"" + l[0] + "\":\"" + "a".repeat(max) + "\"}")
+                    .andExpect(status().isCreated());
+            submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":\"2027-03-01\",\"" + l[0] + "\":\"" + "a".repeat(max + 1) + "\"}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_input"));
+        }
+        String sponsor = "{\"post_type\":\"sponsorship\",\"sponsorship_post_date\":\"2027-03-01\",";
+        submit(ADMIN, sponsor + "\"sponsorship_links\":\"" + "a".repeat(5000) + "\"}").andExpect(status().isCreated());
+        submit(ADMIN, sponsor + "\"sponsorship_links\":\"" + "a".repeat(5001) + "\"}").andExpect(status().isBadRequest());
+        submit(ADMIN, sponsor + "\"sponsorship_event_name\":\"" + "a".repeat(201) + "\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void responseUsesSnakeCaseKeys() throws Exception {
+        submit(ADMIN, event("Keys", "2027-03-01"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isString())
+                .andExpect(jsonPath("$.task_id").isString())
+                .andExpect(jsonPath("$.sheet_updated").isBoolean());
+    }
+
+    @Test
+    void eventRequestsDropSponsorshipFields() throws Exception {
+        String body = submit(ADMIN, """
+                {"post_type":"event","event_name":"Mixed","event_date":"2027-03-01",
+                 "sponsor_name":"Should go","sponsorship_post_date":"2027-03-05","sponsorship_links":"x"}""")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String row = "from public.marketing_requests where id = '" + field(body, "id") + "'";
+        assertThat(sql("select sponsor_name is null and sponsorship_post_date is null and sponsorship_links is null " + row,
+                Boolean.class)).isTrue();
+        assertThat(sql("select due_date::text from public.tasks where id = '" + field(body, "task_id") + "'", String.class))
+                .isEqualTo("2027-03-01");
+    }
+
+    @Test
+    void unicodeAndSymbolsAreStoredAsTyped() throws Exception {
+        String name = "Kōrero & Kai 🍕 \\\"quotes\\\" <b>tags</b>";
+        String body = submit(ADMIN, event(name, "2027-03-01"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(sql("select event_name from public.marketing_requests where id = '" + field(body, "id") + "'", String.class))
+                .isEqualTo("Kōrero & Kai 🍕 \"quotes\" <b>tags</b>");
+        assertThat(sql("select name from public.tasks where id = '" + field(body, "task_id") + "'", String.class))
+                .isEqualTo("Marketing: Kōrero & Kai 🍕 \"quotes\" <b>tags</b>");
+    }
+
+    @Test
+    void blankNamesGetAFallbackTaskName() throws Exception {
+        String event = submit(ADMIN, event("   ", "2027-03-01")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(sql("select name from public.tasks where id = '" + field(event, "task_id") + "'", String.class))
+                .isEqualTo("Marketing: Event");
+        String sponsor = submit(ADMIN, "{\"post_type\":\"sponsorship\",\"sponsorship_post_date\":\"2027-03-01\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(sql("select name from public.tasks where id = '" + field(sponsor, "task_id") + "'", String.class))
+                .isEqualTo("Sponsor post: Sponsor");
+    }
+
+    @Test
+    void archivedTasksDontAffectWhereTheNewTaskGoes() throws Exception {
+        sql("insert into public.tasks (id, name, label, status, team, \"order\", archived) "
+                + "values ('mkt-archived-high', 'Old', 'event', 'todo', 'marketing', 99999, true) returning 1", Integer.class);
+        String body = submit(ADMIN, event("After archived", "2027-03-01")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(sql("select \"order\" from public.tasks where id = '" + field(body, "task_id") + "'", Integer.class))
+                .isLessThan(99999);
+    }
+
+    @Test
+    void eachSubmitMakesExactlyOneRequestAndOneTask() throws Exception {
+        long before = requestCount();
+        long tasksBefore = sql("select count(*) from public.tasks where team = 'marketing'", Long.class);
+        submit(ADMIN, event("One", "2027-03-01")).andExpect(status().isCreated());
+        submit(ADMIN, event("Two", "2027-03-01")).andExpect(status().isCreated());
+        assertThat(requestCount()).isEqualTo(before + 2);
+        assertThat(sql("select count(*) from public.tasks where team = 'marketing'", Long.class)).isEqualTo(tasksBefore + 2);
+    }
+
     static String field(String json, String name) {
         return json.replaceAll(".*\"" + name + "\":\"([^\"]+)\".*", "$1");
     }
