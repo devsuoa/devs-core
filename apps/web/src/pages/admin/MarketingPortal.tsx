@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
-import { useMarketingPortal } from "../../lib/marketingPortalController";
+import { TIME_OPTIONS, useMarketingPortal } from "../../lib/marketingPortalController";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 
 /**
@@ -19,31 +19,28 @@ const MarketingPortal: React.FC = () => {
     showDialog,
     eventName,
     eventDate,
-    eventTime,
+    eventStartTime,
+    eventEndTime,
+    endTimeOptions,
     eventLocation,
     eventDescription,
-    eventSuggestions,
     sponsorName,
-    sponsorshipEmailDate,
     sponsorshipPostDate,
     sponsorshipEventName,
     sponsorshipLinks,
-    sponsorshipDescription,
     marketingDescription,
     preWrittenCaptions,
     setPostType,
     setEventName,
     setEventDate,
-    setEventTime,
+    setEventStartTime,
+    setEventEndTime,
     setEventLocation,
     setEventDescription,
-    setEventSuggestions,
     setSponsorName,
-    setSponsorshipEmailDate,
     setSponsorshipPostDate,
     setSponsorshipEventName,
     setSponsorshipLinks,
-    setSponsorshipDescription,
     setMarketingDescription,
     setPreWrittenCaptions,
     handleSubmit,
@@ -192,18 +189,46 @@ const MarketingPortal: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor="eventTime" className="block mb-4">
+                      <label htmlFor="eventStartTime" className="block mb-4">
                         Time of Event<span className="text-red-400">*</span>
                       </label>
-                      <input
-                        id="eventTime"
-                        type="text"
-                        value={eventTime}
-                        onChange={(e) => setEventTime(e.target.value)}
-                        className="pixel-input w-full"
-                        placeholder="Example: 6pm - 8pm"
-                        required
-                      />
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <select
+                          id="eventStartTime"
+                          aria-label="Start time"
+                          value={eventStartTime}
+                          onChange={(e) => setEventStartTime(e.target.value)}
+                          className="pixel-input w-full sm:flex-1"
+                          required
+                        >
+                          <option value="" disabled>
+                            Start time
+                          </option>
+                          {TIME_OPTIONS.map((t) => (
+                            <option key={t.value} value={t.value}>
+                              {t.label}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-white/70 text-center">to</span>
+                        <select
+                          id="eventEndTime"
+                          aria-label="End time"
+                          value={eventEndTime}
+                          onChange={(e) => setEventEndTime(e.target.value)}
+                          className="pixel-input w-full sm:flex-1"
+                          required
+                        >
+                          <option value="" disabled>
+                            End time
+                          </option>
+                          {endTimeOptions.map((t) => (
+                            <option key={t.value} value={t.value}>
+                              {t.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <div>
@@ -235,19 +260,6 @@ const MarketingPortal: React.FC = () => {
                         required
                       />
                     </div>
-
-                    <div>
-                      <label htmlFor="eventSuggestions" className="block mb-4">
-                        Any suggestions?
-                      </label>
-                      <input
-                        id="eventSuggestions"
-                        type="text"
-                        value={eventSuggestions}
-                        onChange={(e) => setEventSuggestions(e.target.value)}
-                        className="pixel-input w-full"
-                      />
-                    </div>
                   </div>
                 )}
 
@@ -271,23 +283,9 @@ const MarketingPortal: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor="sponsorshipEmailDate" className="block mb-4">
-                        Sponsorship Email Request Received On
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="sponsorshipEmailDate"
-                        type="date"
-                        value={sponsorshipEmailDate}
-                        onChange={(e) => setSponsorshipEmailDate(e.target.value)}
-                        className="pixel-input w-full"
-                        required
-                      />
-                    </div>
-
-                    <div>
                       <label htmlFor="sponsorshipPostDate" className="block mb-4">
                         Date it needs to be posted by?
+                        <span className="text-red-400">*</span>
                       </label>
                       <input
                         id="sponsorshipPostDate"
@@ -295,6 +293,7 @@ const MarketingPortal: React.FC = () => {
                         value={sponsorshipPostDate}
                         onChange={(e) => setSponsorshipPostDate(e.target.value)}
                         className="pixel-input w-full"
+                        required
                       />
                     </div>
 
@@ -327,20 +326,6 @@ const MarketingPortal: React.FC = () => {
                         required
                       />
                     </div>
-
-                    <div>
-                      <label htmlFor="sponsorshipDescription" className="block mb-4">
-                        Description of the Sponsorship
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <textarea
-                        id="sponsorshipDescription"
-                        value={sponsorshipDescription}
-                        onChange={(e) => setSponsorshipDescription(e.target.value)}
-                        className="pixel-input w-full min-h-[100px] resize-y"
-                        required
-                      />
-                    </div>
                   </div>
                 )}
 
@@ -349,7 +334,7 @@ const MarketingPortal: React.FC = () => {
                   <div className="space-y-8 sm:space-y-10 mt-8 sm:mt-10">
                     <div>
                       <label htmlFor="marketingDescription" className="block mb-4">
-                        Description/Purpose of Marketing
+                        Description
                       </label>
                       <textarea
                         id="marketingDescription"

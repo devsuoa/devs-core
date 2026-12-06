@@ -1,31 +1,48 @@
 import React, { useState, useEffect } from "react";
-import { supabase } from "./supabase";
+import { useNavigate } from "react-router-dom";
+import { api, ApiError } from "./api";
+import { showSiteToast } from "../components/SiteToast";
 
-// Apps Script URL which handles the form submission to Google Sheets
-// Google sheets handles email automations, everything else goes to tasks
-const APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbz2__ivp8VWFCQZg5WaB-b3QDmxO5fWavFvmodkk7kstYzmKaCEymmIhzlKXF_ofxM3/exec";
-
-export interface MarketingFormData {
-  postType: "event" | "sponsorship" | "";
+/**
+ * Body for POST /api/admin/marketing-requests. The API saves the request, adds a marketing task
+ * and forwards it to the marketing Google Sheet (whose URL lives only on the server).
+ * Only the chosen post type's fields are sent. Dates are YYYY-MM-DD strings.
+ */
+export type MarketingRequestBody = {
+  post_type: "event" | "sponsorship";
+  marketing_description: string;
+  pre_written_captions: string;
   // Event fields
-  eventName?: string;
-  eventDate?: string;
-  eventTime?: string;
-  eventLocation?: string;
-  eventDescription?: string;
-  eventSuggestions?: string;
+  event_name?: string;
+  event_date?: string;
+  /** e.g. "6:00pm - 8:00pm", built from the start and end time menus. */
+  event_time?: string;
+  event_location?: string;
+  event_description?: string;
   // Sponsorship fields
-  sponsorName?: string;
-  sponsorshipEmailDate?: string;
-  sponsorshipPostDate?: string;
-  sponsorshipEventName?: string;
-  sponsorshipLinks?: string;
-  sponsorshipDescription?: string;
-  // Common fields
-  marketingDescription?: string;
-  preWrittenCaptions?: string;
+  sponsor_name?: string;
+  sponsorship_post_date?: string;
+  sponsorship_event_name?: string;
+  sponsorship_links?: string;
+};
+
+type MarketingRequestCreated = { id: string; task_id: string; sheet_updated: boolean };
+
+export type TimeOption = { value: string; label: string };
+
+/** "18:15" → "6:15pm". */
+export function formatTime(value: string): string {
+  const [h, m] = value.split(":").map(Number);
+  const suffix = h < 12 ? "am" : "pm";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}:${String(m).padStart(2, "0")}${suffix}`;
 }
+
+/** Every 15 minutes of the day, as "HH:MM" values (which sort as strings) with readable labels. */
+export const TIME_OPTIONS: TimeOption[] = Array.from({ length: 24 * 4 }, (_, i) => {
+  const value = `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
+  return { value, label: formatTime(value) };
+});
 
 export interface MarketingFormState {
   postType: "event" | "sponsorship" | "";
@@ -33,17 +50,15 @@ export interface MarketingFormState {
   // Event fields
   eventName: string;
   eventDate: string;
-  eventTime: string;
+  eventStartTime: string;
+  eventEndTime: string;
   eventLocation: string;
   eventDescription: string;
-  eventSuggestions: string;
   // Sponsorship fields
   sponsorName: string;
-  sponsorshipEmailDate: string;
   sponsorshipPostDate: string;
   sponsorshipEventName: string;
   sponsorshipLinks: string;
-  sponsorshipDescription: string;
   // Common fields
   marketingDescription: string;
   preWrittenCaptions: string;
@@ -54,171 +69,101 @@ export interface MarketingFormSetters {
   setShowDialog: (value: boolean) => void;
   setEventName: (value: string) => void;
   setEventDate: (value: string) => void;
-  setEventTime: (value: string) => void;
+  setEventStartTime: (value: string) => void;
+  setEventEndTime: (value: string) => void;
   setEventLocation: (value: string) => void;
   setEventDescription: (value: string) => void;
-  setEventSuggestions: (value: string) => void;
   setSponsorName: (value: string) => void;
-  setSponsorshipEmailDate: (value: string) => void;
   setSponsorshipPostDate: (value: string) => void;
   setSponsorshipEventName: (value: string) => void;
   setSponsorshipLinks: (value: string) => void;
-  setSponsorshipDescription: (value: string) => void;
   setMarketingDescription: (value: string) => void;
   setPreWrittenCaptions: (value: string) => void;
 }
 
-async function submitToGoogle(formData: MarketingFormData): Promise<void> {
-  try {
-    console.log("Submitting to Google Spreadsheet:", formData);
-
-    // use the Apps Script to handle sheets manipulation
-    await fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(formData),
-    });
-
-    console.log("Form submitted to Google Spreadsheet successfully");
-  } catch (error) {
-    console.error("Error submitting to Google Spreadsheet:", error);
-    throw error;
-  }
+export function buildMarketingRequestBody(state: MarketingFormState): MarketingRequestBody | null {
+  if (!state.postType) return null;
+  return {
+    post_type: state.postType,
+    ...(state.postType === "event" && {
+      event_name: state.eventName,
+      event_date: state.eventDate,
+      event_time: `${formatTime(state.eventStartTime)} - ${formatTime(state.eventEndTime)}`,
+      event_location: state.eventLocation,
+      event_description: state.eventDescription,
+    }),
+    ...(state.postType === "sponsorship" && {
+      sponsor_name: state.sponsorName,
+      sponsorship_post_date: state.sponsorshipPostDate,
+      sponsorship_event_name: state.sponsorshipEventName,
+      sponsorship_links: state.sponsorshipLinks,
+    }),
+    marketing_description: state.marketingDescription,
+    pre_written_captions: state.preWrittenCaptions,
+  };
 }
 
-async function submitToSupabase(formData: MarketingFormData): Promise<void> {
-  try {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError) throw authError;
-    if (!user) throw new Error("Not authenticated");
-
-    if (!formData.postType) {
-      throw new Error("postType is required");
-    }
-
-    const { error } = await supabase.from("marketing_requests").insert({
-      post_type: formData.postType,
-
-      // Event fields
-      event_name: formData.eventName ?? null,
-      event_date: formData.eventDate ? formData.eventDate : null,
-      event_time: formData.eventTime ?? null,
-      event_location: formData.eventLocation ?? null,
-      event_description: formData.eventDescription ?? null,
-      event_suggestions: formData.eventSuggestions ?? null,
-
-      // Sponsorship fields
-      sponsor_name: formData.sponsorName ?? null,
-      sponsorship_email_date: formData.sponsorshipEmailDate ? formData.sponsorshipEmailDate : null,
-      sponsorship_post_date: formData.sponsorshipPostDate ? formData.sponsorshipPostDate : null,
-      sponsorship_event_name: formData.sponsorshipEventName ?? null,
-      sponsorship_links: formData.sponsorshipLinks ?? null,
-      sponsorship_description: formData.sponsorshipDescription ?? null,
-
-      // Common fields
-      marketing_description: formData.marketingDescription ?? null,
-      pre_written_captions: formData.preWrittenCaptions ?? null,
-
-      // Metadata
-      created_by: user.id,
-    });
-
-    if (error) throw error;
-
-    console.log("Form submitted to Supabase successfully");
-
-    const functionResponse = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-marketing-task`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-        },
-        body: JSON.stringify(formData),
-      },
-    );
-
-    if (!functionResponse.ok) {
-      const errorText = await functionResponse.text();
-      throw new Error(`Failed to create task: ${errorText}`);
-    }
-  } catch (error) {
-    console.error("Error submitting to Supabase:", error);
-    throw error;
-  }
+function clearMarketingForm(setters: MarketingFormSetters) {
+  setters.setPostType("");
+  setters.setEventName("");
+  setters.setEventDate("");
+  setters.setEventStartTime("");
+  setters.setEventEndTime("");
+  setters.setEventLocation("");
+  setters.setEventDescription("");
+  setters.setSponsorName("");
+  setters.setSponsorshipPostDate("");
+  setters.setSponsorshipEventName("");
+  setters.setSponsorshipLinks("");
+  setters.setMarketingDescription("");
+  setters.setPreWrittenCaptions("");
 }
 
 export async function handleMarketingSubmit(
   e: React.FormEvent,
   state: MarketingFormState,
   setters: MarketingFormSetters,
+  onUnauthorized: () => void,
 ) {
   e.preventDefault();
 
-  const formData: MarketingFormData = {
-    postType: state.postType,
-    ...(state.postType === "event" && {
-      eventName: state.eventName,
-      eventDate: state.eventDate,
-      eventTime: state.eventTime,
-      eventLocation: state.eventLocation,
-      eventDescription: state.eventDescription,
-      eventSuggestions: state.eventSuggestions,
-    }),
-    ...(state.postType === "sponsorship" && {
-      sponsorName: state.sponsorName,
-      sponsorshipEmailDate: state.sponsorshipEmailDate,
-      sponsorshipPostDate: state.sponsorshipPostDate,
-      sponsorshipEventName: state.sponsorshipEventName,
-      sponsorshipLinks: state.sponsorshipLinks,
-      sponsorshipDescription: state.sponsorshipDescription,
-    }),
-    marketingDescription: state.marketingDescription,
-    preWrittenCaptions: state.preWrittenCaptions,
-  };
+  if (state.postType === "event" && state.eventEndTime <= state.eventStartTime) {
+    showSiteToast("The end time must be after the start time.", { variant: "error" });
+    return;
+  }
 
-  console.log("Marketing Request Data:", formData);
+  const body = buildMarketingRequestBody(state);
+  if (!body) {
+    showSiteToast("Choose a post type first.", { variant: "error" });
+    return;
+  }
 
+  let created: MarketingRequestCreated;
   try {
-    // Submit to both supabase and google sheets
-    await Promise.all([submitToGoogle(formData), submitToSupabase(formData)]);
-
-    // Show dialog and reset form on submit
-    setters.setShowDialog(true);
-    setters.setPostType("");
-    setters.setEventName("");
-    setters.setEventDate("");
-    setters.setEventTime("");
-    setters.setEventLocation("");
-    setters.setEventDescription("");
-    setters.setEventSuggestions("");
-    setters.setSponsorName("");
-    setters.setSponsorshipEmailDate("");
-    setters.setSponsorshipPostDate("");
-    setters.setSponsorshipEventName("");
-    setters.setSponsorshipLinks("");
-    setters.setSponsorshipDescription("");
-    setters.setMarketingDescription("");
-    setters.setPreWrittenCaptions("");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy code, rewritten by the pod
-  } catch (error: any) {
-    console.error("Failed to submit form:", error);
-
-    // If user somehow reaches page without admin role
-    if (error?.code === "42501") {
-      alert("You do not have permission to submit marketing requests.");
-      return;
+    created = await api<MarketingRequestCreated>("/api/admin/marketing-requests", {
+      method: "POST",
+      body,
+    });
+  } catch (error) {
+    // Keep everything the user typed so they can try again.
+    if (error instanceof ApiError) {
+      showSiteToast(error.message, { variant: "error" });
+      if (error.status === 401) onUnauthorized();
+    } else {
+      showSiteToast("Couldn't reach the server. Check your connection and try again.", {
+        variant: "error",
+      });
     }
+    return;
+  }
 
-    alert("Failed to submit form. Please try again.");
+  setters.setShowDialog(true);
+  clearMarketingForm(setters);
+
+  if (!created.sheet_updated) {
+    showSiteToast("Saved, but it didn't reach the Google Sheet. Let the marketing team know.", {
+      autoClose: 8000,
+    });
   }
 }
 
@@ -227,6 +172,7 @@ export function closeMarketingDialog(setShowDialog: (value: boolean) => void) {
 }
 
 export function useMarketingPortal() {
+  const navigate = useNavigate();
   const [postType, setPostType] = useState<"event" | "sponsorship" | "">("");
   const [showDialog, setShowDialog] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -234,22 +180,31 @@ export function useMarketingPortal() {
   // Event fields
   const [eventName, setEventName] = useState("");
   const [eventDate, setEventDate] = useState("");
-  const [eventTime, setEventTime] = useState("");
+  const [eventStartTime, setEventStartTimeState] = useState("");
+  const [eventEndTime, setEventEndTime] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [eventDescription, setEventDescription] = useState("");
-  const [eventSuggestions, setEventSuggestions] = useState("");
 
   // Sponsorship fields
   const [sponsorName, setSponsorName] = useState("");
-  const [sponsorshipEmailDate, setSponsorshipEmailDate] = useState("");
   const [sponsorshipPostDate, setSponsorshipPostDate] = useState("");
   const [sponsorshipEventName, setSponsorshipEventName] = useState("");
   const [sponsorshipLinks, setSponsorshipLinks] = useState("");
-  const [sponsorshipDescription, setSponsorshipDescription] = useState("");
 
   // Common fields
   const [marketingDescription, setMarketingDescription] = useState("");
   const [preWrittenCaptions, setPreWrittenCaptions] = useState("");
+
+  /** Clears the end time when a new start time comes at or after it. */
+  const setEventStartTime = (value: string) => {
+    setEventStartTimeState(value);
+    if (value && eventEndTime && eventEndTime <= value) setEventEndTime("");
+  };
+
+  /** End times on offer: only those after the chosen start. */
+  const endTimeOptions = eventStartTime
+    ? TIME_OPTIONS.filter((t) => t.value > eventStartTime)
+    : TIME_OPTIONS;
 
   const handleSubmit = async (e: React.FormEvent) => {
     if (isSubmitting) return;
@@ -261,16 +216,14 @@ export function useMarketingPortal() {
           postType,
           eventName,
           eventDate,
-          eventTime,
+          eventStartTime,
+          eventEndTime,
           eventLocation,
           eventDescription,
-          eventSuggestions,
           sponsorName,
-          sponsorshipEmailDate,
           sponsorshipPostDate,
           sponsorshipEventName,
           sponsorshipLinks,
-          sponsorshipDescription,
           marketingDescription,
           preWrittenCaptions,
           showDialog,
@@ -280,19 +233,18 @@ export function useMarketingPortal() {
           setShowDialog,
           setEventName,
           setEventDate,
-          setEventTime,
+          setEventStartTime: setEventStartTimeState,
+          setEventEndTime,
           setEventLocation,
           setEventDescription,
-          setEventSuggestions,
           setSponsorName,
-          setSponsorshipEmailDate,
           setSponsorshipPostDate,
           setSponsorshipEventName,
           setSponsorshipLinks,
-          setSponsorshipDescription,
           setMarketingDescription,
           setPreWrittenCaptions,
         },
+        () => navigate("/admin/login"),
       );
     } finally {
       setIsSubmitting(false);
@@ -318,31 +270,28 @@ export function useMarketingPortal() {
     showDialog,
     eventName,
     eventDate,
-    eventTime,
+    eventStartTime,
+    eventEndTime,
+    endTimeOptions,
     eventLocation,
     eventDescription,
-    eventSuggestions,
     sponsorName,
-    sponsorshipEmailDate,
     sponsorshipPostDate,
     sponsorshipEventName,
     sponsorshipLinks,
-    sponsorshipDescription,
     marketingDescription,
     preWrittenCaptions,
     setPostType,
     setEventName,
     setEventDate,
-    setEventTime,
+    setEventStartTime,
+    setEventEndTime,
     setEventLocation,
     setEventDescription,
-    setEventSuggestions,
     setSponsorName,
-    setSponsorshipEmailDate,
     setSponsorshipPostDate,
     setSponsorshipEventName,
     setSponsorshipLinks,
-    setSponsorshipDescription,
     setMarketingDescription,
     setPreWrittenCaptions,
     handleSubmit,

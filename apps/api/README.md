@@ -94,8 +94,10 @@ Public: `GET /api/health`, `GET /api/links`, `POST /api/webhooks/stripe` (Stripe
 
 Logged in: `GET /api/me`.
 
-Execs (`/api/admin/**`): links (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PUT /order`) and
-uploads (`POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`).
+Execs (`/api/admin/**`): links (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PUT /order`),
+uploads (`POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`) and
+marketing requests (`POST /api/admin/marketing-requests`: saves the request, adds a marketing task,
+then forwards it to the Google Sheet).
 
 Superusers: `/api/admin/audit-log/**` (view and restore) and `/api/admin/users/invite`.
 
