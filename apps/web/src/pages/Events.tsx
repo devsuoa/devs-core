@@ -278,7 +278,7 @@ const Events = () => {
   }, []);
 
   // Pagination helper
-  const paginate = (items: any[], page: number, perPage: number) => {
+  const paginate = <T,>(items: T[], page: number, perPage: number) => {
     const start = page * perPage;
     return {
       items: items.slice(start, start + perPage),

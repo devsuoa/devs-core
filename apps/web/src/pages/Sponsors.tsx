@@ -28,10 +28,16 @@ const Sponsors: React.FC = () => {
     return null;
   }
 
+  return <SponsorsContent />;
+};
+
+type DraggableWithOffset = Draggable & { startOffset: number };
+
+const SponsorsContent: React.FC = () => {
   const galleryRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<HTMLUListElement>(null);
   const dragProxyRef = useRef<HTMLDivElement>(null);
-  const scrubRef = useRef<any>(null);
+  const scrubRef = useRef<gsap.core.Tween | null>(null);
   const spacingRef = useRef<number>(0.1);
   const autoScrollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -225,11 +231,11 @@ const Sponsors: React.FC = () => {
         Draggable.create(dragProxyRef.current, {
           type: "x",
           trigger: cardsRef.current,
-          onPress(this: any) {
+          onPress(this: DraggableWithOffset) {
             this.startOffset = scrub.vars.offset;
             pauseAutoScroll();
           },
-          onDrag(this: any) {
+          onDrag(this: DraggableWithOffset) {
             const newOffset = this.startOffset + (this.startX - this.x) * 0.001;
             updateProgress(newOffset);
           },

@@ -176,14 +176,16 @@ export default function TaskTracker() {
           </button>
 
           <div className="flex gap-2">
-            {[
-              { key: "board", label: "Board" },
-              { key: "list", label: "List" },
-              { key: "calendar", label: "Calendar" },
-            ].map((v) => (
+            {(
+              [
+                { key: "board", label: "Board" },
+                { key: "list", label: "List" },
+                { key: "calendar", label: "Calendar" },
+              ] as const
+            ).map((v) => (
               <button
                 key={v.key}
-                onClick={() => setViewMode(v.key as any)}
+                onClick={() => setViewMode(v.key)}
                 className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 border rounded font-silkscreen text-sm sm:text-base ${
                   viewMode === v.key
                     ? "border-[#6E80DA] text-white"

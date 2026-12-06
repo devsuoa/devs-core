@@ -1,23 +1,26 @@
 # Marketing Portal
 
-> **Status (November 2026):** this feature is being rebuilt on the Java API. Its code still uses the direct Supabase calls described below, and the database now refuses them (migration `V20261026_0320`), so it won't work until the rebuild is merged. The rebuilt version gets its data through `api()` in `apps/web/src/lib/api.ts`.
-
-The **Marketing Portal** provides a form-based interface for Execs to submit marketing requests for events or sponsorship posts. It integrates with Google Sheets via Google Apps Script and automatically creates Asana tasks through Zapier automation.
+The **Marketing Portal** (`/admin/marketing-request`) is the form execs use to ask the marketing team for an event or sponsorship post. Each request is saved in the database and added as a task on the marketing team's board.
 
 ## Purpose
 
 - Submit marketing requests
-- Automatically track requests in Google Sheets
-- Automatically create and assign Asana tasks for marketing team workflow
+- Give the marketing team a task for each request, due on the date the post is needed
 
 ## System Architecture
 
-The marketing portal follows a multi-service integration pattern:
+```
+Browser form ──POST /api/admin/marketing-requests──▶ Java API (marketing/)
+                                                      ├─ save to marketing_requests ┐ one transaction
+                                                      └─ add a task to tasks        ┘
+             ◀──────── 201 { id, task_id } ────────────────┘
+```
 
-1. **Frontend Form** - React component that collects user input
-2. **Google Apps Script** - Receives form data and writes to Google Sheets
-3. **Google Sheets** - Stores all marketing request data
-4. **Zapier Automation** - Monitors Google Sheets and creates Asana tasks
+| Part       | Where                                                                             |
+| ---------- | --------------------------------------------------------------------------------- |
+| Form       | `apps/web/src/pages/admin/MarketingPortal.tsx`                                    |
+| Form logic | `apps/web/src/lib/marketingPortalController.ts` (calls `api()` from `lib/api.ts`) |
+| API        | `apps/api/src/main/java/com/devsuoa/api/marketing/MarketingController.java`       |
 
 ## Post Types
 
@@ -29,18 +32,16 @@ Event posts are used for marketing requests related to club events. They require
 
 - Event name
 - Event date
-- Event time
+- Event time: a start and an end time, picked with the browser's own time picker. It's saved as text, e.g. `6:00pm - 8:00pm`
 - Event location
 - Event description
-- Optional event suggestions
 
 ### Sponsorship Posts
 
 Sponsorship posts are used for marketing requests related to sponsor content. They require:
 
 - Sponsor name
-- Sponsorship email request received date
-- Optional post date deadline
+- The date it needs to be posted by (the task's due date)
 - Sponsorship event name
 - Related hyperlinks
 - Sponsorship description
@@ -49,79 +50,27 @@ Sponsorship posts are used for marketing requests related to sponsor content. Th
 
 Both post types share these optional fields:
 
-- Marketing description/purpose
+- Description/purpose of marketing
 - Pre-written captions (if provided by sponsors)
+
+The database still has columns the form no longer fills (`event_suggestions`, `sponsorship_email_date`). The API leaves them empty.
 
 ## Request Submission Flow
 
-The submission flow follows these architectural steps:
-
-### 1. Form Selection and Completion
-
-- User selects post type (event or sponsorship)
-- Form dynamically displays relevant fields based on selection
-- User fills in required and optional fields
-- Form validates required fields before submission
-
-### 2. Data Submission
-
-- Form data is serialised into JSON format
-- Data is sent via HTTP POST to Google Apps Script endpoint
-- Request uses `no-cors` mode for cross-origin submission
-
-### 3. Google Apps Script Processing
-
-- Apps Script receives the form data
-- Validates and processes the data structure
-- Writes the data to the configured Google Sheet
-
-### 4. Google Sheets
-
-- All marketing requests are stored in a Google Sheet
-
-### 5. Zapier Automation
-
-- Zapier monitors the Google Sheet for new rows
-- When a new request is detected, Zapier creates an Asana task
-- Task includes relevant details from the marketing request
-- Marketing team receives an email notification
-
-## Integration Points
-
-### Google Apps Script Endpoint
-
-The portal communicates with a Google Apps Script web app that:
-
-- Accepts POST requests with JSON form data
-- Validates incoming data structure
-- Writes data to the configured Google Sheet
-- Handles errors gracefully
-
-### Google Sheets Structure
-
-The Google Sheet maintains a structured format with columns for:
-
-- Post type
-- Event-specific fields
-- Sponsorship-specific fields
-- Common fields (marketing description, captions)
-- Timestamp metadata
-
-### Zapier Integration
-
-Zapier automation:
-
-- Monitors Google Sheets for new rows
-- Extracts relevant data from the new rows
-- Maps data to Asana task fields
-- Creates task in the appropriate Asana project
-- Includes all relevant marketing request details
+1. **Login.** The page calls `useAdminDashboard()`, which checks `/api/me`. Anyone who isn't an admin is sent to `/admin/login`. The API also requires an admin for every `/api/admin/**` call.
+2. **Send.** The form sends only the chosen post type's fields, in snake_case (`post_type`, `event_name`, `event_date`, …), to `POST /api/admin/marketing-requests`.
+3. **Checks.** The API rejects:
+   - a type other than `event` or `sponsorship`;
+   - fields over their limits (names 200, time 100, location 300, links 5000, descriptions and captions 10,000), which give 400 `invalid_input`;
+   - dates not shaped like `2026-10-26`, which give 400 `invalid_date`;
+   - a missing event date (event) or post-by date (sponsorship), which gives 400 `date_required`.
+4. **Save.** In one transaction, the API saves the request (with `created_by` set to the exec) and adds a task. The task goes to the `marketing` team, in `todo`, at the bottom of the column. It's due on the event date, or the date the sponsor post must go out by. Both writes appear in the audit log.
+5. **Result.** On success the form clears. On an error it keeps everything the exec typed and shows the API's message.
 
 ## Security Considerations
 
-1. **No-CORS Mode:** Form submission uses `no-cors` mode, which limits response visibility but enables cross-origin requests
-2. **Data Validation:** Google Apps Script should validate all incoming data before writing to sheets
-3. **Sensitive Information:** Pre-written captions and sponsor links may contain sensitive data - ensure proper access controls on Google Sheet
+1. **Only admins can submit.** The browser can't write to `marketing_requests` or `tasks` directly; only the API's `api_app` login can.
+2. **Sensitive information.** Pre-written captions and sponsor links may contain sensitive data, so don't copy them anywhere public.
 
 ## Future Enhancements
 

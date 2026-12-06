@@ -38,7 +38,9 @@ function parseStored(raw: string | null): RsvpMemberFlowStored | null {
 function clearCorrupted(): void {
   try {
     sessionStorage.removeItem(STORAGE_KEY);
-  } catch {}
+  } catch {
+    // sessionStorage may be unavailable (e.g. private mode); ignore.
+  }
 }
 
 /** Called when redirecting from RSVP after the user is not yet a member. */
@@ -50,7 +52,9 @@ export function setNeedSignupIntent(eventId: string, email: string): void {
       email: normalizeEmail(email),
     };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch {}
+  } catch {
+    // sessionStorage may be unavailable (e.g. private mode); ignore.
+  }
 }
 
 /** Read current flow without mutating (e.g. Signup prefill). */
@@ -78,7 +82,9 @@ export function setSignupComplete(eventId: string, email: string): void {
       email: normalizeEmail(email),
     };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch {}
+  } catch {
+    // sessionStorage may be unavailable (e.g. private mode); ignore.
+  }
 }
 
 /**

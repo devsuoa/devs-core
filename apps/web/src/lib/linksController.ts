@@ -246,7 +246,7 @@ export function useLinksManagement() {
 
       await updateLinkOrder(updates);
       await loadLinks(false); // Silently reload to ensure DB parity
-    } catch (err) {
+    } catch {
       setError("Failed to reorder links");
       await loadLinks(false); // Revert UI if it failed
     }
