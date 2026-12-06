@@ -54,7 +54,7 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isActive, setIsActive] = useState(false);
 
-  const Wrapper: any = to ? Link : "div";
+  const Wrapper: React.ElementType = to ? Link : "div";
 
   return (
     <Wrapper
