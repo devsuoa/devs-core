@@ -14,7 +14,7 @@ export type MarketingRequestBody = {
   // Event fields
   event_name?: string;
   event_date?: string;
-  /** e.g. "6:00pm - 8:00pm", built from the start and end time menus. */
+  /** e.g. "6:00pm - 8:00pm", built from the start and end times. */
   event_time?: string;
   event_location?: string;
   event_description?: string;
@@ -28,8 +28,6 @@ export type MarketingRequestBody = {
 
 type MarketingRequestCreated = { id: string; task_id: string };
 
-export type TimeOption = { value: string; label: string };
-
 /** "18:15" → "6:15pm". */
 export function formatTime(value: string): string {
   const [h, m] = value.split(":").map(Number);
@@ -37,12 +35,6 @@ export function formatTime(value: string): string {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}:${String(m).padStart(2, "0")}${suffix}`;
 }
-
-/** Every 15 minutes of the day, as "HH:MM" values (which sort as strings) with readable labels. */
-export const TIME_OPTIONS: TimeOption[] = Array.from({ length: 24 * 4 }, (_, i) => {
-  const value = `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
-  return { value, label: formatTime(value) };
-});
 
 /** The API's longest allowed value per field (see MarketingController). Used as each input's maxLength. */
 export const MAX_LENGTH = {
@@ -216,7 +208,7 @@ export function useMarketingPortal() {
   // Event fields
   const [eventName, setEventName] = useState("");
   const [eventDate, setEventDate] = useState("");
-  const [eventStartTime, setEventStartTimeState] = useState("");
+  const [eventStartTime, setEventStartTime] = useState("");
   const [eventEndTime, setEventEndTime] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [eventDescription, setEventDescription] = useState("");
@@ -231,17 +223,6 @@ export function useMarketingPortal() {
   // Common fields
   const [marketingDescription, setMarketingDescription] = useState("");
   const [preWrittenCaptions, setPreWrittenCaptions] = useState("");
-
-  /** Clears the end time when a new start time comes at or after it. */
-  const setEventStartTime = (value: string) => {
-    setEventStartTimeState(value);
-    if (value && eventEndTime && eventEndTime <= value) setEventEndTime("");
-  };
-
-  /** End times on offer: only those after the chosen start. */
-  const endTimeOptions = eventStartTime
-    ? TIME_OPTIONS.filter((t) => t.value > eventStartTime)
-    : TIME_OPTIONS;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); // also for ignored repeat clicks, or the browser would reload the page
@@ -273,7 +254,7 @@ export function useMarketingPortal() {
           setShowDialog,
           setEventName,
           setEventDate,
-          setEventStartTime: setEventStartTimeState,
+          setEventStartTime,
           setEventEndTime,
           setEventLocation,
           setEventDescription,
@@ -314,7 +295,6 @@ export function useMarketingPortal() {
     eventDate,
     eventStartTime,
     eventEndTime,
-    endTimeOptions,
     eventLocation,
     eventDescription,
     sponsorName,

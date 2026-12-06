@@ -32,7 +32,7 @@ Event posts are used for marketing requests related to club events. They require
 
 - Event name
 - Event date
-- Event time: a start and an end time, picked from menus in 15-minute steps. It's saved as text, e.g. `6:00pm - 8:00pm`
+- Event time: a start and an end time, picked with the browser's own time picker. It's saved as text, e.g. `6:00pm - 8:00pm`
 - Event location
 - Event description
 

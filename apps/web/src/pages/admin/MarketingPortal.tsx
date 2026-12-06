@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
-import { MAX_LENGTH, TIME_OPTIONS, useMarketingPortal } from "../../lib/marketingPortalController";
+import { MAX_LENGTH, useMarketingPortal } from "../../lib/marketingPortalController";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 
 /**
@@ -21,7 +21,6 @@ const MarketingPortal: React.FC = () => {
     eventDate,
     eventStartTime,
     eventEndTime,
-    endTimeOptions,
     eventLocation,
     eventDescription,
     sponsorName,
@@ -196,41 +195,25 @@ const MarketingPortal: React.FC = () => {
                         Time of Event<span className="text-red-400">*</span>
                       </label>
                       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                        <select
+                        <input
                           id="eventStartTime"
+                          type="time"
                           aria-label="Start time"
                           value={eventStartTime}
                           onChange={(e) => setEventStartTime(e.target.value)}
                           className="pixel-input w-full sm:flex-1"
                           required
-                        >
-                          <option value="" disabled>
-                            Start time
-                          </option>
-                          {TIME_OPTIONS.map((t) => (
-                            <option key={t.value} value={t.value}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                         <span className="text-white/70 text-center">to</span>
-                        <select
+                        <input
                           id="eventEndTime"
+                          type="time"
                           aria-label="End time"
                           value={eventEndTime}
                           onChange={(e) => setEventEndTime(e.target.value)}
                           className="pixel-input w-full sm:flex-1"
                           required
-                        >
-                          <option value="" disabled>
-                            End time
-                          </option>
-                          {endTimeOptions.map((t) => (
-                            <option key={t.value} value={t.value}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                     </div>
 
