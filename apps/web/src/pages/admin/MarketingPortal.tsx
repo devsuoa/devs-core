@@ -169,7 +169,7 @@ const MarketingPortal: React.FC = () => {
                         value={eventName}
                         onChange={(e) => setEventName(e.target.value)}
                         className="pixel-input w-full"
-                        placeholder="Example: DEVS x SESA Kpop Dance Workshop or Leetcode Workshop"
+                        placeholder="Example: DEVS x SESA Hackathon"
                         required
                       />
                     </div>
