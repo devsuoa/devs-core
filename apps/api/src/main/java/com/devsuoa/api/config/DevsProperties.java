@@ -14,7 +14,6 @@ public record DevsProperties(
         Storage storage,
         Email email,
         Stripe stripe,
-        Marketing marketing,
         RateLimit rateLimit) {
 
     public record Schema(String requiredVersion, boolean checkOnStartup) {}
@@ -26,8 +25,6 @@ public record DevsProperties(
     public record Email(String mode, String resendApiKey, String from, String contactTo) {}
 
     public record Stripe(String secretKey, String webhookSecret, BigDecimal cardFeePercent, BigDecimal cardFeeFixed) {}
-
-    public record Marketing(String appsScriptUrl) {}
 
     public record RateLimit(int publicWritesPerMinute) {}
 }

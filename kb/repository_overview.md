@@ -199,7 +199,7 @@ PostHog is initialised in `src/lib/posthog.ts` with **`VITE_PUBLIC_POSTHOG_KEY`*
 
 ## Marketing portal
 
-Today `handleMarketingSubmit` in `src/lib/marketingPortalController.ts` still uses the old flow: it posts to the Google Apps Script, inserts into **`marketing_requests`** and calls the Edge Function **`create-marketing-task`**. The insert is refused since `V20261026_0320`, so the portal is being rebuilt on the API. See [Marketing Portal](marketingPortal.md).
+`handleMarketingSubmit` in `src/lib/marketingPortalController.ts` sends the form to the Java API (`POST /api/admin/marketing-requests`), which saves it in **`marketing_requests`** and adds a task for the marketing team. See [Marketing Portal](marketingPortal.md).
 
 ## Build, preview, deploy
 

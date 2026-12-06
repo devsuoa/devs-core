@@ -61,7 +61,6 @@ anonymous callers get 401 and non-admins get 403, so a new endpoint is covered a
 | `STORAGE_MODE`                                     | `supabase` (default) or `local` (Docker dev).                                                  |
 | `EMAIL_MODE`, `RESEND_API_KEY`, `CONTACT_EMAIL_TO` | `resend` sends mail; `log` only logs it.                                                       |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`       | Card payments. The webhook endpoint is `/api/webhooks/stripe`.                                 |
-| `MARKETING_APPS_SCRIPT_URL`                        | The Google Apps Script that writes marketing requests to the sheet.                            |
 | `FORWARD_HEADERS_STRATEGY`                         | `native` behind a proxy that sets `X-Forwarded-For`, so rate limits see real IPs.              |
 
 ### The `api_app` database role
@@ -96,8 +95,7 @@ Logged in: `GET /api/me`.
 
 Execs (`/api/admin/**`): links (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PUT /order`),
 uploads (`POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`) and
-marketing requests (`POST /api/admin/marketing-requests`: saves the request, adds a marketing task,
-then forwards it to the Google Sheet).
+marketing requests (`POST /api/admin/marketing-requests`: saves the request and adds a marketing task).
 
 Superusers: `/api/admin/audit-log/**` (view and restore) and `/api/admin/users/invite`.
 

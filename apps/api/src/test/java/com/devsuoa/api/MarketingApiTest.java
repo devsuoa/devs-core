@@ -12,7 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** POST /api/admin/marketing-requests, with no Apps Script URL set (as in local dev). */
+/** POST /api/admin/marketing-requests. */
 class MarketingApiTest extends IntegrationTest {
 
     static final String PATH = "/api/admin/marketing-requests";
@@ -63,7 +63,6 @@ class MarketingApiTest extends IntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String body = submit(ADMIN, event("Bottom check two", "2027-04-02"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.sheet_updated").value(false))
                 .andReturn().getResponse().getContentAsString();
         String id = field(body, "id");
         String taskId = field(body, "task_id");
@@ -182,7 +181,7 @@ class MarketingApiTest extends IntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isString())
                 .andExpect(jsonPath("$.task_id").isString())
-                .andExpect(jsonPath("$.sheet_updated").isBoolean());
+                .andExpect(jsonPath("$.sheet_updated").doesNotExist());
     }
 
     @Test

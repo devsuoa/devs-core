@@ -70,7 +70,5 @@ devs:
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     card-fee-percent: ${STRIPE_CARD_FEE_PERCENT:0.029}
     card-fee-fixed: ${STRIPE_CARD_FEE_FIXED:0.30}
-  marketing:
-    apps-script-url: ${MARKETING_APPS_SCRIPT_URL:}
   rate-limit:
     public-writes-per-minute: ${RATE_LIMIT_PUBLIC_WRITES:10}

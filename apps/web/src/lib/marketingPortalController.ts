@@ -4,8 +4,7 @@ import { api, ApiError } from "./api";
 import { showSiteToast } from "../components/SiteToast";
 
 /**
- * Body for POST /api/admin/marketing-requests. The API saves the request, adds a marketing task
- * and forwards it to the marketing Google Sheet (whose URL lives only on the server).
+ * Body for POST /api/admin/marketing-requests. The API saves the request and adds a marketing task.
  * Only the chosen post type's fields are sent. Dates are YYYY-MM-DD strings.
  */
 export type MarketingRequestBody = {
@@ -27,7 +26,7 @@ export type MarketingRequestBody = {
   sponsorship_description?: string;
 };
 
-type MarketingRequestCreated = { id: string; task_id: string; sheet_updated: boolean };
+type MarketingRequestCreated = { id: string; task_id: string };
 
 export type TimeOption = { value: string; label: string };
 
@@ -168,9 +167,8 @@ export async function handleMarketingSubmit(
     return;
   }
 
-  let created: MarketingRequestCreated;
   try {
-    created = await api<MarketingRequestCreated>("/api/admin/marketing-requests", {
+    await api<MarketingRequestCreated>("/api/admin/marketing-requests", {
       method: "POST",
       body,
     });
@@ -200,12 +198,6 @@ export async function handleMarketingSubmit(
 
   setters.setShowDialog(true);
   clearMarketingForm(setters);
-
-  if (!created.sheet_updated) {
-    showSiteToast("Saved, but it didn't reach the Google Sheet. Let the marketing team know.", {
-      autoClose: 8000,
-    });
-  }
 }
 
 export function closeMarketingDialog(setShowDialog: (value: boolean) => void) {
