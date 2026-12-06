@@ -28,6 +28,7 @@ const MarketingPortal: React.FC = () => {
     sponsorshipPostDate,
     sponsorshipEventName,
     sponsorshipLinks,
+    sponsorshipDescription,
     marketingDescription,
     preWrittenCaptions,
     setPostType,
@@ -41,6 +42,7 @@ const MarketingPortal: React.FC = () => {
     setSponsorshipPostDate,
     setSponsorshipEventName,
     setSponsorshipLinks,
+    setSponsorshipDescription,
     setMarketingDescription,
     setPreWrittenCaptions,
     handleSubmit,
@@ -332,6 +334,21 @@ const MarketingPortal: React.FC = () => {
                         required
                       />
                     </div>
+
+                    <div>
+                      <label htmlFor="sponsorshipDescription" className="block mb-4">
+                        Description of the Sponsorship
+                        <span className="text-red-400">*</span>
+                      </label>
+                      <textarea
+                        id="sponsorshipDescription"
+                        maxLength={MAX_LENGTH.text}
+                        value={sponsorshipDescription}
+                        onChange={(e) => setSponsorshipDescription(e.target.value)}
+                        className="pixel-input w-full min-h-[100px] resize-y"
+                        required
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -340,7 +357,7 @@ const MarketingPortal: React.FC = () => {
                   <div className="space-y-8 sm:space-y-10 mt-8 sm:mt-10">
                     <div>
                       <label htmlFor="marketingDescription" className="block mb-4">
-                        Description
+                        Description/Purpose of Marketing
                       </label>
                       <textarea
                         id="marketingDescription"

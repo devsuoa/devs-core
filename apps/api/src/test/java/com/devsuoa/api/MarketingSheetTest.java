@@ -105,17 +105,18 @@ class MarketingSheetTest extends IntegrationTest {
     }
 
     @Test
-    void sponsorshipsSendTheirFieldsAndBlanksForRemovedOnes() throws Exception {
+    void sponsorshipsSendTheirFieldsAndABlankEmailDate() throws Exception {
         assertThat(submitJson("""
                 {"post_type":"sponsorship","sponsor_name":"Acme","sponsorship_post_date":"2027-07-01",
                  "sponsorship_event_name":"Acme Night","sponsorship_links":"https://acme.test",
+                 "sponsorship_description":"Careers night with Acme",
                  "marketing_description":"Story and post","event_name":"dropped"}"""))
                 .contains("\"sheet_updated\":true");
         assertThat(RECEIVED.get())
                 .contains("\"postType\":\"sponsorship\"", "\"sponsorName\":\"Acme\"", "\"sponsorshipPostDate\":\"2027-07-01\"",
                         "\"sponsorshipEventName\":\"Acme Night\"", "\"sponsorshipLinks\":\"https://acme.test\"",
                         "\"marketingDescription\":\"Story and post\"",
-                        "\"sponsorshipEmailDate\":\"\"", "\"sponsorshipDescription\":\"\"")
+                        "\"sponsorshipDescription\":\"Careers night with Acme\"", "\"sponsorshipEmailDate\":\"\"")
                 .doesNotContain("eventName", "dropped");
     }
 
@@ -127,6 +128,18 @@ class MarketingSheetTest extends IntegrationTest {
         assertThat(RECEIVED.get())
                 .contains("\"eventName\":\"Kōrero 🍕\"", "\"eventTime\":\"6:00pm - 8:15pm\"", "\"eventSuggestions\":\"\"")
                 .doesNotContain("sponsorName");
+    }
+
+    @Test
+    void missingFieldsAreSentAsBlanksNotNulls() throws Exception {
+        assertThat(submitJson("{\"post_type\":\"event\",\"event_date\":\" 2027-07-03 \"}")).contains("\"sheet_updated\":true");
+        assertThat(RECEIVED.get())
+                .contains("\"eventName\":\"\"", "\"eventDate\":\"2027-07-03\"", "\"marketingDescription\":\"\"",
+                        "\"preWrittenCaptions\":\"\"")
+                .doesNotContain("null");
+        assertThat(submitJson("{\"post_type\":\"sponsorship\",\"sponsorship_post_date\":\"2027-07-04\"}"))
+                .contains("\"sheet_updated\":true");
+        assertThat(RECEIVED.get()).contains("\"sponsorName\":\"\"", "\"sponsorshipDescription\":\"\"").doesNotContain("null");
     }
 
     @Test

@@ -47,15 +47,16 @@ Sponsorship posts are used for marketing requests related to sponsor content. Th
 - The date it needs to be posted by (the task's due date)
 - Sponsorship event name
 - Related hyperlinks
+- Sponsorship description
 
 ### Common Fields
 
 Both post types share these optional fields:
 
-- Description
+- Description/purpose of marketing
 - Pre-written captions (if provided by sponsors)
 
-The database still has columns the form no longer fills (`event_suggestions`, `sponsorship_email_date`, `sponsorship_description`). The API leaves them empty, and sends them to the sheet as empty strings so its columns stay lined up.
+The database still has columns the form no longer fills (`event_suggestions`, `sponsorship_email_date`). The API leaves them empty, and sends them to the sheet as empty strings so its columns stay lined up.
 
 ## Request Submission Flow
 

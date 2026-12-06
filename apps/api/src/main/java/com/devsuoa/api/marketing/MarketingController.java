@@ -51,6 +51,7 @@ public class MarketingController {
             @Size(max = 40) String sponsorshipPostDate,
             @Size(max = 200) String sponsorshipEventName,
             @Size(max = 5000) String sponsorshipLinks,
+            @Size(max = 10_000) String sponsorshipDescription,
 
             @Size(max = 10_000) String marketingDescription,
             @Size(max = 10_000) String preWrittenCaptions) {
@@ -108,10 +109,10 @@ public class MarketingController {
             UUID requestId = jdbc.sql("""
                     insert into public.marketing_requests (post_type, event_name, event_date, event_time, event_location,
                         event_description, sponsor_name, sponsorship_post_date, sponsorship_event_name, sponsorship_links,
-                        marketing_description, pre_written_captions, created_by)
+                        sponsorship_description, marketing_description, pre_written_captions, created_by)
                     values (:postType, :eventName, :eventDate, :eventTime, :eventLocation, :eventDescription,
-                        :sponsorName, :postDate, :sponsorshipEventName, :sponsorshipLinks, :marketingDescription,
-                        :captions, :createdBy)
+                        :sponsorName, :postDate, :sponsorshipEventName, :sponsorshipLinks, :sponsorshipDescription,
+                        :marketingDescription, :captions, :createdBy)
                     returning id
                     """)
                     .param("postType", r.postType())
@@ -124,6 +125,7 @@ public class MarketingController {
                     .param("postDate", event ? null : postDate)
                     .param("sponsorshipEventName", event ? null : blankToNull(r.sponsorshipEventName()))
                     .param("sponsorshipLinks", event ? null : blankToNull(r.sponsorshipLinks()))
+                    .param("sponsorshipDescription", event ? null : blankToNull(r.sponsorshipDescription()))
                     .param("marketingDescription", blankToNull(r.marketingDescription()))
                     .param("captions", blankToNull(r.preWrittenCaptions()))
                     .param("createdBy", me.id())
@@ -133,48 +135,51 @@ public class MarketingController {
             jdbc.sql("""
                     insert into public.tasks (id, name, label, assignee, status, description, team, "order", archived, due_date)
                     values (:id, :name, :label, null, 'todo', :description, 'marketing',
-                        (select coalesce(max("order") + 1, 0) from public.tasks
+                        -- The bottom of the column, capped at the task board's highest allowed order.
+                        (select least(coalesce(max("order") + 1, 0), :maxOrder) from public.tasks
                          where team = 'marketing' and status = 'todo' and not archived),
                         false, :due)
                     """)
                     .param("id", taskId)
-                    .param("name", (event ? "Marketing: " : "Sponsor post: ") + title)
+                    .param("name", taskName(event ? "Marketing: " : "Sponsor post: ", title))
                     .param("label", event ? "event" : "sponsorship")
                     .param("description", "Requested by " + me.displayName() + "."
                             + (blankToNull(r.marketingDescription()) == null ? "" : "\n\n" + r.marketingDescription().trim()))
                     .param("due", due)
+                    .param("maxOrder", MAX_TASK_ORDER)
                     .update();
             return requestId;
         });
 
-        return new Result(id, taskId, forwardToSheet(r));
+        return new Result(id, taskId, forwardToSheet(r, due));
     }
 
     /** Best effort: the request is already saved, so a failure here only flips {@code sheetUpdated}. */
-    private boolean forwardToSheet(MarketingRequest r) {
+    private boolean forwardToSheet(MarketingRequest r, LocalDate date) {
         if (appsScriptUrl == null || appsScriptUrl.isBlank()) return false;
 
         // The Apps Script reads the camelCase fields the browser used to send it. A Map keeps those
         // names, since the API's SNAKE_CASE setting only renames record and class properties.
+        // Every value is a string, as the browser sent them: a missing field is "", never null.
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("postType", r.postType());
         if (r.isEvent()) {
-            body.put("eventName", r.eventName());
-            body.put("eventDate", r.eventDate());
-            body.put("eventTime", r.eventTime());
-            body.put("eventLocation", r.eventLocation());
-            body.put("eventDescription", r.eventDescription());
+            body.put("eventName", text(r.eventName()));
+            body.put("eventDate", date.toString());
+            body.put("eventTime", text(r.eventTime()));
+            body.put("eventLocation", text(r.eventLocation()));
+            body.put("eventDescription", text(r.eventDescription()));
             body.put("eventSuggestions", ""); // no longer on the form; kept so the sheet's columns line up
         } else {
-            body.put("sponsorName", r.sponsorName());
+            body.put("sponsorName", text(r.sponsorName()));
             body.put("sponsorshipEmailDate", ""); // no longer on the form
-            body.put("sponsorshipPostDate", r.sponsorshipPostDate());
-            body.put("sponsorshipEventName", r.sponsorshipEventName());
-            body.put("sponsorshipLinks", r.sponsorshipLinks());
-            body.put("sponsorshipDescription", ""); // folded into marketingDescription
+            body.put("sponsorshipPostDate", date.toString());
+            body.put("sponsorshipEventName", text(r.sponsorshipEventName()));
+            body.put("sponsorshipLinks", text(r.sponsorshipLinks()));
+            body.put("sponsorshipDescription", text(r.sponsorshipDescription()));
         }
-        body.put("marketingDescription", r.marketingDescription());
-        body.put("preWrittenCaptions", r.preWrittenCaptions());
+        body.put("marketingDescription", text(r.marketingDescription()));
+        body.put("preWrittenCaptions", text(r.preWrittenCaptions()));
 
         try {
             // Apps Script runs doPost, then answers 302 to its output page. The redirect isn't followed
@@ -198,8 +203,31 @@ public class MarketingController {
         }
     }
 
+    private static String text(String s) {
+        return s == null ? "" : s;
+    }
+
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s;
+    }
+
+    /** The task board allows names of at most 200 characters. */
+    public static final int MAX_TASK_NAME = 200;
+
+    /** The task board allows orders from 0 to 100,000. */
+    public static final int MAX_TASK_ORDER = 100_000;
+
+    /**
+     * Prefix + title, cut to {@link #MAX_TASK_NAME} with "…" when too long, so the task can still be
+     * edited on the task board. The request itself keeps the full name.
+     */
+    public static String taskName(String prefix, String title) {
+        String name = prefix + title;
+        if (name.length() <= MAX_TASK_NAME) return name;
+        int end = MAX_TASK_NAME - prefix.length() - 1; // leave room for "…"
+        // Don't cut an emoji (or other surrogate pair) in half.
+        if (Character.isHighSurrogate(title.charAt(end - 1))) end--;
+        return prefix + title.substring(0, end).stripTrailing() + "…";
     }
 
     private static String nonBlank(String s, String fallback) {

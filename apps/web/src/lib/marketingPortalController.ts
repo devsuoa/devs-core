@@ -24,6 +24,7 @@ export type MarketingRequestBody = {
   sponsorship_post_date?: string;
   sponsorship_event_name?: string;
   sponsorship_links?: string;
+  sponsorship_description?: string;
 };
 
 type MarketingRequestCreated = { id: string; task_id: string; sheet_updated: boolean };
@@ -64,7 +65,8 @@ const FIELD_LABELS: Record<string, string> = {
   sponsorshipPostDate: "Date it needs to be posted by",
   sponsorshipEventName: "Name of the Sponsorship Event",
   sponsorshipLinks: "Related Hyperlinks",
-  marketingDescription: "Description",
+  sponsorshipDescription: "Description of the Sponsorship",
+  marketingDescription: "Description/Purpose of Marketing",
   preWrittenCaptions: "Pre written captions",
 };
 
@@ -83,6 +85,7 @@ export interface MarketingFormState {
   sponsorshipPostDate: string;
   sponsorshipEventName: string;
   sponsorshipLinks: string;
+  sponsorshipDescription: string;
   // Common fields
   marketingDescription: string;
   preWrittenCaptions: string;
@@ -101,6 +104,7 @@ export interface MarketingFormSetters {
   setSponsorshipPostDate: (value: string) => void;
   setSponsorshipEventName: (value: string) => void;
   setSponsorshipLinks: (value: string) => void;
+  setSponsorshipDescription: (value: string) => void;
   setMarketingDescription: (value: string) => void;
   setPreWrittenCaptions: (value: string) => void;
 }
@@ -121,6 +125,7 @@ export function buildMarketingRequestBody(state: MarketingFormState): MarketingR
       sponsorship_post_date: state.sponsorshipPostDate,
       sponsorship_event_name: state.sponsorshipEventName,
       sponsorship_links: state.sponsorshipLinks,
+      sponsorship_description: state.sponsorshipDescription,
     }),
     marketing_description: state.marketingDescription,
     pre_written_captions: state.preWrittenCaptions,
@@ -139,6 +144,7 @@ function clearMarketingForm(setters: MarketingFormSetters) {
   setters.setSponsorshipPostDate("");
   setters.setSponsorshipEventName("");
   setters.setSponsorshipLinks("");
+  setters.setSponsorshipDescription("");
   setters.setMarketingDescription("");
   setters.setPreWrittenCaptions("");
 }
@@ -170,7 +176,15 @@ export async function handleMarketingSubmit(
     });
   } catch (error) {
     // Keep everything the user typed so they can try again.
-    if (error instanceof ApiError) {
+    if (error instanceof ApiError && error.status >= 500) {
+      // The API is down or broke (the dev proxy also answers 500 when the API isn't running).
+      showSiteToast(
+        "Something went wrong on our side. Your answers are still here, so try again in a minute.",
+        {
+          variant: "error",
+        },
+      );
+    } else if (error instanceof ApiError) {
       const badFields = Object.keys(error.fields ?? {}).map((f) => FIELD_LABELS[f] ?? f);
       showSiteToast(badFields.length ? `Please check: ${badFields.join(", ")}.` : error.message, {
         variant: "error",
@@ -220,6 +234,7 @@ export function useMarketingPortal() {
   const [sponsorshipPostDate, setSponsorshipPostDate] = useState("");
   const [sponsorshipEventName, setSponsorshipEventName] = useState("");
   const [sponsorshipLinks, setSponsorshipLinks] = useState("");
+  const [sponsorshipDescription, setSponsorshipDescription] = useState("");
 
   // Common fields
   const [marketingDescription, setMarketingDescription] = useState("");
@@ -256,6 +271,7 @@ export function useMarketingPortal() {
           sponsorshipPostDate,
           sponsorshipEventName,
           sponsorshipLinks,
+          sponsorshipDescription,
           marketingDescription,
           preWrittenCaptions,
           showDialog,
@@ -273,6 +289,7 @@ export function useMarketingPortal() {
           setSponsorshipPostDate,
           setSponsorshipEventName,
           setSponsorshipLinks,
+          setSponsorshipDescription,
           setMarketingDescription,
           setPreWrittenCaptions,
         },
@@ -312,6 +329,7 @@ export function useMarketingPortal() {
     sponsorshipPostDate,
     sponsorshipEventName,
     sponsorshipLinks,
+    sponsorshipDescription,
     marketingDescription,
     preWrittenCaptions,
     setPostType,
@@ -325,6 +343,7 @@ export function useMarketingPortal() {
     setSponsorshipPostDate,
     setSponsorshipEventName,
     setSponsorshipLinks,
+    setSponsorshipDescription,
     setMarketingDescription,
     setPreWrittenCaptions,
     handleSubmit,

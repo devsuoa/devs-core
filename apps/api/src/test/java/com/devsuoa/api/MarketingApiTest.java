@@ -99,6 +99,7 @@ class MarketingApiTest extends IntegrationTest {
         String body = submit(ADMIN, """
                 {"post_type":"sponsorship","sponsor_name":"Acme",
                  "sponsorship_post_date":"2027-05-10","sponsorship_links":"https://acme.test",
+                 "sponsorship_description":"Acme careers night",
                  "event_name":"Should be dropped"}""")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = field(body, "id");
@@ -106,6 +107,8 @@ class MarketingApiTest extends IntegrationTest {
         assertThat(sql("select event_name is null from public.marketing_requests where id = '" + id + "'", Boolean.class)).isTrue();
         assertThat(sql("select sponsorship_post_date::text from public.marketing_requests where id = '" + id + "'", String.class))
                 .isEqualTo("2027-05-10");
+        assertThat(sql("select sponsorship_description from public.marketing_requests where id = '" + id + "'", String.class))
+                .isEqualTo("Acme careers night");
         String task = "from public.tasks where id = '" + field(body, "task_id") + "'";
         assertThat(sql("select due_date::text " + task, String.class)).isEqualTo("2027-05-10");
         assertThat(sql("select name " + task, String.class)).isEqualTo("Sponsor post: Acme");
@@ -169,6 +172,8 @@ class MarketingApiTest extends IntegrationTest {
         submit(ADMIN, sponsor + "\"sponsorship_links\":\"" + "a".repeat(5000) + "\"}").andExpect(status().isCreated());
         submit(ADMIN, sponsor + "\"sponsorship_links\":\"" + "a".repeat(5001) + "\"}").andExpect(status().isBadRequest());
         submit(ADMIN, sponsor + "\"sponsorship_event_name\":\"" + "a".repeat(201) + "\"}").andExpect(status().isBadRequest());
+        submit(ADMIN, sponsor + "\"sponsorship_description\":\"" + "a".repeat(10_000) + "\"}").andExpect(status().isCreated());
+        submit(ADMIN, sponsor + "\"sponsorship_description\":\"" + "a".repeat(10_001) + "\"}").andExpect(status().isBadRequest());
     }
 
     @Test
@@ -234,6 +239,104 @@ class MarketingApiTest extends IntegrationTest {
         submit(ADMIN, event("Two", "2027-03-01")).andExpect(status().isCreated());
         assertThat(requestCount()).isEqualTo(before + 2);
         assertThat(sql("select count(*) from public.tasks where team = 'marketing'", Long.class)).isEqualTo(tasksBefore + 2);
+    }
+
+    @Test
+    void taskNamesFitTheTaskBoardsLimitButTheRequestKeepsTheFullName() throws Exception {
+        String longName = "e".repeat(200);
+        String body = submit(ADMIN, event(longName, "2027-03-01")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String task = sql("select name from public.tasks where id = '" + field(body, "task_id") + "'", String.class);
+        assertThat(task).hasSize(200).startsWith("Marketing: eee").endsWith("…");
+        assertThat(sql("select length(event_name) from public.marketing_requests where id = '" + field(body, "id") + "'",
+                Integer.class)).isEqualTo(200);
+
+        String sponsor = submit(ADMIN, "{\"post_type\":\"sponsorship\",\"sponsorship_post_date\":\"2027-03-01\",\"sponsor_name\":\""
+                + "s".repeat(200) + "\"}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(sql("select name from public.tasks where id = '" + field(sponsor, "task_id") + "'", String.class))
+                .hasSize(200).startsWith("Sponsor post: sss").endsWith("…");
+    }
+
+    @Test
+    void taskNameRulesAtTheEdges() {
+        String p = "Marketing: ";
+        // Exactly 200 with the prefix: kept whole, no "…".
+        assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(189))).hasSize(200).doesNotContain("…");
+        // One over: cut to 200 with "…".
+        assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(190))).hasSize(200).endsWith("a…");
+        // An emoji on the cut is dropped whole, never split.
+        String withEmoji = "a".repeat(187) + "🍕" + "bbbb";
+        String cut = com.devsuoa.api.marketing.MarketingController.taskName(p, withEmoji);
+        assertThat(cut.length()).isLessThanOrEqualTo(200);
+        assertThat(cut.codePoints().noneMatch(cp -> Character.getType(cp) == Character.SURROGATE)).isTrue();
+        assertThat(cut).endsWith("a…");
+        // Spaces before the cut are trimmed.
+        assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(187) + "  " + "b".repeat(20)))
+                .endsWith("a…");
+    }
+
+    @Test
+    void taskIdsAreShortAndSafe() throws Exception {
+        String body = submit(ADMIN, event("Id check", "2027-03-01")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(field(body, "task_id")).matches("mkt-[0-9a-f]{12}");
+        assertThat(field(body, "id")).matches("[0-9a-f-]{36}");
+    }
+
+    @Test
+    void taskOrderNeverPassesTheBoardsLimit() throws Exception {
+        int max = com.devsuoa.api.marketing.MarketingController.MAX_TASK_ORDER;
+        sql("insert into public.tasks (id, name, label, status, team, \"order\", archived) "
+                + "values ('mkt-order-at-max', 'Full', 'event', 'todo', 'marketing', " + max + ", false) returning 1", Integer.class);
+        try {
+            String body = submit(ADMIN, event("Past the limit", "2027-03-01")).andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(sql("select \"order\" from public.tasks where id = '" + field(body, "task_id") + "'", Integer.class))
+                    .isEqualTo(max);
+        } finally {
+            sql("with d as (delete from public.tasks where id = 'mkt-order-at-max' or \"order\" = " + max
+                    + " returning 1) select count(*) from d", Long.class);
+        }
+    }
+
+    @Test
+    void theLongestDescriptionStillFitsInTheTask() throws Exception {
+        String body = submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":\"2027-03-01\",\"marketing_description\":\""
+                + "d".repeat(10_000) + "\"}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(sql("select length(description) from public.tasks where id = '" + field(body, "task_id") + "'", Integer.class))
+                .isBetween(10_000, 20_000);
+    }
+
+    @Test
+    void whitespaceOnlyFieldsAreStoredAsEmpty() throws Exception {
+        String body = submit(ADMIN, "{\"post_type\":\"event\",\"event_date\":\" 2027-03-01 \",\"event_name\":\"   \","
+                + "\"marketing_description\":\"  \"}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(sql("select event_name is null and marketing_description is null from public.marketing_requests where id = '"
+                + field(body, "id") + "'", Boolean.class)).isTrue();
+        String task = "from public.tasks where id = '" + field(body, "task_id") + "'";
+        assertThat(sql("select name " + task, String.class)).isEqualTo("Marketing: Event");
+        assertThat(sql("select description " + task, String.class)).doesNotContain("\n");
+        assertThat(sql("select due_date::text " + task, String.class)).isEqualTo("2027-03-01");
+    }
+
+    @Test
+    void aSponsorshipIgnoresAnEventDateAndAnEventIgnoresAPostDate() throws Exception {
+        // Only the chosen type's date counts: the other one can't stand in for it.
+        submit(ADMIN, "{\"post_type\":\"sponsorship\",\"sponsor_name\":\"Acme\",\"event_date\":\"2027-03-01\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("date_required"));
+        submit(ADMIN, "{\"post_type\":\"event\",\"event_name\":\"Gig\",\"sponsorship_post_date\":\"2027-03-01\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("date_required"));
+    }
+
+    @Test
+    void postTypeIsCaseSensitiveAndRequired() throws Exception {
+        for (String json : new String[] {
+                "{\"post_type\":\"Event\",\"event_date\":\"2027-03-01\"}",
+                "{\"post_type\":\"\",\"event_date\":\"2027-03-01\"}",
+                "{\"post_type\":null,\"event_date\":\"2027-03-01\"}",
+                "{\"event_date\":\"2027-03-01\"}"}) {
+            submit(ADMIN, json).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.postType").exists());
+        }
     }
 
     static String field(String json, String name) {
