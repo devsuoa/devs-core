@@ -1,4 +1,4 @@
-import { api, ApiError } from "./api";
+import { api, ApiError, jsonPart } from "./api";
 import { supabase } from "./supabase";
 
 export class NotMemberError extends Error {
@@ -238,6 +238,43 @@ export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
     });
   } catch (err) {
     // Turn the API's error codes into the errors GenericRSVPDialog shows messages for.
+    if (err instanceof ApiError) {
+      switch (err.code) {
+        case "not_a_member":
+          throw new NotMemberError();
+        case "already_rsvped":
+          throw new AlreadyRSVPedError();
+        case "not_enough_spots":
+          throw new EventFullError();
+        case "group_rsvp_disabled":
+          throw new GroupRSVPDisabledError();
+        case "group_too_large":
+          throw new GroupRSVPSizeExceededError();
+      }
+    }
+    // Anything else (e.g. invalid_answers) keeps the API's readable message.
+    throw err;
+  }
+}
+
+export async function rsvpWithBankTransfer(payload: RSVPSubmissionPayload, proof: File) {
+  const rsvp = {
+    leader_email: payload.leaderEmail.trim(),
+    group_emails: payload.groupEmails.map((email) => email.trim()).filter(Boolean),
+    dietary_requirements: payload.dietaryRequirements || null,
+    answers: payload.answers ?? {},
+  };
+
+  const form = new FormData();
+  form.append("rsvp", jsonPart(rsvp));
+  form.append("proof", proof);
+
+  try {
+    await api(`/api/events/${payload.eventId}/rsvps/bank-transfer`, {
+      method: "POST",
+      form,
+    });
+  } catch (err) {
     if (err instanceof ApiError) {
       switch (err.code) {
         case "not_a_member":
