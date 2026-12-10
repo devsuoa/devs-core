@@ -3,17 +3,11 @@ import { PageTitle } from "../components/PageTitle";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
+import { Navigate } from "react-router-dom";
 
 const PrivacyPolicy: React.FC = () => {
-  React.useEffect(() => {
-    if (!isFeatureEnabled("privacy_policy_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
-
   if (!isFeatureEnabled("privacy_policy_page_is_enabled")) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
@@ -27,7 +21,7 @@ const PrivacyPolicy: React.FC = () => {
         subtext="Last updated: 2025-12-20"
         className="max-w-6xl !px-4"
       />
-      <main className="min-h-screen text-white px-6 py-12">
+      <article className="min-h-screen text-white px-6 py-12">
         <div className="max-w-6xl mx-auto space-y-6">
           <p>
             Developers Society (“we”, “us”, “our”, or "DEVS") respects your privacy. This Privacy
@@ -165,7 +159,7 @@ const PrivacyPolicy: React.FC = () => {
             </p>
           </section>
         </div>
-      </main>
+      </article>
       <div className="hidden md:block">
         <Footer />
       </div>

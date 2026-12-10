@@ -1,16 +1,10 @@
 import React from "react";
 import { isFeatureEnabled } from "../../lib/featureFlags";
-import { onPageNotFound } from "../../lib/pageNotFoundController";
+import { Navigate } from "react-router-dom";
 
 const Pb: React.FC = () => {
-  React.useEffect(() => {
-    if (!isFeatureEnabled("pb_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
-
   if (!isFeatureEnabled("pb_page_is_enabled")) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
@@ -57,14 +51,17 @@ const Pb: React.FC = () => {
       <section className="grid grid-cols-1 md:grid-cols-3 gap-2 px-2">
         <img
           src="/hidden/pb_1.jpg"
+          alt=""
           className="h-[280px] sm:h-[360px] md:h-[500px] w-full object-cover"
         />
         <img
           src="/hidden/pb_3.jpg"
+          alt=""
           className="h-[280px] sm:h-[360px] md:h-[500px] w-full object-cover"
         />
         <img
           src="/hidden/pb_2.jpg"
+          alt=""
           className="h-[280px] sm:h-[360px] md:h-[500px] w-full object-cover"
         />
       </section>

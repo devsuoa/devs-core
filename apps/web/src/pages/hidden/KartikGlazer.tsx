@@ -1,6 +1,6 @@
 import React from "react";
 import { isFeatureEnabled } from "../../lib/featureFlags";
-import { onPageNotFound } from "../../lib/pageNotFoundController";
+import { Navigate } from "react-router-dom";
 
 const MARQUEE_ITEMS = [
   "certified legend behaviour ✦",
@@ -16,12 +16,6 @@ const MARQUEE_ITEMS = [
 const KartikGlazer: React.FC = () => {
   const jennieSectionRef = React.useRef<HTMLElement>(null);
   const jennieVideoRef = React.useRef<HTMLVideoElement>(null);
-
-  React.useEffect(() => {
-    if (!isFeatureEnabled("kartik_glazer_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
 
   React.useEffect(() => {
     if (!isFeatureEnabled("kartik_glazer_page_is_enabled")) return;
@@ -59,56 +53,17 @@ const KartikGlazer: React.FC = () => {
   }, []);
 
   if (!isFeatureEnabled("kartik_glazer_page_is_enabled")) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
     <>
-      <style>{`
-        @keyframes kartik-marquee {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-        @keyframes kartik-shimmer {
-          0%, 100% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-        }
-        @keyframes kartik-pulse-glow {
-          0%, 100% { opacity: 0.55; filter: blur(48px); }
-          50% { opacity: 0.85; filter: blur(56px); }
-        }
-        @keyframes kartik-float {
-          0%, 100% { transform: translateY(0) rotate(-6deg); }
-          50% { transform: translateY(-8px) rotate(-3deg); }
-        }
-        .kartik-marquee-track {
-          animation: kartik-marquee 32s linear infinite;
-        }
-        .kartik-hero-glow {
-          animation: kartik-pulse-glow 9s ease-in-out infinite;
-        }
-        .kartik-stamp {
-          animation: kartik-float 5s ease-in-out infinite;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .kartik-marquee-track,
-          .kartik-hero-glow,
-          .kartik-stamp {
-            animation: none !important;
-          }
-        }
-      `}</style>
-
       <div className="relative isolate min-h-screen overflow-x-hidden bg-[#06030a] text-white font-rethink selection:bg-fuchsia-500/40 selection:text-white">
         {/* Wash out global body wallpaper for this route */}
         <div className="pointer-events-none fixed inset-0 z-0 bg-[#06030a]" aria-hidden />
 
         <div
-          className="pointer-events-none fixed -top-32 left-1/2 z-1 h-[min(90vw,520px)] w-[min(90vw,520px)] -translate-x-1/2 rounded-full kartik-hero-glow"
-          style={{
-            background:
-              "radial-gradient(circle at 30% 30%, rgba(251,191,36,0.35), transparent 55%), radial-gradient(circle at 70% 60%, rgba(217,70,239,0.28), transparent 50%), radial-gradient(circle at 50% 50%, rgba(34,211,238,0.2), transparent 45%)",
-          }}
+          className="pointer-events-none fixed -top-32 left-1/2 z-1 h-[min(90vw,520px)] w-[min(90vw,520px)] -translate-x-1/2 rounded-full animate-kartik-glow motion-reduce:animate-none bg-[radial-gradient(circle_at_30%_30%,rgba(251,191,36,0.35),transparent_55%),radial-gradient(circle_at_70%_60%,rgba(217,70,239,0.28),transparent_50%),radial-gradient(circle_at_50%_50%,rgba(34,211,238,0.2),transparent_45%)]"
           aria-hidden
         />
 
@@ -117,7 +72,7 @@ const KartikGlazer: React.FC = () => {
           className="pointer-events-none fixed right-2 top-1/2 z-5 hidden -translate-y-1/2 md:block"
           aria-hidden
         >
-          <div className="kartik-stamp origin-center border-2 border-dashed border-amber-300/50 bg-black/40 px-3 py-8 font-silkscreen text-[10px] uppercase tracking-[0.4em] text-amber-200/90 [writing-mode:vertical-rl]">
+          <div className="animate-kartik-float motion-reduce:animate-none origin-center border-2 border-dashed border-amber-300/50 bg-black/40 px-3 py-8 font-silkscreen text-[10px] uppercase tracking-[0.4em] text-amber-200/90 [writing-mode:vertical-rl]">
             glaze index ↑
           </div>
         </div>
@@ -151,7 +106,7 @@ const KartikGlazer: React.FC = () => {
             </div>
 
             <div className="mt-auto max-w-5xl">
-              <p className="mb-4 inline-block -rotate-1 border-b-2 border-fuchsia-500/60 font-silkscreen text-[clamp(2.5rem,12vw,7rem)] font-bold leading-[0.9] tracking-tight text-transparent [background:linear-gradient(110deg,#fef3c7,#f472b6,#67e8f9,#fef3c7)] bg-clip-text bg-size-[200%_auto] animate-[kartik-shimmer_8s_ease-in-out_infinite]">
+              <p className="mb-4 inline-block -rotate-1 border-b-2 border-fuchsia-500/60 font-silkscreen text-[clamp(2.5rem,12vw,7rem)] font-bold leading-[0.9] tracking-tight text-transparent [background:linear-gradient(110deg,#fef3c7,#f472b6,#67e8f9,#fef3c7)] bg-clip-text bg-size-[200%_auto] animate-kartik-shimmer motion-reduce:animate-none">
                 KARTIK
               </p>
               <div className="ml-1 max-w-xl space-y-5 text-base text-white/85 sm:text-lg md:ml-3">
@@ -170,7 +125,7 @@ const KartikGlazer: React.FC = () => {
         {/* MARQUEE */}
         <div className="relative z-2 border-y border-white/10 bg-linear-to-r from-fuchsia-950/40 via-black to-cyan-950/40 py-3">
           <div className="flex overflow-hidden whitespace-nowrap font-pixelify text-sm text-white/80">
-            <div className="kartik-marquee-track flex shrink-0 gap-16 pr-16">
+            <div className="animate-kartik-marquee motion-reduce:animate-none flex shrink-0 gap-16 pr-16">
               {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, i) => (
                 <span key={i} className="flex items-center gap-3">
                   <span aria-hidden className="text-amber-300">

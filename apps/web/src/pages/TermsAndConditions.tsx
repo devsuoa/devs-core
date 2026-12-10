@@ -3,17 +3,11 @@ import { PageTitle } from "../components/PageTitle";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
+import { Navigate } from "react-router-dom";
 
 const TermsAndConditions: React.FC = () => {
-  React.useEffect(() => {
-    if (!isFeatureEnabled("terms_and_conditions_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
-
   if (!isFeatureEnabled("terms_and_conditions_page_is_enabled")) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
@@ -28,7 +22,7 @@ const TermsAndConditions: React.FC = () => {
         className="max-w-6xl !px-4"
       />
 
-      <main className="min-h-screen text-white px-6 py-12">
+      <article className="min-h-screen text-white px-6 py-12">
         <div className="max-w-6xl mx-auto space-y-6">
           <p>
             These Terms and Conditions govern your use of the DEVS website located at{" "}
@@ -140,7 +134,7 @@ const TermsAndConditions: React.FC = () => {
             </p>
           </section>
         </div>
-      </main>
+      </article>
 
       <div className="hidden md:block">
         <Footer />
