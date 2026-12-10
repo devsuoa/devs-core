@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
+import { showSiteToast } from "../../components/SiteToast";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 import {
   formatNZDate,
@@ -10,18 +11,102 @@ import {
   useEventAttendees,
   downloadEventAttendeesCSV,
   updateAttendeePresentStatus,
+  fetchPaymentProofUrl,
+  AttendeeRow,
 } from "../../lib/eventsDashboardController";
+
+/** Shows a bank transfer screenshot. The image is an object URL, freed when this closes. */
+const ProofViewer: React.FC<{ attendee: AttendeeRow; onClose: () => void }> = ({
+  attendee,
+  onClose,
+}) => {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    fetchPaymentProofUrl(attendee.rsvp_id)
+      .then((u) => {
+        objectUrl = u;
+        if (cancelled) URL.revokeObjectURL(u);
+        else setUrl(u);
+      })
+      .catch((err) => {
+        console.error("Loading payment proof failed:", err);
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [attendee.rsvp_id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Payment proof from ${attendee.rsvp_leader_email}`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="pixel-panel flex max-h-full w-full max-w-2xl flex-col gap-4 p-4 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <p className="font-silkscreen text-sm text-white break-all">
+            Payment proof · {attendee.rsvp_leader_email}
+          </p>
+          <button
+            type="button"
+            className="pixel-button shrink-0 text-xs font-silkscreen min-h-[40px]"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
+        {failed ? (
+          <p role="alert" className="font-pixelify text-sm text-red-400">
+            Couldn&apos;t load the payment proof.
+          </p>
+        ) : url ? (
+          <img
+            src={url}
+            alt={`Bank transfer screenshot from ${attendee.rsvp_leader_email}`}
+            className="max-h-[70vh] w-full object-contain"
+          />
+        ) : (
+          <p role="status" className="font-pixelify text-sm text-white">
+            Loading...
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const EventsDashboard: React.FC = () => {
   const { loading: authLoading, authorized } = useAdminDashboard();
   const [searchParams] = useSearchParams();
   const eventIdFilter = searchParams.get("eventId");
-  const { grouped, loading, error, reload, setAttendeePresentLocal } =
-    useEventAttendees(eventIdFilter);
+  const { grouped, loading, error, reload, setAttendeePresentLocal } = useEventAttendees(
+    eventIdFilter,
+    authorized,
+  );
 
   const [query, setQuery] = useState("");
   const [expandedEventIds, setExpandedEventIds] = useState<Set<string>>(new Set());
-  const [updatingRowKey, setUpdatingRowKey] = useState<string | null>(null);
+  const [updatingRsvpId, setUpdatingRsvpId] = useState<string | null>(null);
+  const [proofFor, setProofFor] = useState<AttendeeRow | null>(null);
 
   const toggleEventExpanded = (eventId: string) => {
     setExpandedEventIds((prev) => {
@@ -77,7 +162,7 @@ const EventsDashboard: React.FC = () => {
       .filter((ev) => ev.attendees.length > 0);
   }, [grouped, query]);
 
-  if (authLoading || loading) {
+  if (authLoading || (authorized && loading)) {
     return (
       <>
         <Header />
@@ -91,55 +176,32 @@ const EventsDashboard: React.FC = () => {
 
   if (!authorized) return null;
 
-  const handlePresentToggle = async (
-    attendee: {
-      rsvp_id: string | null;
-      event_id: string;
-      member_email: string;
-    },
-    present: boolean,
-  ) => {
-    const key = attendee.rsvp_id ?? `${attendee.event_id}::${attendee.member_email}`;
-    const previousValue = grouped
-      .flatMap((eventGroup) => eventGroup.attendees)
-      .find(
-        (row) =>
-          (attendee.rsvp_id && row.rsvp_id === attendee.rsvp_id) ||
-          (row.event_id === attendee.event_id && row.member_email === attendee.member_email),
-      )?.present;
-
-    setAttendeePresentLocal(
-      {
-        rsvpId: attendee.rsvp_id,
-        eventId: attendee.event_id,
-        memberEmail: attendee.member_email,
-      },
-      present,
-    );
-    setUpdatingRowKey(key);
+  const handlePresentToggle = async (attendee: AttendeeRow, present: boolean) => {
+    const previous = attendee.present;
+    setAttendeePresentLocal(attendee.rsvp_id, present);
+    setUpdatingRsvpId(attendee.rsvp_id);
     try {
-      await updateAttendeePresentStatus({
-        rsvpId: attendee.rsvp_id,
-        eventId: attendee.event_id,
-        memberEmail: attendee.member_email,
-        present,
-      });
+      await updateAttendeePresentStatus(attendee.rsvp_id, present);
     } catch (err) {
       console.error("Failed to update attendance status:", err);
-      if (typeof previousValue === "boolean") {
-        setAttendeePresentLocal(
-          {
-            rsvpId: attendee.rsvp_id,
-            eventId: attendee.event_id,
-            memberEmail: attendee.member_email,
-          },
-          previousValue,
-        );
-      }
+      setAttendeePresentLocal(attendee.rsvp_id, previous);
+      showSiteToast("Couldn't save attendance. Try again.", { variant: "error" });
     } finally {
-      setUpdatingRowKey(null);
+      setUpdatingRsvpId(null);
     }
   };
+
+  /** The screenshot belongs to the whole RSVP, so only the leader's row offers it. */
+  const proofButton = (a: AttendeeRow) =>
+    a.has_payment_proof && a.member_email === a.rsvp_leader_email ? (
+      <button
+        type="button"
+        className="pixel-button text-xs font-silkscreen min-h-[36px] touch-manipulation"
+        onClick={() => setProofFor(a)}
+      >
+        View proof
+      </button>
+    ) : null;
 
   return (
     <>
@@ -173,6 +235,7 @@ const EventsDashboard: React.FC = () => {
               <div className="flex flex-col gap-2 flex-1 min-w-0">
                 <p className="font-silkscreen text-white text-base sm:text-lg">Search</p>
                 <input
+                  aria-label="Search attendees"
                   className="pixel-input w-full font-rethink"
                   placeholder="Search by name, email, UPI, student ID, event..."
                   value={query}
@@ -191,15 +254,17 @@ const EventsDashboard: React.FC = () => {
           </div>
 
           {error && (
-            <div className="pixel-panel mb-6 p-4 sm:p-5">
+            <div role="alert" className="pixel-panel mb-6 p-4 sm:p-5">
               <p className="font-pixelify text-red-400 text-xs">{error}</p>
             </div>
           )}
 
           <div className="flex flex-col gap-6">
-            {filtered.length === 0 ? (
+            {error ? null : filtered.length === 0 ? (
               <div className="pixel-panel p-6 sm:p-10">
-                <p className="font-pixelify text-white text-sm">No attendees found.</p>
+                <p className="font-pixelify text-white text-sm">
+                  {query.trim() ? "No attendees match your search." : "No RSVPs yet."}
+                </p>
               </div>
             ) : (
               filtered.map((ev) => {
@@ -220,6 +285,7 @@ const EventsDashboard: React.FC = () => {
                       </div>
                       <div>
                         <button
+                          type="button"
                           className="pixel-button text-xs font-silkscreen min-h-[40px] touch-manipulation shrink-0"
                           onClick={() =>
                             downloadEventAttendeesCSV(ev.title, ev.event_date, ev.attendees)
@@ -228,6 +294,9 @@ const EventsDashboard: React.FC = () => {
                           Download CSV
                         </button>
                         <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-label={`${isExpanded ? "Hide" : "Show"} attendees for ${ev.title}`}
                           className="pixel-button text-xs font-silkscreen min-h-[40px] touch-manipulation shrink-0"
                           onClick={() => toggleEventExpanded(ev.event_id)}
                         >
@@ -242,7 +311,7 @@ const EventsDashboard: React.FC = () => {
                         <div className="flex flex-col gap-3 md:hidden">
                           {ev.attendees.map((a) => (
                             <div
-                              key={`${a.rsvp_id ?? "na"}::${a.member_email}`}
+                              key={`${a.rsvp_id}::${a.member_email}`}
                               className="rounded-lg border border-white/20 bg-white/5 p-4"
                             >
                               <p className="font-silkscreen text-white text-sm">
@@ -271,13 +340,11 @@ const EventsDashboard: React.FC = () => {
                                   aria-label={`Toggle attendance for ${memberFullName(a)}`}
                                   className="h-5 w-5 cursor-pointer rounded-sm border border-white/40 bg-[#0e1026] accent-purple-300 transition disabled:opacity-50"
                                   checked={a.present}
-                                  disabled={
-                                    updatingRowKey ===
-                                    (a.rsvp_id ?? `${a.event_id}::${a.member_email}`)
-                                  }
+                                  disabled={updatingRsvpId === a.rsvp_id}
                                   onChange={(e) => handlePresentToggle(a, e.target.checked)}
                                 />
                               </label>
+                              {proofButton(a) && <div className="mt-3">{proofButton(a)}</div>}
                             </div>
                           ))}
                         </div>
@@ -308,12 +375,15 @@ const EventsDashboard: React.FC = () => {
                                 <th className="text-left py-3 pr-4 font-silkscreen text-sm text-white">
                                   Present
                                 </th>
+                                <th className="text-left py-3 pr-4 font-silkscreen text-sm text-white">
+                                  Payment
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
                               {ev.attendees.map((a) => (
                                 <tr
-                                  key={`${a.rsvp_id ?? "na"}::${a.member_email}`}
+                                  key={`${a.rsvp_id}::${a.member_email}`}
                                   className="border-b border-white/10"
                                 >
                                   <td className="py-3 pr-4 font-pixelify text-sm text-white">
@@ -341,13 +411,13 @@ const EventsDashboard: React.FC = () => {
                                         aria-label={`Toggle attendance for ${memberFullName(a)}`}
                                         className="h-5 w-5 cursor-pointer rounded-sm border border-white/40 bg-[#0e1026] accent-purple-300 transition disabled:opacity-50"
                                         checked={a.present}
-                                        disabled={
-                                          updatingRowKey ===
-                                          (a.rsvp_id ?? `${a.event_id}::${a.member_email}`)
-                                        }
+                                        disabled={updatingRsvpId === a.rsvp_id}
                                         onChange={(e) => handlePresentToggle(a, e.target.checked)}
                                       />
                                     </label>
+                                  </td>
+                                  <td className="py-3 pr-4 font-pixelify text-sm text-white">
+                                    {proofButton(a) ?? "—"}
                                   </td>
                                 </tr>
                               ))}
@@ -363,6 +433,8 @@ const EventsDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {proofFor && <ProofViewer attendee={proofFor} onClose={() => setProofFor(null)} />}
 
       <Footer />
     </>

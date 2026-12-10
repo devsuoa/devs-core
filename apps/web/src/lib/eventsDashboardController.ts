@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "./supabase";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, apiFileUrl } from "./api";
 import { emailsFromStoredRsvp } from "./eventsRSVPController";
 
 export type AttendeeRow = {
-  rsvp_id: string | null;
+  rsvp_id: string;
   rsvp_created_at: string;
 
   event_id: string;
@@ -22,7 +22,11 @@ export type AttendeeRow = {
   /** Full group for this RSVP (same on every expanded row). */
   group_emails: string[];
   rsvp_answers: Record<string, string | string[]>;
+  /** One flag per RSVP: marking one person present marks their whole group. */
   present: boolean;
+  /** "stripe", "bank_transfer", or null for free events. */
+  payment_method: string | null;
+  has_payment_proof: boolean;
 };
 
 type MemberProfile = {
@@ -33,31 +37,40 @@ type MemberProfile = {
   upi: string | null;
 };
 
+/** One RSVP as GET /api/admin/rsvps returns it. */
+type ApiRsvp = {
+  id: string;
+  created_at: string;
+  event_id: string;
+  email: string;
+  dietary_requirements: string | null;
+  group_emails: unknown;
+  rsvp_answers: unknown;
+  present: boolean;
+  payment_method: string | null;
+  has_payment_proof: boolean;
+  event: { id: string; title: string | null; event_date: string | null } | null;
+};
+
 function buildAttendeeRowsFromRsvp(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy code, rewritten by the pod
-  raw: any,
+  raw: ApiRsvp,
   memberByEmail: Map<string, MemberProfile>,
 ): AttendeeRow[] {
-  const ev = raw.events ?? raw.event ?? null;
-  const leaderEmail = String(raw.email).trim().toLowerCase();
-  const leaderMem = raw.members ?? raw.member ?? null;
-  const groupEmailsStored = Array.isArray(raw.group_emails) ? raw.group_emails : [];
-  const seatEmails = emailsFromStoredRsvp(raw.email, raw.group_emails);
-
+  const leaderEmail = raw.email.trim().toLowerCase();
+  const groupEmailsStored = Array.isArray(raw.group_emails) ? raw.group_emails.map(String) : [];
   const rsvp_answers =
     raw.rsvp_answers && typeof raw.rsvp_answers === "object" && !Array.isArray(raw.rsvp_answers)
-      ? raw.rsvp_answers
+      ? (raw.rsvp_answers as Record<string, string | string[]>)
       : {};
 
-  return seatEmails.map((personEmail) => {
-    const fromMap = memberByEmail.get(personEmail);
-    const mem = fromMap ?? (personEmail === leaderEmail ? leaderMem : null);
+  return emailsFromStoredRsvp(raw.email, raw.group_emails).map((personEmail) => {
+    const mem = memberByEmail.get(personEmail);
     return {
-      rsvp_id: raw.id ? String(raw.id) : null,
+      rsvp_id: raw.id,
       rsvp_created_at: raw.created_at,
       event_id: raw.event_id,
-      event_title: ev?.title ?? "(Unknown event)",
-      event_date: ev?.event_date ?? null,
+      event_title: raw.event?.title ?? "(Unknown event)",
+      event_date: raw.event?.event_date ?? null,
 
       member_email: personEmail,
       rsvp_leader_email: leaderEmail,
@@ -65,10 +78,12 @@ function buildAttendeeRowsFromRsvp(
       member_last_name: mem?.last_name ?? null,
       member_student_id: mem?.student_id ?? null,
       member_upi: mem?.upi ?? null,
-      dietary_requirements: personEmail === leaderEmail ? (raw.dietary_requirements ?? null) : null,
+      dietary_requirements: personEmail === leaderEmail ? raw.dietary_requirements : null,
       group_emails: groupEmailsStored,
       rsvp_answers,
-      present: Boolean(raw.present),
+      present: raw.present,
+      payment_method: raw.payment_method,
+      has_payment_proof: raw.has_payment_proof,
     };
   });
 }
@@ -92,100 +107,48 @@ export function memberFullName(a: AttendeeRow): string {
   return full.length ? full : "—";
 }
 
-export function useEventAttendees(eventIdFilter?: string | null) {
+/** Attendees, optionally for one event. Waits until `enabled` (the admin check has passed). */
+export function useEventAttendees(eventIdFilter: string | null, enabled: boolean) {
   const [rows, setRows] = useState<AttendeeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    try {
+      const query = eventIdFilter ? `?event_id=${encodeURIComponent(eventIdFilter)}` : "";
+      const data = await api<{ rsvps: ApiRsvp[]; members: MemberProfile[] }>(
+        `/api/admin/rsvps${query}`,
+      );
+      const memberByEmail = new Map<string, MemberProfile>();
+      for (const m of data.members) {
+        memberByEmail.set(m.email.trim().toLowerCase(), m);
+      }
 
-    let query = supabase.from("events_rsvp").select(
-      `
-        id,
-        created_at,
-        event_id,
-        email,
-        dietary_requirements,
-        group_emails,
-        rsvp_answers,
-        present,
-        events (
-          id,
-          title,
-          event_date
-        ),
-        members (
-          email,
-          first_name,
-          last_name,
-          student_id,
-          upi
-        )
-      `,
-    );
-
-    if (eventIdFilter) {
-      query = query.eq("event_id", eventIdFilter);
-    }
-
-    const { data, error: qErr } = await query.order("created_at", {
-      ascending: false,
-    });
-
-    if (qErr) {
-      console.error("Event Attendees load failed:", qErr);
-      setError(qErr.message ?? "Failed to load attendees");
+      const seen = new Set<string>();
+      const deduped: AttendeeRow[] = [];
+      for (const raw of data.rsvps) {
+        for (const r of buildAttendeeRowsFromRsvp(raw, memberByEmail)) {
+          const key = `${r.event_id}::${r.member_email}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          deduped.push(r);
+        }
+      }
+      setRows(deduped);
+    } catch (err) {
+      console.error("Event Attendees load failed:", err);
+      setError("Couldn't load attendees. Refresh to try again.");
       setRows([]);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const rawRows = data ?? [];
-    const emailsToFetch = new Set<string>();
-    for (const raw of rawRows) {
-      for (const em of emailsFromStoredRsvp(raw.email, raw.group_emails)) {
-        emailsToFetch.add(em);
-      }
-    }
-
-    const memberByEmail = new Map<string, MemberProfile>();
-    if (emailsToFetch.size > 0) {
-      const { data: membersData, error: memErr } = await supabase
-        .from("members")
-        .select("email, first_name, last_name, student_id, upi")
-        .in("email", Array.from(emailsToFetch));
-
-      if (memErr) {
-        console.error("Event Attendees members lookup failed:", memErr);
-      }
-      for (const m of membersData ?? []) {
-        memberByEmail.set(String(m.email).trim().toLowerCase(), m as MemberProfile);
-      }
-    }
-
-    const expanded: AttendeeRow[] = [];
-    for (const raw of rawRows) {
-      expanded.push(...buildAttendeeRowsFromRsvp(raw, memberByEmail));
-    }
-
-    const seen = new Set<string>();
-    const deduped: AttendeeRow[] = [];
-    for (const r of expanded) {
-      const key = `${r.event_id}::${r.member_email}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      deduped.push(r);
-    }
-
-    setRows(deduped);
-    setLoading(false);
-  }
+  }, [eventIdFilter]);
 
   useEffect(() => {
-    load();
-  }, [eventIdFilter]);
+    if (enabled) load();
+  }, [enabled, load]);
 
   const grouped = useMemo(() => {
     const map = new Map<
@@ -231,64 +194,26 @@ export function useEventAttendees(eventIdFilter?: string | null) {
     return list;
   }, [rows]);
 
-  const setAttendeePresentLocal = (
-    target: { rsvpId: string | null; eventId: string; memberEmail: string },
-    present: boolean,
-  ) => {
+  /** Sets present on every row of one RSVP (its whole group). */
+  const setAttendeePresentLocal = (rsvpId: string, present: boolean) => {
     setRows((current) =>
-      current.map((row) => {
-        if (target.rsvpId && row.rsvp_id === target.rsvpId) {
-          return { ...row, present };
-        }
-        if (
-          !target.rsvpId &&
-          row.event_id === target.eventId &&
-          row.member_email === target.memberEmail
-        ) {
-          return { ...row, present };
-        }
-        return row;
-      }),
+      current.map((row) => (row.rsvp_id === rsvpId ? { ...row, present } : row)),
     );
   };
 
   return { grouped, loading, error, reload: load, setAttendeePresentLocal };
 }
 
-export async function updateAttendeePresentStatus(input: {
-  rsvpId: string | null;
-  eventId: string;
-  memberEmail: string;
-  present: boolean;
-}) {
-  if (input.rsvpId) {
-    const { data, error } = await supabase
-      .from("events_rsvp")
-      .update({ present: input.present })
-      .eq("id", input.rsvpId)
-      .select("id");
+export async function updateAttendeePresentStatus(rsvpId: string, present: boolean) {
+  await api(`/api/admin/rsvps/${encodeURIComponent(rsvpId)}/present`, {
+    method: "PATCH",
+    body: { present },
+  });
+}
 
-    if (error) {
-      throw error;
-    }
-    if ((data ?? []).length > 0) {
-      return;
-    }
-  }
-
-  const { data, error } = await supabase
-    .from("events_rsvp")
-    .update({ present: input.present })
-    .eq("event_id", input.eventId)
-    .eq("email", input.memberEmail)
-    .select("id");
-
-  if (error) {
-    throw error;
-  }
-  if ((data ?? []).length === 0) {
-    throw new Error("Attendance update did not persist. Check events_rsvp update policy.");
-  }
+/** The bank transfer screenshot for an RSVP, as a temporary object URL. Revoke it when done. */
+export function fetchPaymentProofUrl(rsvpId: string): Promise<string> {
+  return apiFileUrl(`/api/admin/rsvps/${encodeURIComponent(rsvpId)}/payment-proof`);
 }
 
 export function downloadEventAttendeesCSV(
