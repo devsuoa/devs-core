@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Task, Comment } from "./TaskCard";
+import { showSiteToast } from "./SiteToast";
 import CloseConfirmDialog from "./CloseConfirmDialog";
 import DescriptionEditorDialog from "./DescriptionEditorDialog.tsx";
 import {
@@ -35,7 +36,6 @@ export default function TaskSidebar({
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentText, setCommentText] = useState("");
   const [currentUserId, setCurrentUserId] = useState("");
-  const [currentUserRole, setCurrentUserRole] = useState("");
   const [currentUserIsSuperuser, setCurrentUserIsSuperuser] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
@@ -87,7 +87,6 @@ export default function TaskSidebar({
 
         setCurrentTeam(team);
         setCurrentUserId(userId);
-        setCurrentUserRole(userRole.role);
         setCurrentUserIsSuperuser(userRole.isSuperuser);
         setAdmins(await loadAdmins());
 
@@ -95,6 +94,7 @@ export default function TaskSidebar({
         if (!task) setForm((f) => ({ ...f, team }));
       } catch (error) {
         console.error("Failed to load sidebar data:", error);
+        if (!cancelled) showSiteToast("Couldn't load this task's details.", { variant: "error" });
       } finally {
         if (!cancelled) {
           setIsTaskLoading(false);
@@ -163,7 +163,7 @@ export default function TaskSidebar({
       onClose();
     } catch (error) {
       console.error("Failed to archive task:", error);
-      alert("Failed to archive task. Please try again.");
+      showSiteToast("Failed to archive task. Please try again.", { variant: "error" });
     } finally {
       setIsArchiving(false);
     }
@@ -173,7 +173,7 @@ export default function TaskSidebar({
     if (!form.name.trim() || !form.assignee) return;
 
     const payload: Task = {
-      id: task?.id ?? `TASK-${crypto.randomUUID().substring(0, 4).toUpperCase()}`,
+      id: task?.id ?? `TASK-${crypto.randomUUID().substring(0, 8).toUpperCase()}`,
       name: form.name.trim(),
       label: form.label.trim() || "general",
       assignee: form.assignee,
@@ -207,7 +207,7 @@ export default function TaskSidebar({
       }
     } catch (error) {
       console.error("Failed to add comment:", error);
-      alert("Failed to add comment. Please try again.");
+      showSiteToast("Failed to add comment. Please try again.", { variant: "error" });
     }
   };
 
@@ -234,7 +234,7 @@ export default function TaskSidebar({
       cancelEditingComment();
     } catch (error) {
       console.error("Failed to edit comment:", error);
-      alert("Failed to edit comment. Please try again.");
+      showSiteToast("Failed to edit comment. Please try again.", { variant: "error" });
     }
   };
 
@@ -249,12 +249,11 @@ export default function TaskSidebar({
       }
     } catch (error) {
       console.error("Failed to delete comment:", error);
-      alert("Failed to delete comment. Please try again.");
+      showSiteToast("Failed to delete comment. Please try again.", { variant: "error" });
     }
   };
 
-  const canModerateAllComments =
-    currentUserIsSuperuser || currentUserRole === "admin" || currentUserRole === "president";
+  // Matches the API: only the author edits a comment; the author or a superuser deletes it.
 
   return (
     <>
@@ -413,8 +412,8 @@ export default function TaskSidebar({
                     <p className="text-sm text-white/80 font-sans mb-1"> Comments</p>
 
                     {comments.map((c) => {
-                      const canEditOwnComment =
-                        c.author_id === currentUserId || canModerateAllComments;
+                      const isAuthor = c.author_id === currentUserId;
+                      const canDelete = isAuthor || currentUserIsSuperuser;
                       const isEditing = editingCommentId === c.id;
 
                       return (
@@ -438,14 +437,16 @@ export default function TaskSidebar({
                               )}
                             </div>
 
-                            {canEditOwnComment && !isEditing && (
+                            {canDelete && !isEditing && (
                               <div className="flex flex-row items-center gap-1 shrink-0">
-                                <button
-                                  onClick={() => startEditingComment(c)}
-                                  className="rounded px-1.5 py-0.5 text-[10px] font-sans text-white/40 transition hover:bg-white/10 hover:text-white/70"
-                                >
-                                  Edit Comment
-                                </button>
+                                {isAuthor && (
+                                  <button
+                                    onClick={() => startEditingComment(c)}
+                                    className="rounded px-1.5 py-0.5 text-[10px] font-sans text-white/40 transition hover:bg-white/10 hover:text-white/70"
+                                  >
+                                    Edit Comment
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => removeComment(c.id)}
                                   className="rounded px-1.5 py-0.5 text-[10px] font-sans text-white/35 transition hover:bg-white/10 hover:text-white/60"

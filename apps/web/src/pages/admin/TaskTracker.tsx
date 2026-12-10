@@ -8,6 +8,7 @@ import TaskSidebar from "../../components/TaskSidebar";
 import TaskListView from "../../components/TaskListView";
 import { Task, TaskStatus } from "../../components/TaskCard";
 import TaskCalendarView from "../../components/TaskCalendarView";
+import { showSiteToast } from "../../components/SiteToast";
 
 import {
   DndContext,
@@ -32,27 +33,42 @@ import {
   updateTask,
 } from "../../lib/taskTrackerController";
 
+type ViewMode = "board" | "list" | "calendar";
+
+const VIEWS: { key: ViewMode; label: string }[] = [
+  { key: "board", label: "Board" },
+  { key: "list", label: "List" },
+  { key: "calendar", label: "Calendar" },
+];
+
 export default function TaskTracker() {
   const { loading, authorized } = useAdminDashboard();
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [sidebarMode, setSidebarMode] = useState<"create" | "edit" | null>(null);
   const [userTeam, setUserTeam] = useState("");
-  const [viewMode, setViewMode] = useState<"board" | "list" | "calendar">("board");
+  const [viewMode, setViewMode] = useState<ViewMode>("board");
+
+  const reload = async () => {
+    try {
+      setTasks(await loadTasks());
+      setLoadError(null);
+    } catch (error) {
+      console.error("Failed to load tasks:", error);
+      setLoadError("Couldn't load tasks. Refresh to try again.");
+    } finally {
+      setTasksLoaded(true);
+    }
+  };
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        setUserTeam(await getCurrentUserTeam());
-        setTasks(await loadTasks());
-      } catch (error) {
-        console.error("Failed to load tasks:", error);
-        alert("Failed to load tasks. Please try again.");
-      }
-    };
-    load();
-  }, []);
+    if (loading || !authorized) return;
+    getCurrentUserTeam().then(setUserTeam);
+    reload();
+  }, [loading, authorized]);
 
   const visibleTasks = useMemo(() => {
     const active = tasks.filter((t) => !t.archived);
@@ -138,12 +154,17 @@ export default function TaskTracker() {
       ];
     });
 
-    for (const lane of lanesToPersist) {
-      await persistLane(lane);
+    try {
+      for (const lane of lanesToPersist) {
+        await persistLane(lane);
+      }
+    } catch {
+      showSiteToast("Couldn't save the new order. The board has been reset.", { variant: "error" });
+      await reload();
     }
   };
 
-  if (loading || !authorized) return null;
+  if (!loading && !authorized) return null;
 
   return (
     <>
@@ -176,15 +197,10 @@ export default function TaskTracker() {
           </button>
 
           <div className="flex gap-2">
-            {(
-              [
-                { key: "board", label: "Board" },
-                { key: "list", label: "List" },
-                { key: "calendar", label: "Calendar" },
-              ] as const
-            ).map((v) => (
+            {VIEWS.map((v) => (
               <button
                 key={v.key}
+                aria-pressed={viewMode === v.key}
                 onClick={() => setViewMode(v.key)}
                 className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 border rounded font-silkscreen text-sm sm:text-base ${
                   viewMode === v.key
@@ -198,8 +214,20 @@ export default function TaskTracker() {
           </div>
         </div>
 
+        {(loading || !tasksLoaded || loadError || visibleTasks.length === 0) && (
+          <p
+            role={loadError ? "alert" : "status"}
+            className="mb-6 font-pixelify text-white/80 text-center"
+          >
+            {loadError ??
+              (loading || !tasksLoaded
+                ? "Loading tasks..."
+                : "No tasks yet. Add one to get started.")}
+          </p>
+        )}
+
         {/* BOARD VIEW */}
-        {viewMode === "board" && (
+        {tasksLoaded && !loadError && viewMode === "board" && (
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -223,7 +251,7 @@ export default function TaskTracker() {
         )}
 
         {/* LIST VIEW */}
-        {viewMode === "list" && (
+        {tasksLoaded && !loadError && viewMode === "list" && (
           <TaskListView
             tasks={visibleTasks}
             onTaskClick={(t) => {
@@ -234,7 +262,7 @@ export default function TaskTracker() {
         )}
 
         {/* CALENDAR VIEW */}
-        {viewMode === "calendar" && (
+        {tasksLoaded && !loadError && viewMode === "calendar" && (
           <TaskCalendarView
             tasks={visibleTasks}
             onTaskClick={(t) => {
@@ -250,13 +278,16 @@ export default function TaskTracker() {
             task={activeTask ?? undefined}
             onClose={() => setSidebarMode(null)}
             onCreate={async (t) => {
+              // New tasks go to the bottom of their lane.
+              const lane = tasks.filter((x) => x.team === t.team && x.status === t.status);
+              const task = { ...t, order: Math.max(-1, ...lane.map((x) => x.order)) + 1 };
               try {
-                await createTask(t);
-                setTasks((p) => [...p, t]);
+                await createTask(task);
+                setTasks((p) => [...p, task]);
                 setSidebarMode(null);
               } catch (error) {
                 console.error("Failed to create task:", error);
-                alert("Failed to create task. Please try again.");
+                showSiteToast("Failed to create task. Please try again.", { variant: "error" });
               }
             }}
             onUpdate={async (t) => {
@@ -265,7 +296,7 @@ export default function TaskTracker() {
                 setTasks((p) => p.map((x) => (x.id === t.id ? t : x)));
               } catch (error) {
                 console.error("Failed to update task:", error);
-                alert("Failed to update task. Please try again.");
+                showSiteToast("Failed to update task. Please try again.", { variant: "error" });
               }
             }}
           />
