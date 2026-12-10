@@ -1,0 +1,189 @@
+package com.devsuoa.api.payments;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.devsuoa.api.IntegrationTest;
+import com.devsuoa.api.common.ApiException;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Card RSVPs: POST /api/events/{id}/rsvps/checkout, then Stripe's webhook turning the paid
+ * checkout into an RSVP. Stripe itself is faked. Each test makes its own event and members, so
+ * nothing here clashes with the seeded data other tests rely on.
+ */
+class CardPaymentTest extends IntegrationTest {
+
+    @Autowired MockMvc mvc;
+    @MockitoBean StripeClient stripe;
+
+    // ---- setup helpers ----
+
+    private static String newMember() {
+        int n = ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        return sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, upi, university_year, university)
+                values ('card%d@example.test', 'Card', 'Tester', 'female', %d, 'card%d', 2, 'UOA') returning email
+                """.formatted(n, 800_000_000 + n, n), String.class);
+    }
+
+    /** A published $10 event. */
+    private static UUID newPaidEvent(boolean groupRsvp, Integer maxAttendees) {
+        return sql("""
+                insert into public.events (title, description, event_date, is_active, max_attendees, group_rsvp_enabled,
+                                           group_rsvp_max_emails, rsvp_questions, payment_enabled, charge_amount)
+                values ('Card Test', 'x', current_date + 10, true, %s, %s, %s, '[]', true, 10.00) returning id
+                """.formatted(maxAttendees == null ? "null" : maxAttendees, groupRsvp, groupRsvp ? "4" : "null"),
+                UUID.class);
+    }
+
+    /** Stripe's session ids are unique, and the table enforces it. */
+    private static String sessionId() {
+        return "cs_" + UUID.randomUUID();
+    }
+
+    private ResultActions checkout(UUID event, String body) throws Exception {
+        return mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    /** Starts a checkout for {@code email} and returns the pending payment's id. */
+    private UUID startCheckout(UUID event, String email) throws Exception {
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
+        checkout(event, "{\"leader_email\": \"" + email + "\"}").andExpect(status().isOk());
+        return sql("select id from public.event_rsvp_pending_payments where event_id = '" + event
+                + "' and leader_email = '" + email + "'", UUID.class);
+    }
+
+    private ResultActions paid(UUID pendingId) throws Exception {
+        String body = """
+                {"type": "checkout.session.completed",
+                 "data": {"object": {"id": "cs_test", "payment_status": "paid",
+                                     "metadata": {"pending_payment_id": "%s"}}}}
+                """.formatted(pendingId);
+        return mvc.perform(post("/api/webhooks/stripe")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), body, "whsec_test"))
+                .content(body));
+    }
+
+    private static String pendingStatus(UUID pendingId) {
+        return sql("select status || ':' || coalesce(failure_reason, '') from public.event_rsvp_pending_payments where id = '"
+                + pendingId + "'", String.class);
+    }
+
+    private static long rsvps(UUID event, String email) {
+        return sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and email = '" + email + "'",
+                Long.class);
+    }
+
+    // ---- checkout ----
+
+    @Test
+    void checkoutChargesEverySeatPlusTheCardFeeAndWaitsForPayment() throws Exception {
+        UUID event = newPaidEvent(true, null);
+        String leader = newMember();
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session("cs_123", "https://stripe.test/pay"));
+
+        checkout(event, "{\"leader_email\": \"" + leader + "\", \"group_emails\": [\"friend@example.test\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checkout_url").value("https://stripe.test/pay"));
+
+        ArgumentCaptor<StripeClient.CheckoutRequest> sent = ArgumentCaptor.forClass(StripeClient.CheckoutRequest.class);
+        org.mockito.Mockito.verify(stripe).createCheckoutSession(sent.capture());
+        // 2 seats × $10 = $20, plus 2.9% + $0.30 = $20.88
+        assertThat(sent.getValue().amountCents()).isEqualTo(2088);
+        assertThat(sent.getValue().customerEmail()).isEqualTo(leader);
+
+        assertThat(sql("select status || ' ' || stripe_checkout_session_id from public.event_rsvp_pending_payments"
+                + " where event_id = '" + event + "'", String.class)).isEqualTo("pending cs_123");
+        assertThat(rsvps(event, leader)).isZero();
+    }
+
+    @Test
+    void groupRsvpOffChargesOneSeat() throws Exception {
+        // DV-145: paid RSVPs must work when group RSVP is turned off.
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
+
+        checkout(event, "{\"leader_email\": \"" + leader + "\"}").andExpect(status().isOk());
+
+        ArgumentCaptor<StripeClient.CheckoutRequest> sent = ArgumentCaptor.forClass(StripeClient.CheckoutRequest.class);
+        org.mockito.Mockito.verify(stripe).createCheckoutSession(sent.capture());
+        assertThat(sent.getValue().amountCents()).isEqualTo(1059);
+    }
+
+    @Test
+    void checkoutRunsTheUsualChecks() throws Exception {
+        checkout(FREE_EVENT, "{\"leader_email\": \"kiri@example.test\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment_not_required"));
+        checkout(newPaidEvent(false, null), "{\"leader_email\": \"nobody@example.test\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("not_a_member"));
+    }
+
+    @Test
+    void aFailedStripeCallLeavesNothingPending() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        when(stripe.createCheckoutSession(any())).thenThrow(
+                new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "payments_unavailable", "Card payments aren't set up yet."));
+
+        checkout(event, "{\"leader_email\": \"" + newMember() + "\"}")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("payments_unavailable"));
+
+        assertThat(sql("select status || ':' || failure_reason from public.event_rsvp_pending_payments where event_id = '"
+                + event + "'", String.class)).isEqualTo("failed:checkout_not_created");
+    }
+
+    // ---- webhook ----
+
+    @Test
+    void aPaidCheckoutBecomesAnRsvpOnce() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+
+        paid(pending).andExpect(status().isOk());
+        paid(pending).andExpect(status().isOk()); // Stripe retries; the repeat changes nothing
+
+        assertThat(rsvps(event, leader)).isEqualTo(1);
+        assertThat(sql("select payment_method from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo("stripe");
+        assertThat(pendingStatus(pending)).isEqualTo("completed:");
+    }
+
+    @Test
+    void aPaymentForAnEventThatFilledUpIsKeptForARefund() throws Exception {
+        UUID event = newPaidEvent(false, 1);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+
+        // Someone else takes the last seat while they're paying.
+        String other = newMember();
+        sql("insert into public.events_rsvp (event_id, email, group_emails) values ('" + event + "', '" + other
+                + "', '[\"" + other + "\"]') returning id", UUID.class);
+
+        paid(pending).andExpect(status().isOk());
+
+        assertThat(rsvps(event, leader)).isZero();
+        assertThat(pendingStatus(pending)).isEqualTo("failed:not_enough_spots");
+    }
+}
