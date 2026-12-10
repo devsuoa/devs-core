@@ -25,7 +25,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "graph": "node scripts/dependency-graph.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "pnpm -r test"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",
