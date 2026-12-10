@@ -1,17 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { api } from "./api";
 import { RSVPQuestion } from "./eventRsvpTypes";
 import { prepareImageForUpload } from "./imageProcessing";
-
-const EVENT_IMAGES_BUCKET = "event-images";
-
-function extractEventImageFilename(imageUrl: string | null): string | null {
-  if (!imageUrl) return null;
-  const marker = `/${EVENT_IMAGES_BUCKET}/`;
-  const idx = imageUrl.indexOf(marker);
-  if (idx === -1) return null;
-  return imageUrl.slice(idx + marker.length);
-}
 
 export interface Event {
   id: string;
@@ -54,6 +45,8 @@ export interface EventFormData {
   bank_transfer_enabled: boolean;
   rsvp_questions: RSVPQuestion[];
 }
+
+// The bank-transfer upload below is the public RSVP flow's (/events pod); it moves to the API with it.
 
 /** Slug for storage path: events/payments/{slug}/... */
 export function sanitizeEventTitleForStoragePath(title: string): string {
@@ -99,77 +92,42 @@ export async function uploadBankPaymentProofScreenshot(
   return path;
 }
 
-export const useEventsManagement = () => {
+/** Admin events, newest first. Loads once `enabled` (the admin check has passed). */
+export const useEventsManagement = (enabled = true) => {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Refreshes after a save keep the page on screen: only the first load shows `loading`.
   const fetchEvents = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("events")
-      .select("*")
-      .order("event_date", { ascending: false });
-
-    if (error) {
-      setError(error.message);
-    } else {
-      setEvents(data || []);
+    try {
+      setEvents(await api<Event[]>("/api/admin/events"));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load events");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
+    if (enabled) fetchEvents();
+  }, [enabled]);
 
   const addEvent = async (event: EventFormData): Promise<Event> => {
-    const { data, error } = await supabase
-      .from("events")
-      .insert([
-        {
-          ...event,
-          bank_account_name: null,
-          bank_account_number: null,
-        },
-      ])
-      .select()
-      .single();
-    if (error) throw error;
+    const created = await api<Event>("/api/admin/events", { method: "POST", body: event });
     await fetchEvents();
-    return data;
+    return created;
   };
 
   const editEvent = async (id: string, event: EventFormData) => {
-    const { error } = await supabase
-      .from("events")
-      .update({
-        ...event,
-        bank_account_name: null,
-        bank_account_number: null,
-      })
-      .eq("id", id);
-    if (error) throw error;
+    await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: "PUT", body: event });
     await fetchEvents();
   };
 
+  /** Deletes the event, its RSVPs, and its cover image. */
   const removeEvent = async (id: string) => {
-    const event = events.find((e) => e.id === id);
-    const { error } = await supabase.from("events").delete().eq("id", id);
-    if (error) throw error;
-
-    const filename = extractEventImageFilename(event?.image_url ?? null);
-    if (filename) {
-      const { error: storageError } = await supabase.storage
-        .from(EVENT_IMAGES_BUCKET)
-        .remove([filename]);
-      if (storageError) {
-        // Event row is already gone; don't fail the delete over a
-        // best-effort image cleanup.
-        console.error("Failed to remove event image from storage:", storageError);
-      }
-    }
-
+    await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: "DELETE" });
     await fetchEvents();
   };
 
@@ -185,12 +143,11 @@ export const useEventsManagement = () => {
 
 export const uploadEventImage = async (file: File): Promise<string> => {
   const processed = await prepareImageForUpload(file);
-  const ext = processed.name.split(".").pop();
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-  const { error } = await supabase.storage
-    .from(EVENT_IMAGES_BUCKET)
-    .upload(filename, processed, { upsert: false, cacheControl: "3600" });
-  if (error) throw error;
-  const { data } = supabase.storage.from(EVENT_IMAGES_BUCKET).getPublicUrl(filename);
-  return data.publicUrl;
+  const form = new FormData();
+  form.append("file", processed);
+  const { url } = await api<{ url: string }>("/api/admin/uploads/event-image", {
+    method: "POST",
+    form,
+  });
+  return url;
 };
