@@ -1,6 +1,6 @@
 # Task Tracker UI Components
 
-> **Status (November 2026):** this feature is being rebuilt on the Java API. Its code still uses the direct Supabase calls described below, and the database now refuses them (migration `V20261026_0320`), so it won't work until the rebuild is merged. The rebuilt version gets its data through `api()` in `apps/web/src/lib/api.ts`.
+Data comes from the `tasks` API package through `api()` in `apps/web/src/lib/api.ts`. Execs see and change only their own team's tasks; the president and senior advisor see and change every team's. The API enforces this.
 
 These components power **`/admin/tasks`** together with **`taskTrackerController`**. They share the **`Task`** and **`Comment`** types exported from **`TaskCard.tsx`**.
 
@@ -57,7 +57,7 @@ A **Kanban column** for one **`TaskStatus`**: title + **droppable** region (`@dn
 - Loads **admins** (`loadAdmins`), **current user team** (`getCurrentUserTeam`), and **comments** (`loadComments`) via `taskTrackerController`.
 - **Team field:** only users whose team is in **`GLOBAL_TEAMS`** can pick a different team; others default to their own team.
 - **Submit:** builds a **`Task`** payload and calls **`onCreate`** or **`onUpdate`**.
-- **Comments:** `addComment` appends to thread; errors surface with **`alert`** in the catch path.
+- **Comments:** only the author can edit a comment; the author or a superuser can delete it. Errors show as a toast.
 - Mobile: **backdrop** tap closes; layout adapts for small screens.
 
 **Props:** `mode` (`"create" | "edit"`), optional `task`, `onClose`, `onCreate`, `onUpdate`
@@ -67,5 +67,5 @@ A **Kanban column** for one **`TaskStatus`**: title + **droppable** region (`@dn
 ## Related
 
 - `src/pages/admin/TaskTracker.tsx` – wires DnD sensors, views, and sidebar
-- `src/lib/taskTrackerController.ts` – Supabase persistence
+- `src/lib/taskTrackerController.ts` – calls the tasks API
 - [@dnd-kit](https://docs.dndkit.com/) – drag-and-drop primitives
