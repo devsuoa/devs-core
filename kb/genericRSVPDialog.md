@@ -1,6 +1,6 @@
 # Generic RSVP Dialog Component
 
-> **Status (November 2026):** this feature is being rebuilt on the Java API. Its code still uses the direct Supabase calls described below, and the database now refuses them (migration `V20261026_0320`), so it won't work until the rebuild is merged. The rebuilt version gets its data through `api()` in `apps/web/src/lib/api.ts`.
+> **Status (November 2026):** this feature is being rebuilt on the Java API. Its code still uses the direct Supabase calls described below, and the database now refuses them (migration `V20261026_0320`), so it won't work until the rebuild is merged. The rebuilt version gets its data through `api()` in `apps/web/src/lib/api.ts`. The inline signup step already uses the API: degree and major lists come from `GET /api/degrees` and `GET /api/degrees/{id}/majors`, and the member is created with `POST /api/members`.
 
 The **GenericRSVPDialog** is a modal used to collect **event RSVPs**: leader email, optional **group emails** (when the event allows group RSVP), dietary requirements, and **per-event custom questions** (text, single select, or multi select). When the leader's email does not belong to an existing DEVS member, the dialog **reveals an inline signup step** so the user can register and RSVP without leaving the page.
 
@@ -61,6 +61,7 @@ Primarily from **`EventsCard`** on the public events flow. The parent passes `on
 ```tsx
 import GenericRSVPDialog from "./components/GenericRSVPDialog";
 import { submitSignupForm } from "./lib/signupController";
+import { ApiError } from "./lib/api";
 import { rsvpToEvent } from "./lib/eventsRSVPController";
 
 <GenericRSVPDialog
@@ -71,10 +72,15 @@ import { rsvpToEvent } from "./lib/eventsRSVPController";
   rsvpQuestions={event.rsvp_questions}
   onConfirm={async ({ signupInfo, ...payload }) => {
     if (signupInfo) {
-      await submitSignupForm({
-        ...signupInfo,
-        email: payload.leaderEmail /* ... */,
-      });
+      try {
+        await submitSignupForm({
+          ...signupInfo,
+          email: payload.leaderEmail /* ... */,
+        });
+      } catch (e) {
+        // Already a member: carry on with the RSVP.
+        if (!(e instanceof ApiError && e.code === "already_member")) throw e;
+      }
     }
     await rsvpToEvent({ eventId: event.id, ...payload });
   }}
@@ -84,5 +90,5 @@ import { rsvpToEvent } from "./lib/eventsRSVPController";
 ## Related
 
 - `src/lib/eventsRSVPController.ts` – server-side rules and Supabase writes; throws `NotMemberError`
-- `src/lib/signupController.ts` – creates the member record from `signupInfo`
+- `src/lib/signupController.ts` – creates the member record from `signupInfo` with `POST /api/members`; throws `ApiError` (code `already_member` on 409 when they're already signed up)
 - `src/lib/eventRsvpTypes.ts` – question shapes
