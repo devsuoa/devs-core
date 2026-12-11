@@ -26,37 +26,26 @@ Use a feature flag when:
 
 ## How to use a feature flag
 
-Navigation is a side effect and must run inside `useEffect`.
-
 ### 1. Import the required helpers
 
 ```tsx
+import { Navigate } from "react-router-dom";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
 ```
 
-### 2. Gate the feature at the very start of the component
+### 2. Gate the page before it renders any UI
 
 ```tsx
-React.useEffect(() => {
-  if (!isFeatureEnabled("links_page_is_enabled")) {
-    onPageNotFound();
-  }
-}, []);
-
-if (!isFeatureEnabled("links_page_is_enabled")) {
-  return null;
+if (!isFeatureEnabled("privacy_policy_page_is_enabled")) {
+  return <Navigate to="/404" replace />;
 }
 ```
 
 ## Important rules ⚠️
 
-- **This logic must appear before any rendering logic**
-- Do **not**:
-  - Trigger navigation during render
-  - Call `onPageNotFound()` outside `useEffect`
-  - Render UI when the flag is disabled
-- Always return `null` after calling `onPageNotFound()`
+- **The check must come before any UI is rendered**
+- If the page uses hooks, call them all first and put the check after them (React's rules of hooks)
+- Do **not** trigger navigation (`navigate()`, `onPageNotFound()`) during render
 
 Failing to do this can cause:
 
@@ -66,20 +55,18 @@ Failing to do this can cause:
 
 ## Example
 
-```tsx
-const Links: React.FC = () => {
-  React.useEffect(() => {
-    if (!isFeatureEnabled("links_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
+From `apps/web/src/pages/PrivacyPolicy.tsx`:
 
-  if (!isFeatureEnabled("links_page_is_enabled")) {
-    return null;
+```tsx
+const PrivacyPolicy: React.FC = () => {
+  if (!isFeatureEnabled("privacy_policy_page_is_enabled")) {
+    return <Navigate to="/404" replace />;
   }
   // normal component logic below
 };
 ```
+
+Some older pages still use `onPageNotFound()` inside a `useEffect` plus `return null`. It still works, but use `<Navigate>` for new code. See [Page Not Found](pageNotFound.md).
 
 ## Naming conventions
 
