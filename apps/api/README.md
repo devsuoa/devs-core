@@ -4,10 +4,9 @@ The only service that reads and writes the DEVS database and file storage. The w
 this API instead of talking to Supabase tables, storage or edge functions. Supabase is still
 used for logging in (Auth), Postgres and Storage.
 
-**Status (November 2026):** the feature endpoints (members, contact, marketing, events, RSVP,
-tasks, to-dos) were removed so club members can rebuild them, one page at a time. What's left
-is the shared groundwork (auth, config, errors, storage, payments, audit log, invites) and
-**links**, kept as the worked example to copy.
+**Status (December 2026):** the feature endpoints are being rebuilt one page at a time. Done:
+links, sign-up and degrees, the member list, admin events, attendees, event to-dos, tasks and
+marketing requests. Still to come: the public events list, RSVPs, and the contact and sponsor forms.
 
 Java 25, Spring Boot 4, plain SQL through `JdbcClient`. Database changes live in
 [`db/migrations`](../../db/migrations) and are applied by Flyway in CI, never by the API.
@@ -89,15 +88,45 @@ Then connect through the session pooler as `api_app.<project ref>`.
 
 ## Endpoints
 
-Public: `GET /api/health`, `GET /api/links`, `POST /api/webhooks/stripe` (Stripe-signed).
+**Public** (no login):
 
-Logged in: `GET /api/me`.
+- `GET /api/health`
+- `GET /api/links`: the links page
+- `GET /api/degrees`, `GET /api/degrees/{degreeId}/majors`: choices for the join form
+- `POST /api/members`: join the club. An email or student ID that's already a member gets 409.
+- `POST /api/webhooks/stripe` (Stripe-signed)
+- `GET /api/files/public/{bucket}/**`: only with `STORAGE_MODE=local`, standing in for Supabase's
+  public image links. Payment screenshots are never served here.
 
-Execs (`/api/admin/**`): links (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PUT /order`),
-uploads (`POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`) and
-marketing requests (`POST /api/admin/marketing-requests`: saves the request and adds a marketing task).
+`SecurityConfig` also lists `GET /api/events`, the three `POST /api/events/{eventId}/rsvps…` paths and
+`POST /api/contact` as public, but nothing answers them yet (DV-161 and the contact rebuild).
 
-Superusers: `/api/admin/audit-log/**` (view and restore) and `/api/admin/users/invite`.
+**Logged in:** `GET /api/me`.
+
+**Execs** (`/api/admin/**`, any exec):
+
+- Links: `GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, `PUT /order` under `/api/admin/links`
+- Uploads: `POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`
+- Members: `GET /api/admin/members`, every member with their degrees and majors
+- Events: `GET`, `POST`, `PUT /{id}`, `DELETE /{id}` under `/api/admin/events`. Deleting an event
+  also deletes its RSVPs and to-dos, and its image.
+- Attendees: `GET /api/admin/rsvps` (optional `?event_id=`), `PATCH /api/admin/rsvps/{id}/present`,
+  `GET /api/admin/rsvps/{id}/payment-proof` (the bank transfer screenshot, never cached)
+- Event to-dos: `GET`/`POST /api/admin/events/{eventId}/todos` (the default items are added the
+  first time), `PATCH`/`DELETE /api/admin/todos/{id}`, `GET`/`POST /api/admin/todos/{id}/comments`,
+  `GET`/`PUT /api/admin/events/{eventId}/note`, `GET`/`POST /api/admin/events/{eventId}/doc-links`,
+  `DELETE /api/admin/doc-links/{id}`
+- Tasks: `GET`/`POST /api/admin/tasks`, `PUT /api/admin/tasks/{id}`, `POST /api/admin/tasks/{id}/archive`,
+  `PUT /api/admin/tasks/lanes` (drag and drop, all or nothing), `GET`/`POST /api/admin/tasks/{id}/comments`,
+  `PATCH`/`DELETE /api/admin/task-comments/{id}`, and `GET /api/admin/admins` (for the assignee list)
+- Marketing requests: `POST /api/admin/marketing-requests` saves the request and adds a marketing task
+
+Task rules: execs see and change only their own team's tasks. The `president` and `senior_advisor`
+teams see and change every team's. Another team's task answers 404, and creating or moving a task
+to another team gives 403. Only a comment's author can edit it; the author or a superuser can
+delete it.
+
+**Superusers:** `/api/admin/audit-log/**` (view and restore) and `/api/admin/users/invite`.
 
 Until the RSVP endpoints are rebuilt, the Stripe webhook doesn't create RSVPs: a paid checkout is
 marked `failed` with reason `rsvp_not_built`, so an admin can refund it.

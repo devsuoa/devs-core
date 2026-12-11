@@ -30,6 +30,8 @@ Website, as declared in `apps/web/package.json`:
 
 **Linting:** ESLint with React hooks and refresh plugins.
 
+**Tests:** Vitest with Testing Library and jsdom. Run `pnpm test`. Page tests sit next to the page, e.g. `src/pages/Links.test.tsx`.
+
 API (`apps/api`): **Java 25**, **Spring Boot 4**, plain SQL through `JdbcClient`, Spring Security checking Supabase login tokens. See [the API README](../apps/api/README.md).
 
 ## Top-level layout
@@ -68,9 +70,11 @@ The README at the repo root links to [Home](home.md) for documentation entry.
 ## Application entry and global behaviour
 
 1. **`main.tsx`** mounts `<App />` inside `BrowserRouter` and `StrictMode`.
-2. **`App.tsx`** registers a **navigator** for programmatic “not found” handling (`pageNotFoundController`), tracks **PostHog** `$pageview` on location change when initialised, renders **React Toastify**, **CookieDisclaimer**, and **`<Routes>`**.
+2. **`App.tsx`** registers a **navigator** for the older “not found” helper (`onPageNotFound()` in `pageNotFoundController`), tracks **PostHog** `$pageview` on location change when initialised, renders **React Toastify**, **CookieDisclaimer**, and **`<Routes>`**.
 
 Scrolling to top on navigation is handled in the page-view effect.
+
+Pages hidden by a feature flag send visitors to the 404 page with `<Navigate to="/404" replace />`. Some older pages still call `onPageNotFound()` instead; new code should use `<Navigate>`.
 
 ## Routing map
 
@@ -97,7 +101,7 @@ Routes are defined in `src/App.tsx`. Approximate grouping:
 | ----------------- | -------------------- |
 | `/privacy-policy` | `PrivacyPolicy`      |
 | `/terms`          | `TermsAndConditions` |
-| `/qr-code`        | `QRCode`             |
+| `/qr-code`        | `QRCode` (→ `/join`) |
 | `/404` and `*`    | `PageNotFound`       |
 
 ### Admin (`admin` role in `profiles`, checked by the API)
@@ -134,15 +138,16 @@ Flags live in `src/config/feature-flags.json` and are read through **`isFeatureE
 
 Pages get their data from the **Java API** through `api()` in `src/lib/api.ts`, which adds the logged-in user's token. In dev, Vite proxies `/api` to the local API; on Firebase Hosting, `/api/**` is routed to the API on Cloud Run (`firebase.json`).
 
-**Status (November 2026):** most features are being rebuilt on the API, one page at a time.
+**Status (December 2026):** most features now use the API. The rest are being rebuilt, one page at a time.
 
-| Feature                                                                  | Where its data comes from today                             |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Login, links, audit log, image uploads, exec invites                     | The Java API                                                |
-| Member signup, events, RSVP, attendees, members, tasks, todos, marketing | Old direct Supabase calls (tables, storage, Edge Functions) |
-| Contact and sponsor forms                                                | The Supabase Edge Function `send-email`                     |
+| Feature                                  | Where its data comes from today                             |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| Login, join, links, and every admin page | The Java API                                                |
+| Public events list (`/events`) and RSVP  | Old direct Supabase calls (tables, storage, Edge Functions) |
+| Contact and sponsor forms                | The Supabase Edge Function `send-email`                     |
+| Home, landing, team, about               | Bundled files (`src/data/`, `public/`), no API calls        |
 
-Since migration `V20261026_0320`, the browser's database roles can't read or write any table, so the pages in the second row don't work until they're rebuilt on the API. The Supabase client in `src/lib/supabase.ts` (from **`VITE_SUPABASE_URL`** and **`VITE_SUPABASE_ANON_KEY`**) is meant only for logging in.
+Since migration `V20261026_0320`, the browser's database roles can't read or write any table, so the public events list and RSVP don't work until they're rebuilt on the API (DV-161). The Supabase client in `src/lib/supabase.ts` (from **`VITE_SUPABASE_URL`** and **`VITE_SUPABASE_ANON_KEY`**) is meant only for logging in.
 
 The schema, RLS policies and grants live in `db/migrations` (see [Database Migrations](database_migrations.md)). Main tables:
 
@@ -171,20 +176,23 @@ Business logic and data fetching are concentrated under **`src/lib/`** rather th
 - **`auth.ts`** – session check, admin role verification, password reset/update helpers
 - **`api.ts`** – the API client every page uses (`api()`, `ApiError`, `fetchMe()`)
 - **`login.ts`** – exec login form
-- **`eventsController.ts`** – public active events and date helpers
-- **`manageEventsController.ts`**, **`eventsRSVPController.ts`**, **`eventsDashboardController.ts`** – admin CRUD, RSVP submission rules, attendee reporting
-- **`memberSignup.ts`**, **`signupController.ts`** – public member registration pipeline
-- **`memberRegistryController.ts`** – registry fetch and chart helpers
-- **`linksController.ts`** – links management and uploads
+- **`adminDashboardController.ts`** – `useAdminDashboard()`, the admin check most admin pages use
+- **`eventsController.ts`**, **`eventsRSVPController.ts`** – public events list and RSVP rules (old Supabase calls, being rebuilt)
+- **`manageEventsController.ts`** – admin event CRUD and image upload (API); also the RSVP bank-transfer screenshot upload (old Supabase call)
+- **`eventsDashboardController.ts`** – attendees, mark present, payment proof, CSV export
+- **`eventTodoController.ts`** – event to-do checklist, notes, document links and comments
+- **`memberSignup.ts`**, **`signupController.ts`**, **`degreeData.ts`** – join form submit and degree/major lists
+- **`memberRegistryController.ts`** – member list fetch and chart helpers
+- **`linksController.ts`** – links page, links management and icon uploads
 - **`taskTrackerController.ts`** – tasks and comments
-- **`marketingPortalController.ts`** – marketing requests (old Supabase calls, being rebuilt)
+- **`marketingPortalController.ts`** – marketing requests
 - **`auditLogController.ts`** – superuser check and audit log fetch
 - **`emailController.ts`** – contact and sponsor form (Edge Function `send-email`, being rebuilt)
 - **`posthog.ts`** – analytics init, opt-in/out vs cookie consent
 - **`cookieConsentController.ts`** – consent persistence used with cookies UI
-- **`pageNotFoundController.ts`** – centralised navigation for 404 behaviour
+- **`pageNotFoundController.ts`** – `onPageNotFound()`, the older way to go to `/404` (new code uses `<Navigate>`)
 - **`featureFlags.ts`** – JSON feature flags
-- **`teamController.ts`** – team page year selection, per-year photo preloading and year dropdown behaviour
+- **`teamController.ts`** – team page year selection and year dropdown, with the team data from `src/data/team.json`
 - **`slideShowController.ts`**, **`aboutController.ts`**, etc. – page-specific data or UI helpers
 
 Naming is not uniform (`*Controller.ts` vs `use*` hooks in the same file); when extending the app, match the nearest existing feature.
@@ -208,6 +216,7 @@ Run these from the repo root; they forward to `apps/web`.
 - **Develop:** `pnpm dev` (Vite default port, commonly `5173`).
 - **Production build:** `pnpm build` runs `tsc` then `vite build`, output in `apps/web/dist`.
 - **Preview:** `pnpm preview` serves the production build locally.
+- **Test:** `pnpm test` runs the website's Vitest tests.
 - **Hosting:** everything merged into `main` goes live on [dev.devsuoa.org](https://dev.devsuoa.org), served by **Firebase Hosting** (project `devs-dev-2027`, config in `firebase.json`). It serves `apps/web/dist`, sends every other path to `index.html`, and routes `/api/**` to the `devs-api` service on Cloud Run (`australia-southeast1`).
 
 ## Environment variables (summary)

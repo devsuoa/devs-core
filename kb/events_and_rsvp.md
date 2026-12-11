@@ -1,6 +1,6 @@
 # Events & RSVP
 
-> **Status (November 2026):** this feature is being rebuilt on the Java API. Its code still uses the direct Supabase calls described below, and the database now refuses them (migration `V20261026_0320`), so it won't work until the rebuild is merged. The rebuilt version gets its data through `api()` in `apps/web/src/lib/api.ts`.
+> **Status (December 2026):** the admin pages (manage events, attendees, event to-do) use the Java API through `api()` in `apps/web/src/lib/api.ts`. The public **`/events`** list and **RSVP** still use the old direct Supabase calls described below. The database refuses those (migration `V20261026_0320`), so they won't work until they're rebuilt on the API (DV-161).
 
 > **AI documentation notice:** This page was created with AI assistance and **may contain errors**. See [Documentation disclaimer](disclaimer.md).
 
@@ -12,6 +12,7 @@ This document describes how **public events**, **RSVP**, **admin event managemen
 - Let eligible users **RSVP** (including optional **group RSVP** and custom questions).
 - Let admins **create, edit, delete**, and toggle visibility of events (`/admin/manage-events`).
 - Let admins **review RSVPs** and attendance (`/admin/event-attendees`).
+- Let admins **plan each event** with a checklist, notes and document links (`/admin/event-todo`).
 
 ## Public events listing
 
@@ -26,20 +27,11 @@ This document describes how **public events**, **RSVP**, **admin event managemen
 
 **URL hash:** **`#eventId`** focuses the right card and pagination (see **`Events.tsx`**).
 
-## RSVP → join → return (non-members)
+## Non-members who RSVP
 
-Visitors who RSVP before they are **members** hit **`NotMemberError`** from **`member-exists`**. The client keeps context in **`sessionStorage`** via **`src/lib/eventRsvpMemberFlowStorage.ts`** (tab-scoped; email is not put in the query string):
+Visitors who RSVP before they are **members** hit **`NotMemberError`** from **`member-exists`**. **`GenericRSVPDialog`** then shows the sign-up fields inline and keeps everything already typed. **`EventsCard`** signs them up with **`submitSignupForm`** (`POST /api/members`) and carries on with the RSVP. If the API answers 409 **`already_member`**, it just carries on. See [Events card](eventsCard.md).
 
-| Phase                 | Meaning                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **`need_signup`**     | Set when redirecting from RSVP to **`/join`**; **`Signup`** prefills the email field on load.                |
-| **`signup_complete`** | Set when **`Signup`** succeeds if a **`need_signup`** intent exists; then navigate to **`/events#eventId`**. |
-
-**`Events.tsx`** calls **`consumeSignupCompleteForEvent(hashEventId)`** after the list loads so the correct event is handled **even if its card is on another pagination page**. It passes the email into **`EventsCard`** as **`postJoinRsvpEmail`**, which flips the card, opens **`GenericRSVPDialog`**, and supplies **`initialLeaderEmail`**.
-
-Short prompts use the branded **[Site toast](siteToast.md)** (**`top-center`**): **“Please sign up first”** when sending the user to **`/join`**, and **“Please RSVP”** when they land back on **`/events`** after signup.
-
-If the user leaves **`/join`** without completing signup, the flow stays on **`need_signup`** and the events list does not auto-open RSVP (nothing consumes until **`signup_complete`**).
+**Leftover code:** `src/lib/eventRsvpMemberFlowStorage.ts` still has the old "RSVP → `/join` → back to `/events#eventId`" flow (`need_signup` / `signup_complete` in `sessionStorage`, read by **`Signup`** and **`Events.tsx`**). Nothing starts it any more, so it never runs.
 
 ## RSVP submission
 
@@ -63,21 +55,37 @@ Notable behaviours (verify in code for exact rules):
 
 **Data:** `useEventsManagement` in `src/lib/manageEventsController.ts`:
 
-- **Fetches** all events (not only active), ordered by date.
-- **addEvent** / **editEvent** / **removeEvent** map to Supabase `insert`, `update`, and `delete` on **`events`**.
+- **Fetches** all events (not only active), newest first, from `GET /api/admin/events`.
+- **addEvent** / **editEvent** / **removeEvent** call `POST`, `PUT /{id}` and `DELETE /{id}` on `/api/admin/events`. Deleting an event also deletes its RSVPs, to-dos and image.
 
-**Images:** `uploadEventImage` uploads to Supabase Storage bucket **`event-images`** and returns a public URL for `image_url`.
+**Images:** `uploadEventImage` sends the file to `POST /api/admin/uploads/event-image`. The API stores it in the **`event-images`** bucket and returns the public URL for `image_url`.
 
-Admins must pass **`checkAdminAuthorization`** (see `auth.ts`) via the surrounding admin UX.
+The page waits for **`useAdminDashboard()`** (the `/api/me` admin check) before loading. The API also requires an exec for every `/api/admin/**` call.
 
 ## Admin: event attendees (dashboard)
 
 **Route:** `/admin/event-attendees`  
 **Page:** `src/pages/admin/EventsDashboard.tsx`
 
-**Data:** `useEventAttendees` and related helpers in `src/lib/eventsDashboardController.ts` read from **`events_rsvp`** with joins to **`events`** and **`members`** (shape normalised in `normalizeRow`). Supports filtering by event, exporting or marking attendance depending on UI (confirm in component).
+**Data:** `useEventAttendees` in `src/lib/eventsDashboardController.ts` calls `GET /api/admin/rsvps` (with `?event_id=` when the page has `?eventId=`). The API returns the RSVPs, each with its event, plus the member details of everyone named on them. The hook gives each group member their own row.
+
+- **Mark present:** the checkbox calls `PATCH /api/admin/rsvps/{id}/present`. If saving fails, the box flips back and an error toast shows.
+- **View proof:** for bank transfer RSVPs, the leader's row has a **View proof** button. It loads the screenshot from `GET /api/admin/rsvps/{id}/payment-proof` (via `apiFileUrl()`), so it's never a public link.
+- **Download CSV:** `downloadEventAttendeesCSV` exports one event's attendees.
 
 Utility exports include **`formatNZDate`**, **`memberFullName`**, and row typing **`AttendeeRow`**.
+
+## Admin: event to-do
+
+**Route:** `/admin/event-todo`  
+**Page:** `src/pages/admin/EventTodo.tsx`
+
+Admins pick an event to open its planning panel. **Data:** `src/lib/eventTodoController.ts`, all through `/api/admin/...`:
+
+- **Checklist:** `GET /api/admin/events/{eventId}/todos`. The first time an event is opened, the API adds the default items (room booking, marketing request, catering, budget). Items can be added, ticked, renamed, given notes and deleted.
+- **Comments** on each checklist item. The author's name comes from their profile, not the browser.
+- **Notes:** one text note per event (`GET`/`PUT .../note`).
+- **Document links:** title and URL pairs (`GET`/`POST .../doc-links`, `DELETE /api/admin/doc-links/{id}`).
 
 ## Pagination and scale
 
@@ -85,26 +93,27 @@ The public events page may use the shared **[Pagination](pagination.md)** compon
 
 ## Security considerations
 
-1. **RLS:** All enforcement for who can read/write `events` and `events_rsvp` must be correct in **Supabase policies**; the anon key is public in the browser bundle.
-2. **Admin-only routes** still rely on client-side gating; treat server-side rules as mandatory for data protection.
+1. **The API decides access.** The browser can't read or write `events` or `events_rsvp` directly. Every `/api/admin/**` call is checked against the caller's role in `profiles`.
+2. **Payment screenshots** are only served to execs through the API, never as public links.
 3. **PII:** RSVP and member registry data include emails and names; handle exports and screenshots according to your privacy policy.
 
 ## Related files (quick reference)
 
-| Area                                  | Primary files                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------- |
-| Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx` |
-| RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                |
-| Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                 |
-| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`                                                 |
-| Site toast (RSVP prompts)             | `src/components/SiteToast.tsx` — see [Site toast](siteToast.md)                        |
-| RSVP API                              | `src/lib/eventsRSVPController.ts`, `src/lib/eventRsvpTypes.ts`                         |
-| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx`, `src/lib/manageEventsController.ts`                |
-| Attendees                             | `src/pages/admin/EventsDashboard.tsx`, `src/lib/eventsDashboardController.ts`          |
+| Area                                  | Primary files                                                                             |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`    |
+| RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                   |
+| Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                    |
+| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`                                                    |
+| Site toast (RSVP prompts)             | `src/components/SiteToast.tsx` — see [Site toast](siteToast.md)                           |
+| RSVP API                              | `src/lib/eventsRSVPController.ts`, `src/lib/eventRsvpTypes.ts`                            |
+| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx`, `src/lib/manageEventsController.ts`                   |
+| Attendees                             | `src/pages/admin/EventsDashboard.tsx`, `src/lib/eventsDashboardController.ts`             |
+| Event to-do                           | `src/pages/admin/EventTodo.tsx`, `src/lib/eventTodoController.ts`                         |
+| API                                   | `apps/api/.../events/`, `rsvp/AdminRsvpController.java`, `todos/EventTodoController.java` |
 
 KB component docs: [Events Card](eventsCard.md), [Generic RSVP Dialog](genericRSVPDialog.md), [Site toast](siteToast.md).
 
 ## Future enhancements
 
-- [ ] Document exact attendance toggle and export flows once stabilised
 - [ ] Add sequence diagram for RSVP + capacity check for onboarding

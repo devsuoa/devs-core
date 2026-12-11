@@ -22,7 +22,9 @@ The header is divided into **three sections**, laid out using Flexbox:
 2. **Navigation Links (Center)**
 3. **Call-to-Action Button (Right)**
 
-[ Logo ] [ OUR TEAM | EVENTS | SPONSORS | CONTACT US ] [ Join Us ]
+[ Logo ] [ ABOUT | EVENTS | SPONSORS | CONTACT US ] [ Join Us ]
+
+Each link and the button only show when their feature flag is on. The mobile menu also has TEAM.
 
 ## Implementation
 

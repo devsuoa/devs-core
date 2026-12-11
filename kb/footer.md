@@ -30,7 +30,7 @@ The footer is divided into **three sections**, laid out using a CSS Grid:
 
 ### Left Section
 
-- Vertical list of navigation links (HOME, ABOUT US, MEET OUR TEAM, SPONSORS, EVENTS, RESOURCES)
+- Vertical list of navigation links (HOME, LINKS, ABOUT US, MEET OUR TEAM, SPONSORS, EVENTS, RESOURCES, PRIVACY POLICY, TERMS AND CONDITIONS), each shown only when its feature flag is on
 - Social media icons (Instagram, Facebook, LinkedIn) below navigation
 
 ### Center Section
