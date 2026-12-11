@@ -13,6 +13,7 @@ import { formatEventDate } from "../lib/eventsController";
 import { RSVPQuestion } from "../lib/eventRsvpTypes";
 import { submitSignupForm } from "../lib/signupController";
 import { University } from "../lib/memberSignup";
+import { ApiError } from "../lib/api";
 
 type EventsCardProps = {
   /** Event ID */
@@ -451,23 +452,21 @@ const EventsCard = ({
           signupInfo,
         }) => {
           if (signupInfo) {
-            const { status, error } = await submitSignupForm({
-              email: leaderEmail,
-              firstName: signupInfo.firstName,
-              lastName: signupInfo.lastName,
-              gender: signupInfo.gender!,
-              university: signupInfo.university as University,
-              universityYear: signupInfo.year!,
-              upi: signupInfo.upi,
-              studentId: signupInfo.studentId!,
-              degreeBlocks: signupInfo.degreeBlocks,
-            });
-
-            if (!status) {
-              const pgError = error as { code?: string };
-              if (pgError?.code === "23505") {
-                // Member already exists for that email/student id; safe to continue with RSVP.
-              } else {
+            try {
+              await submitSignupForm({
+                email: leaderEmail,
+                firstName: signupInfo.firstName,
+                lastName: signupInfo.lastName,
+                gender: signupInfo.gender!,
+                university: signupInfo.university as University,
+                universityYear: signupInfo.year!,
+                upi: signupInfo.upi,
+                studentId: signupInfo.studentId!,
+                degreeBlocks: signupInfo.degreeBlocks,
+              });
+            } catch (error) {
+              // Already a member for that email/student id: safe to continue with the RSVP.
+              if (!(error instanceof ApiError && error.code === "already_member")) {
                 console.error(error);
                 throw new Error("Could not register. Please try again.");
               }

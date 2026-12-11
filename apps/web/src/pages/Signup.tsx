@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import Header from "../components/Header";
 import { PageTitle } from "../components/PageTitle";
 import Footer from "../components/Footer";
 import "../main.css";
 
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
 
 import { Autocomplete, TextField } from "@mui/material";
 import { fetchDegrees, fetchMajorsForDegree } from "../lib/degreeData";
 import { Gender, University } from "../lib/memberSignup";
+import { ApiError } from "../lib/api";
 import { DegreeOrMajor } from "../lib/degreeData";
 
 import { SocialLinks } from "../components/SocialLinks";
@@ -27,6 +27,16 @@ export type DegreeBlock = {
 
 const MAX_DEGREES = 2;
 const MAX_MAJORS = 2;
+
+// Below 1081px the form is one centred column; above it, an 8-column grid.
+const FIELD_LARGE = "relative w-full max-[1081px]:max-w-[18rem] min-[1081px]:col-span-4";
+const FIELD_MEDIUM = "relative w-full max-[1081px]:max-w-[18rem] min-[1081px]:col-span-2";
+const FIELD_LABEL =
+  "absolute left-1 pointer-events-none max-[1081px]:-top-6 min-[1081px]:bottom-[0.3rem]";
+const INPUT =
+  "h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem]";
+const CONTAINER =
+  "w-[75vw] h-auto max-[1081px]:max-w-[50rem] max-[1081px]:p-10 max-[1081px]:pt-14 min-[1081px]:max-w-[75rem] min-[1081px]:p-20";
 
 const Signup: React.FC = () => {
   const navigate = useNavigate();
@@ -50,9 +60,9 @@ const Signup: React.FC = () => {
     { degree: null, majors: [null] },
   ]);
 
+  const [degreesState, setDegreesState] = useState<"loading" | "error" | "ready">("loading");
+  const [submitting, setSubmitting] = useState(false);
   const [login, setLogin] = useState(false);
-
-  //! default error message
 
   const optionsUniversity = [
     { label: "UOA", value: "UOA" },
@@ -150,17 +160,14 @@ const Signup: React.FC = () => {
     fetchDegrees([])
       .then((all) => {
         setAllDegrees(all);
-        all.forEach((degree) => {
-          fetchMajorsForDegree(degree.id, [])
-            .then((majors) => setMajorsMap((prev) => ({ ...prev, [degree.id]: majors })))
-            .catch(() => {});
-        });
+        setDegreesState("ready");
       })
-      .catch(() =>
+      .catch(() => {
+        setDegreesState("error");
         showSiteToast("Failed to load degrees. Please refresh.", {
           variant: "error",
-        }),
-      );
+        });
+      });
   }, []);
 
   const loadMajors = async (degreeId: string, excludeMajorIds: string[] = []) => {
@@ -176,9 +183,9 @@ const Signup: React.FC = () => {
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
     try {
-      e.preventDefault();
-
       const formattedDegrees = degreeBlocks
         .filter((b) => b.degree && b.majors.some(Boolean))
         .map((b) => ({
@@ -216,7 +223,8 @@ const Signup: React.FC = () => {
         return;
       }
 
-      const { status, error } = await submitSignupForm({
+      setSubmitting(true);
+      await submitSignupForm({
         email,
         firstName,
         lastName,
@@ -228,32 +236,6 @@ const Signup: React.FC = () => {
         degreeBlocks,
       });
 
-      if (!status) {
-        const pgError = error as { code?: string };
-        if (pgError?.code === "23505") {
-          if (posthog && posthog.capture) {
-            posthog.capture("signup_failed", {
-              reason: "Duplicate Signup",
-              email,
-            });
-          }
-          showSiteToast("You're already signed up!", { variant: "error" });
-        } else {
-          if (posthog && posthog.capture) {
-            posthog.capture("signup_failed", {
-              reason: "Unknown Error",
-              email,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-          console.error(error);
-          showSiteToast("An error occurred. Please try again.", {
-            variant: "error",
-          });
-        }
-        return;
-      }
-
       const flow = getMemberFlow();
       if (flow?.phase === "need_signup" && flow.eventId) {
         setSignupComplete(flow.eventId, email);
@@ -263,28 +245,31 @@ const Signup: React.FC = () => {
 
       setLogin(true);
     } catch (error) {
+      const duplicate = error instanceof ApiError && error.code === "already_member";
       if (posthog && posthog.capture) {
         posthog.capture("signup_failed", {
-          reason: "Unknown Error",
+          reason: duplicate ? "Duplicate Signup" : "Unknown Error",
           email,
-          error: error instanceof Error ? error.message : String(error),
+          ...(duplicate ? {} : { error: error instanceof Error ? error.message : String(error) }),
         });
       }
-      console.error(error);
-      showSiteToast("An error occurred. Please try again.", {
-        variant: "error",
-      });
+      if (duplicate) {
+        showSiteToast("You're already signed up!", { variant: "error" });
+      } else {
+        console.error(error);
+        // API messages (bad input, too many tries) are written for people; anything else isn't.
+        showSiteToast(
+          error instanceof ApiError ? error.message : "An error occurred. Please try again.",
+          { variant: "error" },
+        );
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  useEffect(() => {
-    if (!isFeatureEnabled("join_us_page_is_enabled")) {
-      onPageNotFound();
-    }
-  }, []);
-
   if (!isFeatureEnabled("join_us_page_is_enabled")) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
@@ -295,60 +280,66 @@ const Signup: React.FC = () => {
       <PageTitle
         title="Become a DEVS Member"
         subtext="Hey 👋 Thank you for your interest in joining DEVS 💻 Join our growing community of tech enthusiasts and connect with like-minded people! Becoming a DEVS member also gives you access to our exciting social, educational, and technical events. Signing up is completely FREE ✨"
-        className="sign-up-title"
+        className="max-[1081px]:mx-4! max-[1081px]:mt-0! max-[1081px]:mb-12! min-[1081px]:mx-0! min-[1081px]:my-12! min-[1081px]:px-[13rem]! min-[1081px]:py-0!"
       />
 
       <div className="w-full flex justify-center items-center mb-[10vh]">
         {!login ? (
           <form
-            className="font-pixelify glow bg-black/40 sign-up-form sign-up-container grid rounded-lg border border-2 border-[#6E80DA] ring-4 ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)]"
+            className={`font-pixelify glow bg-black/40 ${CONTAINER} border-[#6E80DA] ring-4 ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)] max-[1081px]:flex max-[1081px]:flex-col max-[1081px]:items-center max-[1081px]:gap-10 max-[1081px]:text-[0.8rem] max-[1081px]:border-2 max-[1081px]:rounded-lg min-[1081px]:grid min-[1081px]:grid-cols-8 min-[1081px]:grid-rows-6 min-[1081px]:gap-8 min-[1081px]:pt-10 min-[1081px]:border min-[1081px]:rounded-[1rem]`}
             onSubmit={handleSubmit}
           >
             {/* FIRST NAME */}
-            <div className="relative w-full sign-up-col-span-large">
+            <div className={FIELD_LARGE}>
               <input
+                id="signup-first-name"
                 required
                 maxLength={30}
-                className="h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem] "
+                value={firstName}
+                className={INPUT}
                 onChange={(e) => setFirstName(e.target.value)}
               />
-              <label className="absolute left-1">
+              <label htmlFor="signup-first-name" className={FIELD_LABEL}>
                 first name <span>*</span>
               </label>
             </div>
 
             {/* Last Name */}
-            <div className="relative w-full sign-up-col-span-large">
+            <div className={FIELD_LARGE}>
               <input
+                id="signup-last-name"
                 required
                 maxLength={30}
-                className="h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem]"
+                value={lastName}
+                className={INPUT}
                 onChange={(e) => setLastName(e.target.value)}
               />
-              <label className="absolute left-1">
+              <label htmlFor="signup-last-name" className={FIELD_LABEL}>
                 last name <span>*</span>
               </label>
             </div>
 
             {/* EMAIL */}
-            <div className="relative w-full sign-up-col-span-large">
+            <div className={FIELD_LARGE}>
               <input
+                id="signup-email"
                 type="email"
                 required
                 maxLength={60}
-                className="h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem]"
+                value={email}
+                className={INPUT}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <label className="absolute left-1">
+              <label htmlFor="signup-email" className={FIELD_LABEL}>
                 email <span>*</span>
               </label>
             </div>
 
             {/* Gender */}
 
-            <div className="relative w-full sign-up-col-span-large sign-up-gender">
+            <div className="relative w-full whitespace-nowrap max-[1081px]:max-w-[18rem] max-[1081px]:text-[0.8rem] min-[1081px]:col-span-4 min-[1081px]:mt-3">
               {/* The segmented control container */}
-              <div className="flex justify-around items-center text-white tracking-widest select-none">
+              <div className="flex max-[1081px]:justify-center min-[1081px]:justify-around items-center text-white tracking-widest select-none">
                 {/* MALE Segment */}
                 <label className="cursor-pointer">
                   <input
@@ -412,7 +403,7 @@ const Signup: React.FC = () => {
             </div>
 
             {/* UNIVERSITY */}
-            <div className="relative w-full sign-up-col-span-large">
+            <div className={FIELD_LARGE}>
               <div
                 tabIndex={0}
                 onMouseDown={() => setIsOpenUniversity(!isOpenUniversity)}
@@ -450,43 +441,48 @@ const Signup: React.FC = () => {
                 </div>
               )}
 
-              <label className="absolute left-1">
+              <label className={FIELD_LABEL}>
                 university <span>*</span>
               </label>
             </div>
 
             {/* UPI */}
-            <div className="relative w-full sign-up-col-span-medium">
+            <div className={FIELD_MEDIUM}>
               <input
+                id="signup-upi"
                 maxLength={7}
-                className="h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem]"
+                value={upi ?? ""}
+                className={INPUT}
                 onChange={(e) => setUpi(e.target.value || null)}
               />
-              <label className="absolute left-1">upi</label>
+              <label htmlFor="signup-upi" className={FIELD_LABEL}>
+                upi
+              </label>
             </div>
 
             {/* STUDENT ID */}
-            <div className="relative w-full sign-up-col-span-medium">
+            <div className={FIELD_MEDIUM}>
               <input
+                id="signup-student-id"
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={12}
+                maxLength={10}
                 required
-                className="h-[3rem] w-full outline-none bg-transparent border-1 border-white rounded-[1rem] text-white p-[1rem] font-silkscreen"
+                value={studentId ?? ""}
+                className={`${INPUT} font-silkscreen`}
                 onChange={(e) => {
                   const digitsOnly = e.target.value.replace(/\D/g, "");
-                  e.target.value = digitsOnly;
                   setStudentId(digitsOnly ? Number(digitsOnly) : null);
                 }}
               />
-              <label className="absolute left-1">
+              <label htmlFor="signup-student-id" className={FIELD_LABEL}>
                 student-id <span>*</span>
               </label>
             </div>
 
             {/* YEAR */}
-            <div className="relative w-full sign-up-col-span-medium">
+            <div className={FIELD_MEDIUM}>
               <div
                 tabIndex={0}
                 onMouseDown={() => setIsOpenYear(!isOpenYear)}
@@ -526,7 +522,7 @@ const Signup: React.FC = () => {
                 </div>
               )}
 
-              <label className="absolute left-1">
+              <label className={FIELD_LABEL}>
                 year <span>*</span>
               </label>
             </div>
@@ -534,11 +530,12 @@ const Signup: React.FC = () => {
             {/* DEGREE / MAJOR BLOCKS */}
             {degreeBlocks.map((block, dIdx) => (
               <React.Fragment key={dIdx}>
-                <div className="relative w-full sign-up-col-span-medium">
+                <div className={FIELD_MEDIUM}>
                   {dIdx > 0 && (
                     <button
                       type="button"
                       className="absolute -left-7 lg:-left-8 top-[1.5rem] -translate-y-1/2 text-white/80 hover:text-red-500 transition text-xl"
+                      aria-label="Remove degree"
                       onClick={() => {
                         const copy = degreeBlocks.filter((_, i) => i !== dIdx);
                         setDegreeBlocks(copy);
@@ -549,6 +546,13 @@ const Signup: React.FC = () => {
                   )}
                   <Autocomplete
                     options={degrees}
+                    loading={degreesState === "loading"}
+                    loadingText="Loading degrees..."
+                    noOptionsText={
+                      degreesState === "error"
+                        ? "Couldn't load degrees. Please refresh."
+                        : "No degrees found"
+                    }
                     value={block.degree}
                     getOptionLabel={(o) => o.name}
                     onChange={(_, v) => {
@@ -567,16 +571,20 @@ const Signup: React.FC = () => {
                       listbox: { sx: muiListboxSx },
                     }}
                     renderInput={(params) => (
-                      <TextField {...params} placeholder="--Please-select-an-option" />
+                      <TextField
+                        {...params}
+                        placeholder="--Please-select-an-option"
+                        slotProps={{ htmlInput: { ...params.inputProps, "aria-label": "degree" } }}
+                      />
                     )}
                   />
-                  <label className="absolute left-1">
+                  <label className={FIELD_LABEL}>
                     degree <span>*</span>
                   </label>
                 </div>
 
                 {block.majors.map((m, mIdx) => (
-                  <div key={mIdx} className="relative w-full sign-up-col-span-medium">
+                  <div key={mIdx} className={FIELD_MEDIUM}>
                     <Autocomplete
                       options={
                         block.degree
@@ -592,6 +600,9 @@ const Signup: React.FC = () => {
                             ]
                           : []
                       }
+                      loading={!!block.degree && !majorsMap[block.degree.id]}
+                      loadingText="Loading majors..."
+                      noOptionsText={block.degree ? "No majors found" : "Pick a degree first"}
                       value={m}
                       getOptionLabel={(o) => o.name}
                       onChange={(_, v) => {
@@ -618,10 +629,14 @@ const Signup: React.FC = () => {
                         listbox: { sx: muiListboxSx },
                       }}
                       renderInput={(params) => (
-                        <TextField {...params} placeholder="--Please-select-an-option" />
+                        <TextField
+                          {...params}
+                          placeholder="--Please-select-an-option"
+                          slotProps={{ htmlInput: { ...params.inputProps, "aria-label": "major" } }}
+                        />
                       )}
                     />
-                    <label className="absolute left-1">
+                    <label className={FIELD_LABEL}>
                       major <span>*</span>
                     </label>
                   </div>
@@ -630,7 +645,7 @@ const Signup: React.FC = () => {
                 {block.majors.length < MAX_MAJORS && (
                   <button
                     type="button"
-                    className="h-[3rem] w-full border-1 border-dashed border-white/60 rounded-[1rem] text-white/80 hover:bg-white/10 transition sign-up-col-span-medium"
+                    className={`${FIELD_MEDIUM} h-[3rem] border-1 border-dashed border-white/60 rounded-[1rem] text-white/80 hover:bg-white/10 transition`}
                     onClick={() => {
                       const copy = [...degreeBlocks];
                       copy[dIdx].majors.push(null);
@@ -646,7 +661,7 @@ const Signup: React.FC = () => {
             {degreeBlocks.length < MAX_DEGREES && (
               <button
                 type="button"
-                className="sign-up-col-span-medium h-[3rem] border-1 border-dashed border-white/60 rounded-[1rem] text-white/80 hover:bg-white/10 transition"
+                className={`${FIELD_MEDIUM} h-[3rem] border-1 border-dashed border-white/60 rounded-[1rem] text-white/80 hover:bg-white/10 transition`}
                 onClick={() => setDegreeBlocks([...degreeBlocks, { degree: null, majors: [null] }])}
               >
                 + add degree
@@ -654,17 +669,21 @@ const Signup: React.FC = () => {
             )}
 
             {/* SUBMIT */}
-            <div className="sign-up-col-span-submit">
+            <div className="w-full max-[1081px]:max-w-[18rem] max-[1081px]:flex max-[1081px]:justify-center min-[1081px]:col-span-8">
               <button
                 type="submit"
-                className="h-[5rem] px-10 border-2 border-[#6E80DA] rounded-[1rem] text-white text-[2rem] hover:bg-[#6E80DA] transition"
+                disabled={submitting}
+                className="h-[5rem] px-10 border-2 border-[#6E80DA] rounded-[1rem] text-white text-[2rem] hover:bg-[#6E80DA] transition disabled:opacity-60 disabled:cursor-wait"
               >
-                SUBMIT
+                {submitting ? "SENDING..." : "SUBMIT"}
               </button>
             </div>
           </form>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center p-8 md:p-12 h-full bg-black/40 sign-up-container rounded-lg rounded-4 border border-2 border-[#6E80DA] ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)]">
+          <div
+            role="status"
+            className={`grid grid-cols-1 md:grid-cols-2 gap-8 items-center h-full bg-black/40 ${CONTAINER} border-[#6E80DA] ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)] max-[1081px]:border-2 max-[1081px]:rounded-lg min-[1081px]:border min-[1081px]:rounded-[1rem]`}
+          >
             <div className="flex justify-center items-center">
               <img
                 src="/branding/deva_wave.png"
