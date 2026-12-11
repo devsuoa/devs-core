@@ -16,6 +16,6 @@ Find all documentation, including a setup guide in the [Knowledge Base](kb/home.
 
 ## Dependency Graph
 
-Every module in the website (`apps/web/src`) and what it imports. The pre-commit hook regenerates this on each commit, so it stays up to date as the code changes. Run `pnpm graph` to regenerate it manually.
+Every module in the website (`apps/web/src`) and what it imports. A GitHub Action rebuilds it on `main` after each merge, so it stays up to date as the code changes. Run `pnpm graph` to look at it locally, but don't commit it.
 
 [![Dependency graph of apps/web/src](kb/assets/dependency-graph.svg)](kb/assets/dependency-graph.svg)
