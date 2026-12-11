@@ -14,12 +14,9 @@ function SortableTask({ task, onClick }: { task: Task; onClick: () => void }) {
       {...attributes}
       {...listeners}
       onClick={() => !isDragging && onClick()}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.6 : 1,
-      }}
-      className="cursor-grab active:cursor-grabbing"
+      // dnd-kit computes the drag position every frame, so it has to be an inline style.
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`cursor-grab active:cursor-grabbing ${isDragging ? "opacity-60" : ""}`}
     >
       <TaskCard task={task} />
     </div>
