@@ -1,13 +1,6 @@
-import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
 
+/** Printed QR codes point here. Stays on whichever site served it (dev or live). */
 export default function QRCode() {
-  useEffect(() => {
-    window.location.href = "https://www.devsuoa.com/join";
-  }, []);
-
-  return (
-    <div className="flex items-center justify-center h-screen font-pixelify">
-      <h1 className="text-2xl">Loading...</h1>
-    </div>
-  );
+  return <Navigate to="/join" replace />;
 }

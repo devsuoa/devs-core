@@ -8,67 +8,42 @@ const PageNotFound: React.FC = () => {
   return (
     <>
       <BinaryBackground />
-      <div className="flex items-center justify-center h-screen w-screen px-16 py-12 box-border max-[768px]:flex-col max-[768px]:justify-start max-[768px]:px-4 max-[768px]:py-8">
-        {/* Desktop Layout */}
-        <div className="flex flex-col gap-8 w-full max-w-[55%] max-[768px]:hidden">
-          <div>
-            <img src={logo} alt="Developer's Society" className="max-w-[15vw] w-full pixelated" />
-          </div>
+      <div className="flex h-screen w-screen flex-col items-center justify-between gap-4 p-8 md:flex-row md:justify-center md:gap-0 md:px-16 md:py-12">
+        <div className="flex w-full flex-col items-center gap-8 md:max-w-[55%] md:items-start">
+          <img
+            src={logo}
+            alt="Developers Society"
+            className="w-[100px] pixelated md:w-full md:max-w-[15vw]"
+          />
 
-          <div className="max-w-[85%]">
-            <div>
-              <p className="font-silkscreen text-[2.5rem] leading-tight m-0">
-                Error 404 <br /> Page Not Found
-              </p>
-            </div>
-            <div className="font-pixelify text-base mt-4">
-              <p>The page you are looking for does not exist.</p>
-              <p className="mt-[1rem]">
-                <Link to="/" className="text-white hover:underline">
-                  Return to home page
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Layout */}
-        <div className="flex items-end m-0 p-0 max-[768px]:hidden">
-          <img src={errorDeva} alt="Developer's Society" className="w-[20vw] h-auto pixelated" />
-        </div>
-
-        <div className="hidden mobile max-[768px]:flex max-[768px]:flex-col max-[768px]:items-center max-[768px]:w-full max-[768px]:gap-4 max-[768px]:p-8 max-[768px]:h-screen max-[768px]:justify-between">
-          <div className="flex justify-center w-full">
-            <img src={logo} alt="DEVS" className="w-[100px] pixelated" />
-          </div>
-
-          <div className="flex flex-col items-start justify-center w-full">
-            <div className="flex justify-start">
-              <img
-                src={errorDeva}
-                alt="Construction Worker"
-                className="w-[140px] h-auto pixelated scale-x-[-1]"
-              />
-            </div>
-
-            <div className="flex flex-col items-start">
-              <p className="font-silkscreen text-[2rem] leading-tight m-0 text-left">
-                Error 404 <br /> Page Not Found
-              </p>
-            </div>
-
-            <div className="font-pixelify text-xs text-left mt-2">
+          <div className="w-full md:max-w-[85%]">
+            {/* On phones the mascot sits above the text, facing the other way. */}
+            <img
+              src={errorDeva}
+              alt=""
+              className="h-auto w-[140px] scale-x-[-1] pixelated md:hidden"
+            />
+            <h1 className="m-0 font-silkscreen text-[2rem] leading-tight md:text-[2.5rem]">
+              Error 404 <br /> Page Not Found
+            </h1>
+            <div className="mt-2 font-pixelify text-xs md:mt-4 md:text-base">
               <p className="m-0">The page you are looking for does not exist.</p>
-              <p className="mt-[1rem]">
+              <p className="mt-4">
                 <Link to="/" className="text-white hover:underline">
                   Return to home page
                 </Link>
               </p>
             </div>
           </div>
-
-          <div className="flex items-center justify-center w-full"></div>
         </div>
+
+        <img
+          src={errorDeva}
+          alt=""
+          className="hidden h-auto w-[20vw] self-end pixelated md:block"
+        />
+        {/* Keeps the text block centred between top and bottom on phones. */}
+        <div className="md:hidden" />
       </div>
     </>
   );

@@ -2,6 +2,52 @@
 
 @import "tailwindcss";
 
+/* Animations for the hidden /p/kartik page. */
+@theme {
+  --animate-kartik-marquee: kartik-marquee 32s linear infinite;
+  --animate-kartik-shimmer: kartik-shimmer 8s ease-in-out infinite;
+  --animate-kartik-glow: kartik-pulse-glow 9s ease-in-out infinite;
+  --animate-kartik-float: kartik-float 5s ease-in-out infinite;
+
+  @keyframes kartik-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes kartik-shimmer {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+  @keyframes kartik-pulse-glow {
+    0%,
+    100% {
+      opacity: 0.55;
+      filter: blur(48px);
+    }
+    50% {
+      opacity: 0.85;
+      filter: blur(56px);
+    }
+  }
+  @keyframes kartik-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-6deg);
+    }
+    50% {
+      transform: translateY(-8px) rotate(-3deg);
+    }
+  }
+}
+
 html,
 body {
   overflow-x: hidden;
