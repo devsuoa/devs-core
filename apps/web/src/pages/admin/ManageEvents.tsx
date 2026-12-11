@@ -11,6 +11,8 @@ import {
   EventFormData,
 } from "../../lib/manageEventsController";
 import { createLink } from "../../lib/linksController";
+import { showSiteToast } from "../../components/SiteToast";
+import CloseConfirmDialog from "../../components/CloseConfirmDialog";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
 
 const buildEmptyEventFormData = (): EventFormData => ({
@@ -85,10 +87,9 @@ const ImageDropZone: React.FC<{
   };
 
   return (
-    <div style={{ marginBottom: "24px" }}>
+    <div className="mb-6">
       <div
-        className={`pixel-input w-full flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
-        style={{ minHeight: "120px", borderStyle: "dashed", padding: "16px" }}
+        className={`pixel-input w-full min-h-[120px] border-dashed p-4 flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
@@ -104,8 +105,7 @@ const ImageDropZone: React.FC<{
             <img
               src={imageUrl}
               alt="Event preview"
-              className="max-h-32 max-w-full object-contain"
-              style={{ imageRendering: "auto" }}
+              className="max-h-32 max-w-full object-contain [image-rendering:auto]"
             />
             <p className="font-sans text-xs text-white/50">Click or drop to replace</p>
           </>
@@ -129,7 +129,8 @@ const ImageDropZone: React.FC<{
 
 const ManageEvents: React.FC = () => {
   const { loading: authLoading, authorized } = useAdminDashboard();
-  const { events, loading, error, addEvent, editEvent, removeEvent } = useEventsManagement();
+  const { events, loading, error, addEvent, editEvent, removeEvent } =
+    useEventsManagement(authorized);
 
   const [showForm, setShowForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
@@ -138,6 +139,10 @@ const ManageEvents: React.FC = () => {
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<EventFormData>(buildEmptyEventFormData());
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<Event | null>(null);
+
+  if (!authLoading && !authorized) return null;
 
   if (authLoading || loading) {
     return (
@@ -152,8 +157,6 @@ const ManageEvents: React.FC = () => {
     );
   }
 
-  if (!authorized) return null;
-
   const resetForm = () => {
     setFormData(buildEmptyEventFormData());
     setEditingEvent(null);
@@ -165,6 +168,7 @@ const ManageEvents: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLinkWarning(null);
+    setSaving(true);
     try {
       const normalizedQuestions = formData.rsvp_questions
         .map((question) => ({
@@ -214,6 +218,25 @@ const ManageEvents: React.FC = () => {
       resetForm();
     } catch (err) {
       console.error(err);
+      // The API's message says what to fix, e.g. "Set the price for a paid event."
+      showSiteToast(err instanceof Error ? err.message : "Couldn't save the event.", {
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    try {
+      await removeEvent(deleting.id);
+      setDeleting(null);
+    } catch (err) {
+      console.error(err);
+      showSiteToast(err instanceof Error ? err.message : "Couldn't delete the event.", {
+        variant: "error",
+      });
     }
   };
 
@@ -238,7 +261,9 @@ const ManageEvents: React.FC = () => {
         <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0">
           {(error || uploadError) && (
             <div className="pixel-panel mb-6 p-4 sm:p-5">
-              <p className="font-sans text-red-400 text-xs">{error || uploadError}</p>
+              <p role="alert" className="font-sans text-red-400 text-xs">
+                {error ? `Couldn't load events: ${error}` : uploadError}
+              </p>
             </div>
           )}
 
@@ -268,8 +293,7 @@ const ManageEvents: React.FC = () => {
 
               <form onSubmit={handleSubmit} className="space-y-6 font-sans">
                 <input
-                  className="pixel-input w-full"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full mb-6"
                   placeholder="Title"
                   required
                   value={formData.title}
@@ -277,8 +301,7 @@ const ManageEvents: React.FC = () => {
                 />
 
                 <textarea
-                  className="pixel-input w-full min-h-[100px] resize-y"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full min-h-[100px] resize-y mb-6"
                   placeholder="Description"
                   value={formData.description || ""}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -298,12 +321,11 @@ const ManageEvents: React.FC = () => {
                     Tag
                   </label>
                   <select
-                    className="pixel-input w-full cursor-pointer"
+                    className="pixel-input w-full cursor-pointer mb-6"
                     value={formData.tag || ""}
                     onChange={(e) => {
                       setFormData({ ...formData, tag: e.target.value });
                     }}
-                    style={{ marginBottom: "24px" }}
                   >
                     <option value="" disabled>
                       Select a tag...
@@ -318,24 +340,21 @@ const ManageEvents: React.FC = () => {
 
                 <input
                   type="date"
-                  className="pixel-input w-full"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full mb-6"
                   required
                   value={formData.event_date}
                   onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
                 />
 
                 <input
-                  className="pixel-input w-full"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full mb-6"
                   placeholder="Time (e.g. 6:00 PM)"
                   value={formData.event_time || ""}
                   onChange={(e) => setFormData({ ...formData, event_time: e.target.value })}
                 />
 
                 <input
-                  className="pixel-input w-full"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full mb-6"
                   placeholder="Location"
                   value={formData.location || ""}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
@@ -343,8 +362,7 @@ const ManageEvents: React.FC = () => {
 
                 <input
                   type="url"
-                  className="pixel-input w-full"
-                  style={{ marginBottom: "24px" }}
+                  className="pixel-input w-full mb-6"
                   placeholder="Register URL (https://...)"
                   value={formData.register_url || ""}
                   onChange={(e) => setFormData({ ...formData, register_url: e.target.value })}
@@ -399,8 +417,7 @@ const ManageEvents: React.FC = () => {
                   <input
                     type="number"
                     min={1}
-                    className="pixel-input w-full"
-                    style={{ marginBottom: "24px" }}
+                    className="pixel-input w-full mb-6"
                     placeholder="Leave blank for unlimited"
                     value={formData.max_attendees ?? ""}
                     onChange={(e) =>
@@ -442,8 +459,7 @@ const ManageEvents: React.FC = () => {
                       <input
                         type="number"
                         min={2}
-                        className="pixel-input w-full"
-                        style={{ marginBottom: "24px" }}
+                        className="pixel-input w-full mb-6"
                         placeholder="e.g. 5"
                         value={formData.group_rsvp_max_emails ?? ""}
                         onChange={(e) =>
@@ -490,8 +506,7 @@ const ManageEvents: React.FC = () => {
                         type="number"
                         min={0}
                         step="0.01"
-                        className="pixel-input w-full"
-                        style={{ marginBottom: "24px" }}
+                        className="pixel-input w-full mb-6"
                         placeholder="e.g. 15.00"
                         value={formData.charge_amount ?? ""}
                         onChange={(e) =>
@@ -712,10 +727,11 @@ const ManageEvents: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
                   <button
-                    className="pixel-button font-sans min-h-[44px] touch-manipulation"
+                    className="pixel-button font-sans min-h-[44px] touch-manipulation disabled:opacity-60"
                     type="submit"
+                    disabled={saving}
                   >
-                    {editingEvent ? "Update Event" : "Add Event"}
+                    {saving ? "Saving..." : editingEvent ? "Update Event" : "Add Event"}
                   </button>
                   <button
                     type="button"
@@ -735,6 +751,11 @@ const ManageEvents: React.FC = () => {
             </h2>
 
             <div className="flex flex-col gap-4">
+              {events.length === 0 && !error && (
+                <p className="font-sans text-white/70 text-sm">
+                  No events yet. Use Add New Event to create one.
+                </p>
+              )}
               {events.map((event) => (
                 <div
                   key={event.id}
@@ -793,7 +814,7 @@ const ManageEvents: React.FC = () => {
                     </button>
                     <button
                       className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
-                      onClick={() => removeEvent(event.id)}
+                      onClick={() => setDeleting(event)}
                     >
                       Delete
                     </button>
@@ -804,6 +825,16 @@ const ManageEvents: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <CloseConfirmDialog
+        isOpen={deleting !== null}
+        onCancel={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        title="Delete event"
+        description={`Delete "${deleting?.title ?? ""}"? Its RSVPs and image are deleted too. This can't be undone.`}
+        cancelLabel="Keep event"
+        confirmLabel="Delete"
+      />
 
       <Footer />
     </>
