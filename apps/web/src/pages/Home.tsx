@@ -1,8 +1,7 @@
 import React from "react";
 import Footer from "../components/Footer";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
 import Header from "../components/Header";
 import PixelatedButton from "../components/PixelatedButton";
 import SponsorItem from "../components/SponsorItem";
@@ -17,10 +16,7 @@ const silverSponsors = sponsorData.filter((s) => s.tier === "silver");
 const Home: React.FC = () => {
   const slideShow = useSlideShowController();
 
-  if (!isFeatureEnabled("home_page_is_enabled")) {
-    onPageNotFound();
-    return null;
-  }
+  if (!isFeatureEnabled("home_page_is_enabled")) return <Navigate to="/404" replace />;
 
   return (
     <>
@@ -54,23 +50,22 @@ const Home: React.FC = () => {
               industry partnerships, we create meaningful opportunities that empower and shape the
               next generation of technology talent in Auckland.
             </p>
-            {/* Learn more button (absolute in hero) */}
           </div>
         </div>
         <div className="hidden [@media(min-height:750px)]:flex absolute left-1/2 transform -translate-x-1/2 bottom-7 flex-col items-center">
           <button
             onClick={() => {
               const el = document.getElementById("next-section");
-              if (el) el.scrollIntoView({ behavior: "smooth" });
+              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
             }}
-            className="font-silkscreen uppercase text-white px-6 py-3 hover:cursor-pointer rounded-lg animate-bounce"
-            aria-label="Learn more"
+            className="font-silkscreen uppercase text-white px-6 py-3 hover:cursor-pointer rounded-lg animate-bounce motion-reduce:animate-none"
           >
             Learn More
           </button>
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            className="hidden md:block w-6 h-6 text-white mt-1 animate-bounce"
+            className="hidden md:block w-6 h-6 text-white mt-1 animate-bounce motion-reduce:animate-none"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -86,36 +81,49 @@ const Home: React.FC = () => {
       <section id="next-section" className="w-full min-h-screen flex justify-center px-4 mt-8">
         <div className="flex flex-col lg:grid grid-cols-1 lg:p-0 p-4 lg:grid-cols-2 lg:gap-0 items-center justify-center w-full lg:pr-30 lg:pl-30 gap-12">
           <div
-            className="flex flex-row items-center justify-center w-full md:w-auto gap-1 md:gap-0"
+            className="flex flex-col items-center gap-3 w-full md:w-auto"
             onMouseEnter={slideShow.pause}
             onMouseLeave={slideShow.resume}
+            onFocus={slideShow.pause}
+            onBlur={slideShow.resume}
           >
-            <button
-              className="hidden md:block min-w-8 hover:cursor-pointer md:min-w-10 min-h-8 md:min-h-10 hover:scale-105 transition flex-shrink-0"
-              onClick={slideShow.prev}
-              aria-label="Previous Slide Button"
-            >
+            <div className="flex flex-row items-center justify-center w-full gap-1 md:gap-0">
+              <button
+                type="button"
+                className="min-w-8 md:min-w-10 min-h-8 md:min-h-10 cursor-pointer hover:scale-105 transition shrink-0"
+                onClick={slideShow.prev}
+                aria-label="Previous photo"
+              >
+                <img
+                  src="/buttons/slides/slide_left_button.svg"
+                  className="w-8 md:w-10 h-8 md:h-10"
+                  alt=""
+                />
+              </button>
               <img
-                src="/buttons/slides/slide_left_button.svg"
-                className="w-8 md:w-10 h-8 md:h-10 p-0 m-0"
-                alt="Previous Slide"
+                src={slideShow.slide}
+                alt={`DEVS event photo ${slideShow.index + 1} of ${slideShow.total}`}
+                className="hover:scale-101 transition w-full min-w-0 md:flex-1"
               />
-            </button>
-            <img
-              src={slideShow.slide}
-              alt="DEVS Events Slideshow"
-              className="hover:scale-101 transition w-full md:flex-1 md:min-w-0 md:max-w-full"
-            />
+              <button
+                type="button"
+                className="min-w-8 md:min-w-10 min-h-8 md:min-h-10 cursor-pointer z-10 hover:scale-105 transition shrink-0"
+                onClick={slideShow.next}
+                aria-label="Next photo"
+              >
+                <img
+                  src="/buttons/slides/slide_right_button.svg"
+                  className="w-8 md:w-10 h-8 md:h-10"
+                  alt=""
+                />
+              </button>
+            </div>
             <button
-              className="hidden md:block min-w-8 hover:cursor-pointer z-10 md:min-w-10 min-h-8 md:min-h-10 hover:scale-105 transition flex-shrink-0"
-              onClick={slideShow.next}
-              aria-label="Next Slide Button"
+              type="button"
+              onClick={slideShow.toggle}
+              className="font-silkscreen text-white text-xs uppercase cursor-pointer hover:underline"
             >
-              <img
-                src="/buttons/slides/slide_right_button.svg"
-                className="w-8 md:w-10 h-8 md:h-10 p-0 m-0"
-                alt="Next Slide"
-              />
+              {slideShow.stopped ? "Play slideshow" : "Pause slideshow"}
             </button>
           </div>
 
@@ -165,9 +173,9 @@ const Home: React.FC = () => {
 
       {/* sponsors */}
       <section className="w-full px-4 pt-5 flex flex-col items-center top-0">
-        <h1 className="text-white font-silkscreen px-10 lg:px-0 text-center text-2xl lg:text-4xl mb-20 tracking-widest uppercase">
+        <h2 className="text-white font-silkscreen px-10 lg:px-0 text-center text-2xl lg:text-4xl mb-20 tracking-widest uppercase">
           proudly sponsored by
-        </h1>
+        </h2>
 
         {/* Gold */}
         <p className="text-[#D09424] font-pixelify text-center mb-7 text-xl md:text-[2rem] pl-[1rem]">
@@ -198,7 +206,7 @@ const Home: React.FC = () => {
       {/* Random Section */}
       <section className="w-full mt-50 flex justify-center">
         <div className="flex flex-col lg:flex-row justify-center lg:py-20 lg:px-20 py-15 px-15 w-[70vw] md:w-[70vw] h-full  border-2 border-[#6E80DA] rounded-[25px] px-0 gap-6 md:gap-10">
-          <div className="flex flex-col max-w-xl text-center md:text-left items-center md:items-left justify-center gap-4">
+          <div className="flex flex-col max-w-xl text-center md:text-left items-center md:items-start justify-center gap-4">
             <p className="text-white font-silkscreen text-lg md:text-2xl uppercase">
               stay connected with us!
             </p>
@@ -210,7 +218,7 @@ const Home: React.FC = () => {
             <SocialLinks className="gap-4 mt-4" />
           </div>
           <img
-            src="branding/deva_wave.png"
+            src="/branding/deva_wave.png"
             className="lg:max-w-[40vh] scale-x-[-1] h-full pixelated drop-shadow-[0_12px_10px_rgba(0,0,0,0.4)]"
             alt="DEVS Mascot Deva"
           />
@@ -219,44 +227,23 @@ const Home: React.FC = () => {
 
       {/* Sign up */}
       <section className="w-full py-12 mt-20 md:py-24 md:px-4 px-15 mb-30">
-        <h1 className="text-white font-silkscreen text-2xl lg:text-4xl mb-20 uppercase text-center">
+        <h2 className="text-white font-silkscreen text-2xl lg:text-4xl mb-20 uppercase text-center">
           ready to join the fun?
-        </h1>
+        </h2>
 
-        <div className="flex flex-col items-center justify-between gap-8 md:mt-0 -mt-12 ">
-          {/* LEFT SIDE */}
-          <div className="flex flex-col items-center w-full md:w-auto">
-            {/* Framed content */}
-            <div className="">
-              {/* 
-              <img
-                src="/landing/border.png"
-                alt=""
-                className="absolute inset-0 w-full h-full pixelated"
-              />
-
-              */}
-              <div className=" inset-0 flex items-center justify-center px-8 md:px-16 text-center">
-                <p className="text-white text-sm md:text-sm leading-relaxed max-w-md">
-                  We're always excited to meet motivated individuals who love technology! Sign up
-                  now to join the DEVS community and explore more opportunities with us.
-                </p>
-              </div>
-            </div>
-
-            {/* Button */}
-            <div className="mt-10 md:mt-15">
-              <PixelatedButton
-                to="/join"
-                inactive="/buttons/join/join_us_inactive.png"
-                hover="/buttons/join/join_us_hover.png"
-                clicked="/buttons/join/join_us_click.png"
-                className="w-[150px] md:w-[192px]"
-              />
-            </div>
-          </div>
-
-          {/* RIGHT SIDE */}
+        <div className="flex flex-col items-center gap-10 md:gap-15 -mt-12 md:mt-0 px-8 md:px-16">
+          <p className="text-white text-sm leading-relaxed max-w-md text-center">
+            We're always excited to meet motivated individuals who love technology! Sign up now to
+            join the DEVS community and explore more opportunities with us.
+          </p>
+          <PixelatedButton
+            to="/join"
+            alt="Join us"
+            inactive="/buttons/join/join_us_inactive.png"
+            hover="/buttons/join/join_us_hover.png"
+            clicked="/buttons/join/join_us_click.png"
+            className="w-[150px] md:w-[192px]"
+          />
         </div>
       </section>
 

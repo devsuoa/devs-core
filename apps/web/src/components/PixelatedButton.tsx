@@ -81,10 +81,11 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
         draggable={false}
       />
 
+      {/* Hover and clicked images repeat the same name, so only the first carries alt */}
       {/* Hover */}
       <img
         src={hover}
-        alt={alt}
+        alt=""
         className={`
           absolute inset-0 w-full h-auto pixelated
           transition-opacity duration-300 ease-out
@@ -96,7 +97,7 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
       {/* Clicked */}
       <img
         src={clicked}
-        alt={alt}
+        alt=""
         className={`
           absolute inset-0 w-full h-auto pixelated
           transition-opacity duration-300 ease-out
