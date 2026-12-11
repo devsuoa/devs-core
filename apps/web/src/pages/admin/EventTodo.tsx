@@ -8,8 +8,9 @@ import EventsCard from "../../components/EventsCard";
 import Pagination from "../../components/Pagination";
 import BinaryBackground from "../../components/BinaryBackground";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
-import { useEvents, formatEventDate } from "../../lib/eventsController";
-import { PublicEvent } from "../../lib/eventsController";
+import { formatEventDate, PublicEvent } from "../../lib/eventsController";
+import { useEventsManagement } from "../../lib/manageEventsController";
+import { showSiteToast } from "../../components/SiteToast";
 import {
   EventTodoItem,
   EventDocLink,
@@ -75,7 +76,10 @@ function TodoItemSidebar({
     setCommentsLoading(true);
     loadTodoComments(item.id)
       .then(setComments)
-      .catch(console.error)
+      .catch((err) => {
+        console.error(err);
+        showSaveError("Couldn't load comments.");
+      })
       .finally(() => setCommentsLoading(false));
   }, [item.id, item.item_notes, item.label]);
 
@@ -92,7 +96,7 @@ function TodoItemSidebar({
         await updateTodoItemNotes(item.id, value);
         onNotesChange(item.id, value);
       } catch {
-        /* retry on next keystroke */
+        showSaveError("Notes didn't save. Keep typing to try again.");
       } finally {
         setSaving(false);
       }
@@ -106,6 +110,7 @@ function TodoItemSidebar({
       onLabelChange(item.id, label.trim());
     } catch {
       setLabel(item.label);
+      showSaveError("Couldn't rename the task.");
     }
   };
 
@@ -118,7 +123,7 @@ function TodoItemSidebar({
       setComments((prev) => [...prev, comment]);
       setCommentText("");
     } catch {
-      alert("Failed to post comment. Please try again.");
+      showSaveError("Couldn't post the comment. Please try again.");
     } finally {
       setCommentSubmitting(false);
     }
@@ -224,10 +229,15 @@ function TodoItemSidebar({
   );
 }
 
+function showSaveError(message: string) {
+  showSiteToast(message, { variant: "error" });
+}
+
 // ── Event Todo Panel ───────────────────────────────────────────────────────────
 
 function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () => void }) {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [todos, setTodos] = useState<EventTodoItem[]>([]);
   const [eventNote, setEventNote] = useState("");
   const [docLinks, setDocLinks] = useState<EventDocLink[]>([]);
@@ -243,6 +253,7 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     setActiveTodo(null);
     Promise.all([loadEventTodos(event.id), loadEventNote(event.id), loadEventDocLinks(event.id)])
       .then(([todoData, noteData, linkData]) => {
@@ -254,7 +265,7 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
       .catch((err) => {
         if (cancelled) return;
         console.error("Failed to load event todo data:", err);
-        alert("Failed to load data. Please try again.");
+        setLoadError("Couldn't load this event's to-dos. Close and open it to try again.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -271,6 +282,8 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
       await toggleTodoItem(id, completed);
     } catch {
       setTodos((prev) => prev.map((t) => (t.id === id ? { ...t, completed: !completed } : t)));
+      setActiveTodo((prev) => (prev?.id === id ? { ...prev, completed: !completed } : prev));
+      showSaveError("Couldn't update the task.");
     }
   };
 
@@ -292,18 +305,20 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
       setTodos((prev) => [...prev, item]);
       setNewTaskLabel("");
     } catch {
-      alert("Failed to add task. Please try again.");
+      showSaveError("Couldn't add the task. Please try again.");
     }
   };
 
   const handleDeleteTask = async (id: string) => {
     if (!confirm("Delete this task?")) return;
+    const before = todos;
     setTodos((prev) => prev.filter((t) => t.id !== id));
     if (activeTodo?.id === id) setActiveTodo(null);
     try {
       await deleteTodoItem(id);
     } catch {
-      alert("Failed to delete task. Please try again.");
+      setTodos(before);
+      showSaveError("Couldn't delete the task.");
     }
   };
 
@@ -315,7 +330,7 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
       try {
         await saveEventNote(event.id, value);
       } catch {
-        /* retry */
+        showSaveError("The event note didn't save. Keep typing to try again.");
       } finally {
         setNoteSaving(false);
       }
@@ -331,18 +346,20 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
       setDocLinks((prev) => [...prev, link]);
       setNewLinkTitle("");
       setNewLinkUrl("");
-    } catch {
-      alert("Failed to add link. Please try again.");
+    } catch (err) {
+      showSaveError(err instanceof Error ? err.message : "Couldn't add the link.");
     }
   };
 
   const handleDeleteLink = async (id: string) => {
     if (!confirm("Remove this link?")) return;
+    const before = docLinks;
     setDocLinks((prev) => prev.filter((l) => l.id !== id));
     try {
       await deleteDocLink(id);
     } catch {
-      alert("Failed to delete link. Please try again.");
+      setDocLinks(before);
+      showSaveError("Couldn't remove the link.");
     }
   };
 
@@ -386,6 +403,12 @@ function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose: () =>
         {loading ? (
           <div className="flex items-center justify-center flex-1">
             <p className="font-pixelify text-white/50">Loading…</p>
+          </div>
+        ) : loadError ? (
+          <div className="flex items-center justify-center flex-1 px-5">
+            <p role="alert" className="font-pixelify text-red-400 text-center">
+              {loadError}
+            </p>
           </div>
         ) : (
           <div className="flex flex-col gap-8 px-5 py-6">
@@ -571,7 +594,19 @@ const getEventsPerPage = (isUpcoming: boolean) => {
 
 export default function EventTodo() {
   const { loading: authLoading, authorized } = useAdminDashboard();
-  const { upcomingEvents, pastEvents, loading: eventsLoading, error } = useEvents();
+  const { events, loading: eventsLoading, error } = useEventsManagement(authorized);
+
+  // Same split as the public events page: upcoming are live and today or later, oldest first.
+  const { upcomingEvents, pastEvents } = useMemo(() => {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const byDate = [...events].sort((a, b) => a.event_date.localeCompare(b.event_date));
+    const isPast = (e: PublicEvent) => new Date(e.event_date) < today;
+    return {
+      upcomingEvents: byDate.filter((e) => !isPast(e) && e.is_active),
+      pastEvents: byDate.filter(isPast),
+    };
+  }, [events]);
 
   const [selectedEvent, setSelectedEvent] = useState<PublicEvent | null>(null);
 
@@ -718,7 +753,9 @@ export default function EventTodo() {
         <BinaryBackground />
         <Header />
         <div className="flex justify-center mt-[20vh] min-h-[80vh]">
-          <p className="font-pixelify text-red-400">{error}</p>
+          <p role="alert" className="font-pixelify text-red-400">
+            Couldn't load events: {error}
+          </p>
         </div>
         <Footer />
       </main>
