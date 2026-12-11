@@ -18,8 +18,8 @@ The **SponsorCard** is a **tiered sponsor tile** (gold / silver / bronze) used i
 
 ## Structure
 
-- Outer **`li`** with **`data-tier`** for styling hooks
-- Inner card with ring/shadow styling, tier heading, image area, and description **`p`**
+- Outer **`li`** with **`data-tier`** for styling hooks, plus the ring/shadow styling
+- Inner card with tier heading, image area, and description **`p`**
 
 ## Usage
 

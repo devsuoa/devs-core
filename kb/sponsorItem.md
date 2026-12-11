@@ -1,6 +1,6 @@
 # Sponsor Item Component
 
-The **SponsorItem** is a **minimal logo block**: sponsor **name** and **logo** image, centred in a column with spacing.
+The **SponsorItem** is a **minimal logo block**: the sponsor **logo** image, centred with spacing. The **name** is only used as alt text.
 
 ## Purpose
 
