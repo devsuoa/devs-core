@@ -7,7 +7,7 @@ The **SponsorForm** is a **contact-style form** that emails **`contact@devsuoa.c
 ## Purpose
 
 - Single component for **Sponsors** and **Contact** (or similar) pages with different copy and email templates
-- User feedback through **react-toastify** toasts
+- User feedback through **[Site toast](siteToast.md)** (`showSiteToast`)
 
 ## Props
 

@@ -98,6 +98,16 @@ These hooks run automatically when you commit:
 
 Don't commit `kb/assets/dependency-graph.svg`. A GitHub Action rebuilds it on `main` after each merge. Run `pnpm graph` only to look at it locally.
 
-### 5. Get building
+### 5. Testing
+
+**Website**: run `pnpm test` from the repo root, or inside `apps/web`. Neither needs Docker.
+
+- Tests sit next to the file they test, named `*.test.ts` or `*.test.tsx` (e.g. `src/lib/api.test.ts`).
+- They use **Vitest** with **Testing Library** in **jsdom**. The config is the `test` block in `apps/web/vite.config.ts`.
+- Page tests usually mock `Header`, `Footer` and `BinaryBackground` to `() => null`, mock `lib/featureFlags`, `lib/auth` and `lib/api` with `vi.fn()`, then render the page in a `MemoryRouter`. Call `cleanup` in `afterEach`.
+
+**API**: run `./mvnw verify` in `apps/api`. The integration tests start a Supabase Postgres in Docker (Testcontainers), run every migration and load the dev seed, so they need Docker and are skipped without it. GitHub runs them on every PR that touches `apps/api` or `db`. See [apps/api/README.md](../apps/api/README.md#tests).
+
+### 6. Get building
 
 Alanna and Baljot will align tasks to you on a centralised Google sheet. Update this sheet when you start and finish a task.

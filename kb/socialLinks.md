@@ -15,7 +15,7 @@ Use this component to:
 ### Basic Example
 
 ```tsx
-import { SocialLinks } from "@/components/SocialLinks";
+import { SocialLinks } from "../components/SocialLinks";
 
 <SocialLinks />;
 ```
@@ -28,13 +28,12 @@ import { SocialLinks } from "@/components/SocialLinks";
 
 ## Props
 
-| Prop        | Type      | Required | Description                                      |
-| ----------- | --------- | -------- | ------------------------------------------------ |
-| `instagram` | `boolean` | No       | If you want to display the Instagram logo or not |
-| `facebook`  | `boolean` | No       | If you want to display the Facebook logo or not  |
-| `linkedin`  | `boolean` | No       | If you want to display the LinkedIn logo or not  |
-
-| `className` | `string` | No | Additional Tailwind classes for layout customization |
+| Prop        | Type      | Required | Description                                          |
+| ----------- | --------- | -------- | ---------------------------------------------------- |
+| `instagram` | `boolean` | No       | Show the Instagram logo (default `true`)             |
+| `facebook`  | `boolean` | No       | Show the Facebook logo (default `true`)              |
+| `linkedin`  | `boolean` | No       | Show the LinkedIn logo (default `true`)              |
+| `className` | `string`  | No       | Additional Tailwind classes for layout customization |
 
 ## Styling & Customization
 
@@ -46,7 +45,10 @@ You can extend or override layout styles using the className prop:
 
 The component uses:
 
-- Tailwind CSS for layout and spacing
+- Tailwind CSS for layout
+- The `.social-media` class in `src/main.css`, which sets the gap and the icon size
+
+Each logo opens its DEVS page in a new tab.
 
 ## When to Use
 

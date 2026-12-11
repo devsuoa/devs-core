@@ -14,9 +14,8 @@ Use this component to:
 
 ## Use Cases
 
-- **Events listing**: Navigate through multiple pages of events
-- **Member registry**: Browse paginated member lists
-- **Task management**: View tasks across multiple pages
+- **Events listing** (`Events.tsx`): Navigate through multiple pages of events
+- **Event to-do** (`EventTodo.tsx`): Browse the event list
 - **Any paginated data view**: General-purpose pagination for large datasets
 
 ## Usage
@@ -24,7 +23,7 @@ Use this component to:
 ### Basic Example
 
 ```tsx
-import Pagination from "@/components/Pagination";
+import Pagination from "../components/Pagination";
 
 const [currentPage, setCurrentPage] = useState(0);
 const totalPages = 10;

@@ -38,12 +38,13 @@ The `links` table is defined in `db/migrations`. Only the API reads and writes i
 **Features:**
 
 - Displays all currently active links
-- Shows favicons automatically fetched from Google's favicon service
+- Shows each link's custom icon, or else its favicon from Google's favicon service
 - Linktree-style layout with clickable link cards
 - Filters links based on:
   - `is_active` flag
   - Current date vs `active_from` and `active_to` dates
 - Public access (no authentication required)
+- Goes to `/404` when the `links_page_is_enabled` feature flag is off
 
 **Link Activation Logic:**
 
@@ -51,6 +52,7 @@ The `links` table is defined in `db/migrations`. Only the API reads and writes i
   1. `is_active` is `true`
   2. Current date >= `active_from` (if `active_from` is set)
   3. Current date <= `active_to` (if `active_to` is set)
+- Spacers only need step 1. The API applies the same rule.
 
 ### Manage Links Page
 
@@ -65,11 +67,11 @@ The `links` table is defined in `db/migrations`. Only the API reads and writes i
 - Add spacers/dividers between links (with optional title)
 - Edit existing links and spacers
 - Delete links and spacers with confirmation
-- Reorder links and spacers by dragging them
+- Reorder links and spacers by dragging them (keyboard works too)
 - Upload a custom icon for a link
 - View all links with their current status (ACTIVE/INACTIVE)
 - See date ranges for each link
-- Toggle active status for links and spacers
+- Turn links and spacers on or off with the **Active** tick box when editing
 - Proper spacing and layout with overflow prevention
 
 **Form Fields:**
@@ -147,7 +149,7 @@ Spacers allow you to add visual breaks or section headers between links:
 
 - **Creating a Spacer**: Click "Add Spacer" button or check "This is a spacer/divider" when adding/editing
 - **Spacer Title**: Optional - leave empty for a blank space, or add text like "Photos! 📷" for a section header
-- **Display**: Spacers appear as dashed-border boxes with optional title text
+- **Display**: On `/links` a spacer is a blank gap, with its title if it has one. On Manage Links it shows as a dashed box marked SPACER
 - **Reordering**: Spacers can be reordered just like regular links
 - **Active Status**: Spacers follow the Active tick box only. Their dates are ignored.
 

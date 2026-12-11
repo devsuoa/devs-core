@@ -57,8 +57,9 @@ showSiteToast("Heads up", { position: "top-center" });
 
 - **`Signup`** — validation and API errors (**`variant: "error"`**).
 - **`SponsorForm`** — success / failure after **`sendEmail`**.
-- **`EventsCard`** — **`NotMemberError`** prompt (**`top-center`**); clipboard **“Link copied!”** (**`success`**, **`bottom-center`**).
-- **`Events`** — **“Please RSVP”** after signup return (**`top-center`**).
+- **`EventsCard`** — clipboard **“Link copied!”** (**`success`**, **`bottom-center`**).
+- **`GenericRSVPDialog`** — degree list and payment screenshot errors.
+- **Admin pages** — save and load errors (**`variant: "error"`**) on **`ManageLinks`**, **`ManageEvents`**, **`EventsDashboard`**, **`EventTodo`**, **`TaskTracker`** / **`TaskSidebar`**, and the marketing form (`marketingPortalController.ts`).
 
 See [Events & RSVP](events_and_rsvp.md).
 

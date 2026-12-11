@@ -23,7 +23,7 @@ The title is automatically prefixed with `>` and converted to uppercase.
 ### Basic Example
 
 ```tsx
-import { PageTitle } from "@/components/PageTitle";
+import { PageTitle } from "../components/PageTitle";
 
 <PageTitle
   image="/icons/logo.png"

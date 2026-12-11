@@ -1,6 +1,6 @@
 # Task Tracker UI Components
 
-Data comes from the `tasks` API package through `api()` in `apps/web/src/lib/api.ts`. Execs see and change only their own team's tasks; the president and senior advisor see and change every team's. The API enforces this.
+Data comes from the `tasks` API package through `api()` in `apps/web/src/lib/api.ts`. Execs see and change only their own team's tasks; the president and senior advisor see and change every team's. The API enforces this: another team's task looks like it doesn't exist (404).
 
 These components power **`/admin/tasks`** together with **`taskTrackerController`**. They share the **`Task`** and **`Comment`** types exported from **`TaskCard.tsx`**.
 
@@ -55,14 +55,26 @@ A **Kanban column** for one **`TaskStatus`**: title + **droppable** region (`@dn
 **Slide-over panel** for **create** or **edit** task, plus **comments** when editing.
 
 - Loads **admins** (`loadAdmins`), **current user team** (`getCurrentUserTeam`), and **comments** (`loadComments`) via `taskTrackerController`.
-- **Team field:** only users whose team is in **`GLOBAL_TEAMS`** can pick a different team; others default to their own team.
+- **Team field:** only users whose team is in **`GLOBAL_TEAMS`** can pick a team; everyone else always saves to their own team.
 - **Submit:** builds a **`Task`** payload and calls **`onCreate`** or **`onUpdate`**.
+- **Archive:** in edit mode, **Archive Task** asks for confirmation, then calls **`archiveTask`**. Archived tasks drop off the board.
 - **Comments:** only the author can edit a comment; the author or a superuser can delete it. Errors show as a toast.
-- Mobile: **backdrop** tap closes; layout adapts for small screens.
+- Closing (backdrop tap or the close button) asks for confirmation first; layout adapts for small screens.
 
 **Props:** `mode` (`"create" | "edit"`), optional `task`, `onClose`, `onCreate`, `onUpdate`
 
 ---
+
+## API
+
+All under `/api/admin`, exec login needed:
+
+- `GET /tasks` – tasks you can see (archived ones left out)
+- `POST /tasks`, `PUT /tasks/{id}` – create and edit; an exec outside `GLOBAL_TEAMS` gets 403 for another team
+- `POST /tasks/{id}/archive` – archive
+- `PUT /tasks/lanes` – saves a lane's order and status after a drag. All or nothing: one task you can't change fails the whole save. A move between lanes saves each lane in its own request. If a save fails, the page shows a toast and reloads the board.
+- `GET /admins` – people for the assignee list
+- `GET` / `POST /tasks/{id}/comments`, `PATCH` / `DELETE /task-comments/{id}` – comments
 
 ## Related
 

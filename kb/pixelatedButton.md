@@ -69,7 +69,7 @@ Use `PixelatedButton` without `to` when you want custom click behavior.
 | `hover`     | `string`     | Yes      | Image shown when the button is hovered                                    |
 | `clicked`   | `string`     | Yes      | Image shown while the button is actively clicked                          |
 | `className` | `string`     | No       | Tailwind classes to control sizing and layout                             |
-| `alt`       | `string`     | No       | Alt text for accessibility (applied to spacer image)                      |
+| `alt`       | `string`     | No       | Alt text for accessibility (applied to the inactive image only)           |
 
 ## Styling & Customization
 
@@ -120,6 +120,7 @@ Avoid using this component when:
 - If `to` is provided, the button renders as a React Router `<Link>`
 - If `to` is omitted, the button renders as a non-semantic wrapper and requires `onClick`
 - Provide a meaningful `alt` value when the button conveys important action
+- Only the first (inactive) image carries `alt`. The hover, clicked and spacer images have empty `alt`, so screen readers read the name once
 - Keyboard focus styles are not included by default and should be added if needed
 
 ## Important Notes

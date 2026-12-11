@@ -29,9 +29,9 @@ The component is vertically stacked and centered, making it suitable for grids a
 ### Basic Example
 
 ```tsx
-import { MemberIcon, Team } from "@/components/MemberIcon";
+import { MemberIcon, Team } from "./components/MemberIcon";
 
-<MemberIcon name="Alanna Santoso" image="/team/execs/alanna.jpg" />;
+<MemberIcon name="Alanna Santoso" image="/team/execs/2026/alanna.jpg" />;
 ```
 
 ### With Role and Team
@@ -40,7 +40,7 @@ import { MemberIcon, Team } from "@/components/MemberIcon";
 <MemberIcon
   name="Alanna Santoso"
   role="Secretary"
-  image="/team/execs/alanna.jpg"
+  image="/team/execs/2026/alanna.jpg"
   team={Team.Admin}
 />
 ```
@@ -48,7 +48,13 @@ import { MemberIcon, Team } from "@/components/MemberIcon";
 ### Lead of a Team
 
 ```tsx
-<MemberIcon name="John Doe" role="Tech Lead" image="/team/execs/john.jpg" team={Team.Tech} lead />
+<MemberIcon
+  name="John Doe"
+  role="Tech Lead"
+  image="/team/execs/2026/john.jpg"
+  team={Team.Tech}
+  lead
+/>
 ```
 
 ## Props
@@ -61,6 +67,7 @@ import { MemberIcon, Team } from "@/components/MemberIcon";
 | `team`      | `Team`    | No       | Team enum used to determine the image border colour           |
 | `lead`      | `boolean` | No       | If true, displays a lead star badge on the image              |
 | `className` | `string`  | No       | Additional Tailwind classes for outer container customization |
+| `eager`     | `boolean` | No       | If true, loads the photo straight away instead of lazily      |
 
 ## Team Enum
 
@@ -86,7 +93,7 @@ Each team maps to a predefined border colour to ensure consistent branding.
 - Uses **Tailwind CSS** for layout, spacing, and transitions
 - Profile image:
   - Circular (`rounded-full`)
-  - Fixed max size (100px)
+  - Fixed size (100px), cropped to fill (`object-cover`)
   - Hover scale animation
 
 - Border colour is automatically applied based on the `team` prop
@@ -101,6 +108,7 @@ You can extend styling via `className`:
 ## Behavior Notes
 
 - The image is only rendered if an `image` prop is provided
+- Photos lazy-load (`loading="lazy"`), so they only download near the screen. Pass `eager` for photos visible when the page opens; the Team page does this for the first section
 - The lead badge is conditionally rendered when `lead` is true
 - Role text is omitted entirely if not provided
 - Safe to use in grids, carousels, or flex rows
