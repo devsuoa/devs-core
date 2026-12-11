@@ -93,6 +93,7 @@ These hooks run automatically when you commit:
 | `pnpm lint`      | Lint the whole repo (`pnpm lint:fix` to auto-fix) |
 | `pnpm format`    | Format the whole repo with Prettier               |
 | `pnpm typecheck` | Type-check without building                       |
+| `pnpm test`      | Run the website tests (Vitest)                    |
 | `pnpm graph`     | Regenerate the module dependency graph            |
 
 If `kb/assets/dependency-graph.svg` has a merge conflict, run `pnpm graph` and stage the result instead of resolving it by hand.
