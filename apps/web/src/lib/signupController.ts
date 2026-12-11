@@ -1,6 +1,7 @@
 import { DegreeBlock } from "../pages/Signup";
 import { Gender, signupMember, University } from "./memberSignup";
 
+/** Throws ApiError from the API; code "already_member" means they're already signed up. */
 export async function submitSignupForm(payload: {
   email: string;
   firstName: string;
@@ -23,7 +24,7 @@ export async function submitSignupForm(payload: {
     throw new Error("No degrees provided");
   }
 
-  return await signupMember({
+  await signupMember({
     email: payload.email,
     firstName: payload.firstName,
     lastName: payload.lastName,
