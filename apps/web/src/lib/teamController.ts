@@ -35,7 +35,6 @@ const TEAMS = teamData.teams as Record<string, YearTeam>;
 const YEARS = Object.keys(TEAMS).sort();
 const DEFAULT_YEAR = teamData.defaultYear in TEAMS ? teamData.defaultYear : YEARS[YEARS.length - 1];
 const FOUNDING_YEAR = "2019";
-const LEAD_STAR = "/team/lead_star.png";
 
 // gap between dropdown and edge of viewport to determine which way it drops down
 const YEAR_MENU_GAP = 16;
@@ -47,86 +46,13 @@ const pageTitle = (year: string) => {
   return `Meet Our ${year} Team`;
 };
 
-/** Every image the given year renders: member photos, the lead star and the team photo. */
-const yearImages = (year: string) => {
-  const { sections, teamPhoto } = TEAMS[year];
-  const urls = new Set<string>();
-  if (teamPhoto) urls.add(teamPhoto);
-  for (const { members } of sections) {
-    for (const { image, lead } of members) {
-      if (image) urls.add(image);
-      if (lead) urls.add(LEAD_STAR);
-    }
-  }
-  return [...urls];
-};
-
-// photos stay loaded
-const imageLoads = new Map<string, Promise<void>>();
-const yearLoads = new Map<string, Promise<void>>();
-const loadedYears = new Set<string>();
-
-const loadImage = (url: string) => {
-  let load = imageLoads.get(url);
-  if (!load) {
-    load = new Promise<void>((resolve) => {
-      const img = new Image();
-      img.onload = img.onerror = () => resolve();
-      img.src = url;
-    });
-    imageLoads.set(url, load);
-  }
-  return load;
-};
-
-// start loading all of the photos for a year
-const loadYear = (year: string) => {
-  let load = yearLoads.get(year);
-  if (!load) {
-    load = Promise.all(yearImages(year).map(loadImage)).then(() => {
-      loadedYears.add(year);
-    });
-    yearLoads.set(year, load);
-  }
-  return load;
-};
-
-/**
- * State and behaviour for the Team page: the selected year, photo loading and
- * the year dropdown.
- *
- * Only the selected year's photos are fetched up front; the rest start loading
- * when the dropdown is first opened. `ready` stays false until every photo for
- * the selected year has loaded, so a year is never shown half-populated.
- *
- * @param enabled Pass false to skip photo loading (e.g. the page is feature-flagged off).
- */
-export function useTeamController(enabled = true) {
+/** State and behaviour for the Team page: the selected year and the year dropdown. */
+export function useTeamController() {
   const [year, setYear] = useState(DEFAULT_YEAR);
-  const [yearLoaded, setYearLoaded] = useState(() => loadedYears.has(DEFAULT_YEAR));
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [yearMenuPlacement, setYearMenuPlacement] = useState<YearMenuPlacement | null>(null);
   const yearMenuRef = useRef<HTMLDivElement>(null);
   const yearListRef = useRef<HTMLUListElement>(null);
-
-  // Load the selected year's photos. On first visit this is the only year fetched.
-  useEffect(() => {
-    if (!enabled) return;
-
-    let cancelled = false;
-    setYearLoaded(loadedYears.has(year));
-    loadYear(year).then(() => {
-      if (!cancelled) setYearLoaded(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, year]);
-
-  // start fetching all other years when dropdown opens
-  useEffect(() => {
-    if (enabled && yearMenuOpen) YEARS.forEach(loadYear);
-  }, [enabled, yearMenuOpen]);
 
   // Open the year dropdown upwards when it doesn't fit below the trigger,
   // and cap its height to the space available so it never leaves the viewport.
@@ -195,8 +121,6 @@ export function useTeamController(enabled = true) {
     title: pageTitle(year),
     sections,
     teamPhoto,
-    // `yearLoaded` lags a render behind `year`, so also check the cache directly.
-    ready: yearLoaded && loadedYears.has(year),
     selectYear,
     yearMenuOpen,
     toggleYearMenu: () => setYearMenuOpen((open) => !open),
