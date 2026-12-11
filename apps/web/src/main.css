@@ -238,12 +238,13 @@ html {
   width: 100%;
 }
 
-@keyframes sponsor-scroll {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
+@theme {
+  --animate-sponsor-scroll: sponsor-scroll 25s linear infinite;
+
+  @keyframes sponsor-scroll {
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
   }
 }
 
@@ -268,19 +269,6 @@ html {
 .sponsor-card {
   border-radius: 10px;
 }
-.sponsor-track {
-  animation: sponsor-scroll 25s linear infinite;
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-@media (max-width: 767px) {
-  .sponsor-track {
-    animation-duration: 16s;
-  }
-}
-
 .animate-fadeIn {
   animation: fadeIn 0.5s ease-in-out;
 }

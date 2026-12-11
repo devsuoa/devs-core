@@ -1,303 +1,104 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Navigate } from "react-router-dom";
 import Footer from "../components/Footer";
-import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
 import Header from "../components/Header";
-import { PageTitle } from "../components/PageTitle";
-import { initAboutHorizontalScroll } from "../lib/aboutController";
 import PixelatedButton from "../components/PixelatedButton";
 import SponsorTape from "../components/SponsorTape";
 import BinaryBackground from "../components/BinaryBackground";
+import { isFeatureEnabled } from "../lib/featureFlags";
+import { initAboutHorizontalScroll } from "../lib/aboutController";
+
+const DESKTOP = "(min-width: 768px)";
+const SLIDES = [1, 2, 3, 4, 5].map((n) => `/home/slideshow/${n}.png`);
+const PILL =
+  "h-12 w-72 rounded-lg border-2 border-white flex items-center justify-center font-pixelify text-lg";
 
 const About = () => {
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
   const containerRef = useRef<HTMLElement | null>(null);
-  const cleanupRef = useRef<(() => void) | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const carouselRef = useRef<HTMLDivElement | null>(null);
-  const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    const mq = window.matchMedia(DESKTOP);
+    const onChange = () => setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  // Desktop: the photo strip scrolls sideways as you scroll down. Phone: it moves on every 3 seconds.
   useLayoutEffect(() => {
-    if (isMobile) return;
-    if (!containerRef.current || !trackRef.current) return;
+    const container = containerRef.current;
+    const track = trackRef.current;
+    if (!container || !track) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isDesktop) return initAboutHorizontalScroll(container, track);
 
-    cleanupRef.current = initAboutHorizontalScroll(containerRef.current, trackRef.current);
-
-    return () => {
-      cleanupRef.current?.();
-      cleanupRef.current = null;
-    };
-  }, [isMobile]);
-
-  useEffect(() => {
-    if (!isMobile || !carouselRef.current) return;
-
-    const totalSlides = 5;
-    const intervalId = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % totalSlides);
+    let slide = 0;
+    const id = setInterval(() => {
+      slide = (slide + 1) % SLIDES.length;
+      track.scrollTo({ left: (track.scrollWidth / SLIDES.length) * slide, behavior: "smooth" });
     }, 3000);
+    return () => clearInterval(id);
+  }, [isDesktop]);
 
-    return () => clearInterval(intervalId);
-  }, [isMobile]);
+  if (!isFeatureEnabled("about_us_page_is_enabled")) return <Navigate to="/404" replace />;
 
-  useEffect(() => {
-    if (!isMobile || !carouselRef.current) return;
+  return (
+    <>
+      <BinaryBackground />
+      <Header />
+      <main className="min-h-screen">
+        <h1 className="mt-24 md:mt-22 md:mb-8 text-center text-3xl md:text-5xl font-silkscreen uppercase">
+          About Us
+        </h1>
 
-    const numOfSlides = 5;
-    const carousel = carouselRef.current;
-    const slideWidth = carousel.scrollWidth / numOfSlides;
-    carousel.scrollTo({
-      left: slideWidth * currentSlide,
-      behavior: "smooth",
-    });
-  }, [currentSlide, isMobile]);
+        <section className="max-w-4xl mx-auto px-12 md:px-20 lg:px-0 py-6 md:-mb-20 text-center font-rethink leading-tight md:leading-normal">
+          <h2 className="py-4 md:py-0 md:mb-5 text-lg md:text-2xl font-bold">
+            Founded in 2019, DEVS has grown to become one of the largest tech clubs in Auckland.
+          </h2>
+          <p className="text-xs md:text-base">
+            DEVS has grown from a small group of curious, passionate students into Auckland's
+            largest tech club. What sets us apart is that we are entirely student-led — built by
+            students, for students. Every workshop, hackathon, and networking event is designed
+            around what our members genuinely want to learn and experience. Our growth reflects the
+            strength and energy of our community. From first-year beginners writing their first
+            lines of code to experienced developers building full-stack projects, DEVS is a space
+            where students support one another, share knowledge openly, and grow together.
+          </p>
+        </section>
 
-  if (!isFeatureEnabled("about_us_page_is_enabled")) {
-    onPageNotFound();
-    return null;
-  }
-
-  if (!isMobile) {
-    return (
-      <>
-        <BinaryBackground />
-        <Header />
-        <main className="min-h-screen">
-          {/* Title */}
-          <PageTitle title="About Us" className="p-0" />
-          <section className="lg:px-0 px-20 py-6 -mb-20 text-center max-w-4xl mx-auto font-rethink">
-            <h1 className="text-2xl mb-5 font-bold">
-              Founded in 2019, DEVS grown to become one of the largest tech clubs in Auckland.
-            </h1>
-            <p>
-              DEVS has grown from a small group of curious, passionate students into Auckland's
-              largest tech club. What sets us apart is that we are entirely student-led — built by
-              students, for students. Every workshop, hackathon, and networking event is designed
-              around what our members genuinely want to learn and experience. Our growth reflects
-              the strength and energy of our community. From first-year beginners writing their
-              first lines of code to experienced developers building full-stack projects, DEVS is a
-              space where students support one another, share knowledge openly, and grow together.
-            </p>
-          </section>
-
-          {/* Horizontal Scroll Gallery */}
-          <section
-            ref={containerRef}
-            className="about-horizontal-container h-screen mt-1000relative overflow-hidden"
+        {/* Photo strip */}
+        <section ref={containerRef} className="mt-6 md:mt-0 md:h-screen md:overflow-hidden">
+          <div
+            ref={trackRef}
+            className="flex gap-4 pb-4 overflow-x-auto snap-x snap-mandatory touch-pan-x touch-pan-y [scrollbar-width:none] md:h-full md:gap-0 md:pb-0 md:overflow-visible md:snap-none md:will-change-transform md:motion-reduce:overflow-x-auto"
           >
-            <div
-              ref={trackRef}
-              className="about-horizontal-track flex flex-nowrap h-full will-change-transform"
-            >
-              <div className="min-w-[50vw] h-auto my-auto">
-                <img src="/home/slideshow/1.png" alt="REPLACE THIS" />
+            {SLIDES.map((src) => (
+              <div
+                key={src}
+                className="shrink-0 w-[75vw] snap-center md:w-auto md:min-w-[50vw] md:my-auto"
+              >
+                <img src={src} alt="" className="h-auto" />
               </div>
-              <div className="min-w-[50vw] h-auto my-auto">
-                <img src="/home/slideshow/2.png" alt="REPLACE THIS" />
-              </div>
-              <div className="min-w-[50vw] h-auto my-auto">
-                <img src="/home/slideshow/3.png" alt="REPLACE THIS" />
-              </div>
-              <div className="min-w-[50vw] h-auto my-auto">
-                <img src="/home/slideshow/4.png" alt="REPLACE THIS" />
-              </div>
-              <div className="min-w-[50vw] h-auto my-auto">
-                <img src="/home/slideshow/5.png" alt="REPLACE THIS" />
-              </div>
-            </div>
-          </section>
+            ))}
+          </div>
+        </section>
 
-          {/* Sponsors */}
-          <section>
-            <div className="flex flex-col items-center justify-center gap-3">
-              <h1 className="text-4xl font-silkscreen text-center pb-12">Our Sponsors</h1>
-              <div className="flex flex-row items-center justify-center gap-24">
-                <p className="text-white text-sm max-w-md italic font-rethink p-0">
-                  DEVS is incredibly grateful to our sponsors for their ongoing support in making
-                  our events and initiatives possible. From event sponsorship to resources and
-                  student engagement opportunities, their partnership enables us to create
-                  meaningful experiences for our community.
-                </p>
-                <PixelatedButton
-                  to="/sponsors"
-                  inactive="/buttons/learn/learn_more_inactive.png"
-                  hover="/buttons/learn/learn_more_hover.png"
-                  clicked="/buttons/learn/learn_more_click.png"
-                />
-              </div>
-            </div>
-
-            {/* Sponsor banner */}
-            <div className="w-full overflow-hidden my-24">
-              <SponsorTape />
-            </div>
-          </section>
-
-          {/* Why Join */}
-          <section>
-            <div className="flex flex-row items-center justify-center p-20 lg:p-0 gap-x-16">
-              <div className="flex flex-col gap-3 mt-4">
-                <div className="pb-12">
-                  <h1 className="text-4xl text-left font-silkscreen">Why Join Us?</h1>
-                </div>
-                <div className="h-12 w-72 rounded-lg bg-pink-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                  connect with industry
-                </div>
-                <div className="h-12 w-72 rounded-lg bg-blue-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                  develop your skills
-                </div>
-                <div className="h-12 w-72 rounded-lg bg-purple-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                  meet new people
-                </div>
-              </div>
-
-              <div className="max-w-md pt-12">
-                <img src="/home/slideshow/1.png" alt="REPLACE THIS" />
-              </div>
-            </div>
-          </section>
-
-          {/* Team photo */}
-          <section>
-            <div className="flex flex-row items-center justify-center gap-x-16 mt-24">
-              <div className="flex flex-col items-center justify-center">
-                <img
-                  src="/team/execs/2026/team.png"
-                  alt="2025/26 DEVS Exec Photo"
-                  className="w-[70%] h-auto"
-                />
-                <p className="text-white text-sm mt-2 italic font-rethink">
-                  2025/26 DEVS Exec Team
-                </p>
-                <PixelatedButton
-                  to="/team"
-                  inactive="/buttons/team/meet_the_team_inactive.png"
-                  hover="/buttons/team/meet_the_team_hover.png"
-                  clicked="/buttons/team/meet_the_team_click.png"
-                  className="max-w-60 mt-12"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Meet DEVA */}
-          <section>
-            <div className="p-25 lg:mt-20 lg:p-0 flex flex-row items-center justify-center gap-x-16">
-              <div className="flex flex-col gap-3 text-left">
-                <div className="flex flex-col items-start justify-start">
-                  <p className="text-base font-pixelify">meet our mascot</p>
-                  <h1 className="text-8xl font-silkscreen pb-4">DEVA</h1>
-                  <p className="text-white text-sm max-w-md italic font-rethink p-0">
-                    Meet Deva, the official mascot of the Developers Society! 🖥️💡 Deva isn't just
-                    any computer—she's curious, clever, and always ready to debug a problem or spark
-                    a new idea. Whether it's coding challenges, hackathons, or late-night
-                    brainstorming sessions, Deva is here to inspire developers of all levels to
-                    think creatively, collaborate fearlessly, and keep building the future—one line
-                    of code at a time.
-                  </p>
-                </div>
-              </div>
-
-              <div className="max-w-md pt-12">
-                <img
-                  src="/branding/deva_wave.png"
-                  alt="DEVA"
-                  className="w-full h-auto scale-x-[-1]"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Join Us */}
-          <section>
-            <div className="my-24 flex flex-col items-center justify-center gap-x-16">
-              <div className="flex flex-col items-center justify-center gap-x-4">
-                <img src="/landing/file.png" alt="" />
-                <h1 className="text-4xl text-center mt-8 font-silkscreen max-w-lg">
-                  Ready to start your journey with DEVS?
-                </h1>
-              </div>
-
-              <div className="flex flex-row items-center justify-center w-[50vw] gap-x-4 my-12">
-                <PixelatedButton
-                  to="/join"
-                  inactive="/buttons/join/join_us_inactive.png"
-                  hover="/buttons/join/join_us_hover.png"
-                  clicked="/buttons/join/join_us_click.png"
-                />
-              </div>
-            </div>
-          </section>
-        </main>
-
-        <Footer />
-      </>
-    );
-  } else {
-    return (
-      <>
-        <BinaryBackground />
-        <Header />
-        <main className="min-h-screen flex flex-col items-center">
-          <h1 className="text-3xl font-silkscreen text-center mt-24">About Us</h1>
-          <section className="px-12 py-6 text-center mx-auto font-rethink text-sm leading-tight">
-            <h1 className="text-lg font-bold leading-tight py-4">
-              Founded in 2019, DEVS has grown to become the largest tech club in New Zealand.
-            </h1>
-            <p className="text-xs">
-              DEVS has grown from a small group of curious, passionate students into Auckland's
-              largest tech club. What sets us apart is that we are entirely student-led — built by
-              students, for students. Every workshop, hackathon, and networking event is designed
-              around what our members genuinely want to learn and experience. Our growth reflects
-              the strength and energy of our community. From first-year beginners writing their
-              first lines of code to experienced developers building full-stack projects, DEVS is a
-              space where students support one another, share knowledge openly, and grow together.
-            </p>
-          </section>
-
-          {/* Carousel */}
-          <section className="mt-6 px-0 self-stretch">
-            <div
-              ref={carouselRef}
-              className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4"
-              style={{
-                WebkitOverflowScrolling: "touch",
-                touchAction: "pan-x pan-y",
-                msOverflowStyle: "none",
-                scrollbarWidth: "none",
-              }}
-            >
-              <div className="shrink-0 w-[75vw] snap-center">
-                <img src="/home/slideshow/1.png" alt="REPLACE THIS" className="h-auto" />
-              </div>
-              <div className="shrink-0 w-[75vw] snap-center">
-                <img src="/home/slideshow/2.png" alt="REPLACE THIS" className="h-auto" />
-              </div>
-              <div className="shrink-0 w-[75vw] snap-center">
-                <img src="/home/slideshow/3.png" alt="REPLACE THIS" className="h-auto" />
-              </div>
-              <div className="shrink-0 w-[75vw] snap-center">
-                <img src="/home/slideshow/4.png" alt="REPLACE THIS" className="h-auto" />
-              </div>
-              <div className="shrink-0 w-[75vw] snap-center">
-                <img src="/home/slideshow/5.png" alt="REPLACE THIS" className="h-auto" />
-              </div>
-            </div>
-          </section>
-
-          {/* Sponsors */}
-          <section className="w-full flex flex-col items-center justify-center gap-6 my-12">
-            <div className="px-12 flex flex-col items-center justify-center gap-6">
-              <h1 className="text-2xl font-silkscreen text-left whitespace-nowrap">
-                &lt; Our Sponsors /&gt;
-              </h1>
-              <p className="text-white text-sm max-w-sm italic font-rethink p-0 text-center">
+        {/* Sponsors */}
+        <section className="my-12 md:my-0">
+          <div className="flex flex-col items-center justify-center gap-6 md:gap-3 px-12 md:px-0">
+            <h2 className="md:pb-12 text-2xl md:text-4xl font-silkscreen text-center whitespace-nowrap">
+              <span className="md:hidden" aria-hidden="true">
+                &lt;{" "}
+              </span>
+              Our Sponsors
+              <span className="md:hidden" aria-hidden="true">
+                {" "}
+                /&gt;
+              </span>
+            </h2>
+            <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-24">
+              <p className="max-w-sm md:max-w-md p-0 text-center md:text-left text-white text-sm italic font-rethink">
                 DEVS is incredibly grateful to our sponsors for their ongoing support in making our
                 events and initiatives possible. From event sponsorship to resources and student
                 engagement opportunities, their partnership enables us to create meaningful
@@ -305,108 +106,109 @@ const About = () => {
               </p>
               <PixelatedButton
                 to="/sponsors"
+                alt="Learn more about our sponsors"
                 inactive="/buttons/learn/learn_more_inactive.png"
                 hover="/buttons/learn/learn_more_hover.png"
                 clicked="/buttons/learn/learn_more_click.png"
-                className="sm:min-w-40 max-w-40"
+                className="max-w-40 sm:min-w-40 md:w-1/4 md:min-w-0 md:max-w-none"
               />
             </div>
-            <div className="w-full overflow-hidden">
-              <SponsorTape />
-            </div>
-          </section>
+          </div>
+          <div className="w-full overflow-hidden mt-6 md:my-24">
+            <SponsorTape />
+          </div>
+        </section>
 
-          {/* Why Join */}
-          <section className="mt-12 mb-12">
-            <div className="flex flex-col gap-3 items-center justify-center">
-              <div className="flex pb-4 justify-center">
-                <h1 className="text-2xl text-center font-silkscreen">Why Join Us?</h1>
-              </div>
-              <div className="h-12 w-72 rounded-lg bg-pink-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                connect with industry
-              </div>
-              <div className="h-12 w-72 rounded-lg bg-blue-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                develop your skills
-              </div>
-              <div className="h-12 w-72 rounded-lg bg-purple-400/80 border-2 border-white flex items-center justify-center font-pixelify text-lg">
-                meet new people
-              </div>
-              <div className="max-w-md pt-4">
-                <img src="/home/slideshow/1.png" alt="REPLACE THIS" />
-              </div>
+        {/* Why join */}
+        <section className="my-12 md:my-0">
+          <div className="flex flex-col md:flex-row items-center justify-center gap-3 md:gap-x-16 md:p-20 lg:p-0">
+            <div className="flex flex-col items-center md:items-start gap-3 md:mt-4">
+              <h2 className="pb-4 md:pb-12 text-2xl md:text-4xl text-center md:text-left font-silkscreen">
+                Why Join Us?
+              </h2>
+              <div className={`${PILL} bg-pink-400/80`}>connect with industry</div>
+              <div className={`${PILL} bg-blue-400/80`}>develop your skills</div>
+              <div className={`${PILL} bg-purple-400/80`}>meet new people</div>
             </div>
-          </section>
+            <div className="max-w-md pt-4 md:pt-12">
+              <img src={SLIDES[0]} alt="" />
+            </div>
+          </div>
+        </section>
 
-          {/* Team Photo */}
-          <section className="my-12 px-4">
-            <div className="flex flex-col items-center justify-center gap-4">
-              <img
-                src="/team/execs/2026/team.png"
-                alt="2025/26 DEVS Exec Photo"
-                className="w-full h-auto"
-              />
-              <p className="text-white text-sm italic font-rethink text-center">
-                2025/26 DEVS Exec Team
+        {/* Team photo */}
+        <section className="my-12 px-4 md:mt-24 md:mb-0 md:px-0">
+          <div className="flex flex-col items-center justify-center gap-4 md:gap-0">
+            <img
+              src="/team/execs/2026/team.png"
+              alt="2025/26 DEVS Exec Photo"
+              className="w-full md:w-[70%] h-auto"
+            />
+            <p className="md:mt-2 text-center text-white text-sm italic font-rethink">
+              2025/26 DEVS Exec Team
+            </p>
+            <PixelatedButton
+              to="/team"
+              alt="Meet the team"
+              inactive="/buttons/team/meet_the_team_inactive.png"
+              hover="/buttons/team/meet_the_team_hover.png"
+              clicked="/buttons/team/meet_the_team_click.png"
+              className="max-w-40 sm:min-w-40 my-6 md:min-w-0 md:max-w-60 md:mt-12 md:mb-0"
+            />
+          </div>
+        </section>
+
+        {/* Meet DEVA */}
+        <section className="px-12 md:px-0">
+          <div className="flex flex-col md:flex-row items-center justify-center gap-3 md:gap-x-16 md:p-25 lg:mt-20 lg:p-0">
+            <div className="w-full max-w-md text-center md:text-left">
+              <p className="text-2xl md:text-base font-bold md:font-normal font-pixelify">
+                meet our mascot
               </p>
-              <PixelatedButton
-                to="/team"
-                inactive="/buttons/team/meet_the_team_inactive.png"
-                hover="/buttons/team/meet_the_team_hover.png"
-                clicked="/buttons/team/meet_the_team_click.png"
-                // className="max-w-60 mt-12"
-                className="sm:min-w-40 max-w-40 my-6"
+              <h2 className="pb-4 -ml-2 md:ml-0 text-8xl font-silkscreen">DEVA</h2>
+              <p className="text-white text-sm italic font-rethink">
+                Meet Deva, the official mascot of the Developers Society! 🖥️💡 Deva isn't just any
+                computer—she's curious, clever, and always ready to debug a problem or spark a new
+                idea. Whether it's coding challenges, hackathons, or late-night brainstorming
+                sessions, Deva is here to inspire developers of all levels to think creatively,
+                collaborate fearlessly, and keep building the future—one line of code at a time.
+              </p>
+            </div>
+            <div className="w-full max-w-md pt-3 md:pt-12">
+              <img
+                src="/branding/deva_wave.png"
+                alt="DEVA"
+                className="w-full h-auto scale-x-[-1]"
               />
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* Meet DEVA */}
-          <section className="px-12">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-full max-w-md text-center">
-                <p className="text-2xl font-bold font-pixelify text-center">meet our mascot</p>
-                <h1 className="text-8xl font-silkscreen pb-4 -ml-2">DEVA</h1>
-                <p className="text-white text-sm italic font-rethink">
-                  Meet Deva, the official mascot of the Developers Society! 🖥️💡 Deva isn't just any
-                  computer—she's curious, clever, and always ready to debug a problem or spark a new
-                  idea. Whether it's coding challenges, hackathons, or late-night brainstorming
-                  sessions, Deva is here to inspire developers of all levels to think creatively,
-                  collaborate fearlessly, and keep building the future—one line of code at a time.
-                </p>
-              </div>
-              <div className="w-full max-w-md pt-3">
-                <img
-                  src="/branding/deva_wave.png"
-                  alt="DEVA"
-                  className="w-full h-auto scale-x-[-1]"
-                />
-              </div>
+        {/* Join */}
+        <section className="my-12 md:my-24 px-12 md:px-0">
+          <div className="flex flex-col items-center justify-center gap-6 md:gap-0">
+            <div className="flex flex-col items-center gap-4 md:gap-0">
+              <img src="/landing/file.png" alt="" className="w-20 md:w-auto h-auto" />
+              <h2 className="md:mt-8 max-w-sm md:max-w-lg text-2xl md:text-4xl text-center font-silkscreen leading-tight md:leading-normal">
+                Ready to start your journey with DEVS?
+              </h2>
             </div>
-          </section>
-
-          {/* CTA */}
-          <section className="my-12 px-12">
-            <div className="flex flex-col items-center justify-center gap-6">
-              <div className="flex flex-col items-center justify-center gap-4">
-                <img src="/landing/file.png" alt="" className="w-20 h-auto" />
-                <h1 className="text-2xl font-silkscreen text-center max-w-sm leading-tight">
-                  Ready to start your journey with DEVS?
-                </h1>
-              </div>
+            <div className="flex justify-center w-1/2 md:w-[50vw] md:my-12">
               <PixelatedButton
                 to="/join"
+                alt="Join us"
                 inactive="/buttons/join/join_us_inactive.png"
                 hover="/buttons/join/join_us_hover.png"
                 clicked="/buttons/join/join_us_click.png"
-                className="w-1/2"
+                className="w-full md:w-1/4"
               />
             </div>
-          </section>
-        </main>
-
-        <Footer />
-      </>
-    );
-  }
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  );
 };
 
 export default About;
