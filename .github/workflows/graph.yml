@@ -1,0 +1,47 @@
+# Rebuilds kb/assets/dependency-graph.svg after website code lands on main and commits it.
+# Branches don't commit the graph, so PRs never conflict on it.
+
+name: Dependency graph
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/web/src/**", "scripts/dependency-graph.mjs", ".github/workflows/graph.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer merge replaces a run that hasn't finished.
+concurrency:
+  group: dependency-graph
+  cancel-in-progress: true
+
+jobs:
+  graph:
+    name: Rebuild the graph
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm graph
+
+      # Pushes made with the workflow's own token don't start other workflows, so this can't loop.
+      - name: Commit the graph if it changed
+        run: |
+          git diff --quiet -- kb/assets/dependency-graph.svg && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kb/assets/dependency-graph.svg
+          git commit -m "chore: update dependency graph"
+          git pull --rebase origin main
+          git push
