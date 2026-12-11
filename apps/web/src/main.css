@@ -186,33 +186,6 @@ html {
     color 0.2s ease;
 }
 
-.link-panel {
-  cursor: pointer;
-  color: white !important;
-}
-
-.link-panel,
-.link-panel * {
-  color: white !important;
-}
-
-.link-panel:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-.link-panel:hover,
-.link-panel:hover * {
-  color: #d1d5db !important;
-}
-
-.link-panel span:last-child {
-  opacity: 0.5 !important;
-}
-
-.link-panel:hover span:last-child {
-  opacity: 0.7 !important;
-}
-
 .social-media {
   gap: 1rem;
 }

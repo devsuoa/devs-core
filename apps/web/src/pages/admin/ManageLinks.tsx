@@ -2,6 +2,8 @@ import React, { useCallback, useRef, useState } from "react";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
+import CloseConfirmDialog from "../../components/CloseConfirmDialog";
+import { showSiteToast } from "../../components/SiteToast";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 import {
   useLinksManagement,
@@ -9,6 +11,7 @@ import {
   Link,
   LinkFormData,
   getFaviconUrl,
+  isLinkCurrentlyActive,
 } from "../../lib/linksController";
 import { Link as RouterLink } from "react-router-dom";
 
@@ -30,11 +33,32 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+const EMPTY_FORM: LinkFormData = {
+  title: "",
+  url: "",
+  is_active: true,
+  active_from: null,
+  active_to: null,
+  is_spacer: false,
+  custom_icon: null,
+};
+
+const buttonClass =
+  "pixel-button font-silkscreen text-[10px] sm:text-[8px] px-4 py-2 min-h-[40px] touch-manipulation";
+
+function errorMessage(err: unknown, fallback: string) {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function showError(err: unknown, fallback: string) {
+  console.error(err);
+  showSiteToast(errorMessage(err, fallback), { variant: "error" });
+}
+
 const ImageDropZone: React.FC<{
   imageUrl: string | null;
   onUpload: (url: string) => void;
-  onError: (msg: string) => void;
-}> = ({ imageUrl, onUpload, onError }) => {
+}> = ({ imageUrl, onUpload }) => {
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,213 +66,158 @@ const ImageDropZone: React.FC<{
   const handleFile = useCallback(
     async (file: File) => {
       if (!file.type.startsWith("image/")) {
-        onError("Only image files are supported.");
+        showSiteToast("Only image files are supported.", { variant: "error" });
         return;
       }
       setUploading(true);
       try {
-        const url = await uploadLinkIcon(file);
-        onUpload(url);
+        onUpload(await uploadLinkIcon(file));
       } catch (err: unknown) {
-        onError(err instanceof Error ? err.message : "Image upload failed.");
+        showError(err, "Image upload failed.");
       } finally {
         setUploading(false);
       }
     },
-    [onUpload, onError],
+    [onUpload],
   );
-
-  const onDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      setDragOver(false);
-      const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
-    },
-    [handleFile],
-  );
-
-  const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleFile(file);
-    e.target.value = "";
-  };
 
   return (
     <div>
-      <div
-        className={`pixel-input w-full flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
-        style={{ minHeight: "100px", borderStyle: "dashed", padding: "16px" }}
+      <button
+        type="button"
+        aria-label={imageUrl ? "Replace custom icon" : "Upload custom icon"}
+        disabled={uploading}
+        className={`pixel-input w-full min-h-[100px] p-4 border-dashed flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={onDrop}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const file = e.dataTransfer.files[0];
+          if (file) handleFile(file);
+        }}
       >
         {uploading ? (
-          <p className="font-pixelify text-xs text-white/70">Uploading...</p>
+          <span className="font-pixelify text-xs text-white/70">Uploading...</span>
         ) : imageUrl ? (
           <>
-            <img
-              src={imageUrl}
-              alt="Icon preview"
-              className="w-10 h-10 object-contain"
-              style={{ imageRendering: "auto" }}
-            />
-            <p className="font-pixelify text-xs text-white/50">Click or drop to replace</p>
+            <img src={imageUrl} alt="Icon preview" className="w-10 h-10 object-contain" />
+            <span className="font-pixelify text-xs text-white/50">Click or drop to replace</span>
           </>
         ) : (
           <>
-            <p className="font-pixelify text-xs text-white/70">
+            <span className="font-pixelify text-xs text-white/70">
               Drag & drop or click to upload icon
-            </p>
-            <p className="font-pixelify text-xs text-white/40">PNG, JPG, SVG, WEBP</p>
+            </span>
+            <span className="font-pixelify text-xs text-white/40">PNG, JPG, SVG, WEBP</span>
           </>
         )}
-      </div>
+      </button>
       <input
         ref={inputRef}
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={onInputChange}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleFile(file);
+          e.target.value = "";
+        }}
       />
     </div>
   );
 };
 
+const ActiveBadge: React.FC<{ active: boolean }> = ({ active }) =>
+  active ? (
+    <span className="font-pixelify text-green-400 text-[0.8rem]">ACTIVE</span>
+  ) : (
+    <span className="font-pixelify text-gray-400 text-[0.8rem]">INACTIVE</span>
+  );
+
+const DateRange: React.FC<{ link: Link }> = ({ link }) =>
+  link.active_from || link.active_to ? (
+    <div className="font-pixelify text-gray-500 text-[0.8rem] mt-2">
+      {link.active_from && `From: ${new Date(link.active_from).toLocaleDateString()}`}
+      {link.active_from && link.active_to && " | "}
+      {link.active_to && `To: ${new Date(link.active_to).toLocaleDateString()}`}
+    </div>
+  ) : null;
+
 const SortableLinkItem: React.FC<{
   link: Link;
-  isCurrentlyActive: boolean;
   onEdit: (link: Link) => void;
-  onDelete: (id: string) => void;
-}> = ({ link, isCurrentlyActive, onEdit, onDelete }) => {
+  onDelete: (link: Link) => void;
+}> = ({ link, onEdit, onDelete }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: link.id,
   });
+  // dnd-kit sets the drag position every frame, so it has to be an inline style.
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  const active = isLinkCurrentlyActive(link);
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-    zIndex: isDragging ? 10 : 1,
-    position: "relative" as const,
-  };
-
-  if (link.is_spacer) {
-    return (
-      <div
-        ref={setNodeRef}
-        style={style}
-        className="cursor-pointer pixel-panel font-pixelify text-[1rem] flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 p-4 sm:p-6 border-2 border-white border-opacity-20 rounded border-dashed break-words bg-white/5 mb-4 last:mb-0 min-w-0"
-        {...attributes}
-        {...listeners}
+  const buttons = (
+    <div className="flex gap-2 shrink-0">
+      <button onClick={() => onEdit(link)} className={buttonClass}>
+        Edit
+      </button>
+      <button
+        onClick={() => onDelete(link)}
+        className={`${buttonClass} !text-red-400 hover:!text-red-300`}
       >
-        <div className="flex-1 min-w-0 order-1 sm:order-2">
-          <div className="flex items-center gap-2 flex-wrap mb-2">
-            <span className="font-pixelify text-white opacity-70" style={{ fontSize: "10px" }}>
-              {link.title || "(Empty Space)"}
-            </span>
-            <span className="font-pixelify text-gray-500" style={{ fontSize: "8px" }}>
-              SPACER
-            </span>
-            {isCurrentlyActive ? (
-              <span className="font-pixelify text-green-400" style={{ fontSize: "8px" }}>
-                ACTIVE
-              </span>
-            ) : (
-              <span className="font-pixelify text-gray-400" style={{ fontSize: "8px" }}>
-                INACTIVE
-              </span>
-            )}
-          </div>
-          {(link.active_from || link.active_to) && (
-            <div className="text-gray-500 text-xs mt-2">
-              {link.active_from && `From: ${new Date(link.active_from).toLocaleDateString()}`}
-              {link.active_from && link.active_to && " | "}
-              {link.active_to && `To: ${new Date(link.active_to).toLocaleDateString()}`}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-row flex-wrap sm:flex-nowrap sm:flex-col items-center gap-2 shrink-0 order-2 sm:order-1">
-          <div className="flex gap-2">
-            <button
-              onClick={() => onEdit(link)}
-              className="pixel-button font-silkscreen text-[10px] sm:text-[8px] px-4 py-2 min-h-[40px] touch-manipulation"
-            >
-              Edit
-            </button>
-            <button
-              onClick={() => onDelete(link.id)}
-              className="pixel-button font-silkscreen text-[10px] sm:text-[8px] px-4 py-2 min-h-[40px] touch-manipulation !text-red-400 hover:!text-red-300"
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+        Delete
+      </button>
+    </div>
+  );
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="pixel-panel font-pixelify text-[1rem] flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 sm:p-6 border-2 border-white border-opacity-30 rounded break-words mb-4 last:mb-0 min-w-0 bg-[#1a1a1a] cursor-pointer"
+      className={`pixel-panel relative font-pixelify text-[1rem] flex flex-col sm:flex-row gap-3 sm:gap-4 p-4 sm:p-6 rounded break-words min-w-0 cursor-pointer ${
+        isDragging ? "opacity-50 z-10" : "z-[1]"
+      } ${link.is_spacer ? "border-dashed bg-white/5 sm:items-start" : "bg-[#1a1a1a] sm:items-center"}`}
       {...attributes}
       {...listeners}
     >
-      <div className="flex items-start gap-3 flex-1 min-w-0 order-1">
-        <img
-          src={link.custom_icon || getFaviconUrl(link.url)}
-          alt={`${link.title} icon`}
-          className="flex-shrink-0 object-contain rounded w-10 h-10 min-w-10 min-h-10"
-          style={{ imageRendering: "auto" }}
-        />
+      {link.is_spacer ? (
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-2">
-            <span className="font-pixelify text-white text-[1rem]">{link.title}</span>
-            {isCurrentlyActive ? (
-              <span className="font-pixelify text-green-400 text-[0.8rem]">ACTIVE</span>
-            ) : (
-              <span className="font-pixelify text-gray-400 text-[0.8rem]">INACTIVE</span>
-            )}
+            <span className="text-white/70 text-[10px]">{link.title || "(Empty Space)"}</span>
+            <span className="text-gray-500 text-[8px]">SPACER</span>
+            <ActiveBadge active={active} />
           </div>
-          <a
-            href={link.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-pixelify text-gray-400 text-[0.8rem] hover:text-white break-all block"
-          >
-            {link.url}
-          </a>
-          {(link.active_from || link.active_to) && (
-            <div className="font-pixelify text-gray-500 text-[0.8rem] mt-2">
-              {link.active_from && `From: ${new Date(link.active_from).toLocaleDateString()}`}
-              {link.active_from && link.active_to && " | "}
-              {link.active_to && `To: ${new Date(link.active_to).toLocaleDateString()}`}
-            </div>
-          )}
+          <DateRange link={link} />
         </div>
-      </div>
-
-      <div className="flex flex-row flex-wrap items-center gap-2 shrink-0 order-2">
-        <button
-          onClick={() => onEdit(link)}
-          className="pixel-button font-silkscreen text-[10px] sm:text-[8px] px-4 py-2 min-h-[40px] touch-manipulation"
-        >
-          Edit
-        </button>
-        <button
-          onClick={() => onDelete(link.id)}
-          className="pixel-button font-silkscreen text-[10px] sm:text-[8px] px-4 py-2 min-h-[40px] touch-manipulation !text-red-400 hover:!text-red-300"
-        >
-          Delete
-        </button>
-      </div>
+      ) : (
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <img
+            src={link.custom_icon || getFaviconUrl(link.url)}
+            alt=""
+            className="shrink-0 object-contain rounded w-10 h-10"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap mb-2">
+              <span className="text-white">{link.title}</span>
+              <ActiveBadge active={active} />
+            </div>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gray-400 text-[0.8rem] hover:text-white break-all block"
+            >
+              {link.url}
+            </a>
+            <DateRange link={link} />
+          </div>
+        </div>
+      )}
+      {buttons}
     </div>
   );
 };
@@ -256,121 +225,82 @@ const SortableLinkItem: React.FC<{
 const ManageLinks: React.FC = () => {
   const { loading: authLoading, authorized } = useAdminDashboard();
   const { links, loading, error, addLink, editLink, removeLink, reorderLink } =
-    useLinksManagement();
+    useLinksManagement(authorized);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingLink, setEditingLink] = useState<Link | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<LinkFormData>({
-    title: "",
-    url: "",
-    is_active: true,
-    active_from: null,
-    active_to: null,
-    is_spacer: false,
-    custom_icon: null,
-  });
+  const [deleting, setDeleting] = useState<Link | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState<LinkFormData>(EMPTY_FORM);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-
-    if (over && active.id !== over.id) {
-      const oldIndex = links.findIndex((l) => l.id === active.id);
-      const newIndex = links.findIndex((l) => l.id === over.id);
-      const newLinks = arrayMove(links, oldIndex, newIndex);
-
-      // Call our bulk update function
-      if (reorderLink) {
-        reorderLink(newLinks);
-      }
-    }
-  };
-
-  if (authLoading || loading) {
+  if (authLoading || (authorized && loading)) {
     return (
       <>
         <Header />
         <PageTitle title="Manage Links" className="mt-[5vh]" />
         <div className="flex items-center justify-center min-h-[50vh]">
-          <p className="font-pixelify text-white">Loading...</p>
+          <p role="status" className="font-pixelify text-white">
+            Loading...
+          </p>
         </div>
         <Footer />
       </>
     );
   }
 
-  if (!authorized) {
-    return null;
-  }
+  if (!authorized) return null;
 
-  const handleAddSubmit = async (e: React.FormEvent) => {
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const oldIndex = links.findIndex((l) => l.id === active.id);
+    const newIndex = links.findIndex((l) => l.id === over.id);
+    reorderLink(arrayMove(links, oldIndex, newIndex)).catch((err) =>
+      showError(err, "Couldn't save the new order."),
+    );
+  };
+
+  const closeForm = () => {
+    setShowAddForm(false);
+    setEditingLink(null);
+    setFormData(EMPTY_FORM);
+  };
+
+  const openAddForm = (isSpacer: boolean) => {
+    setEditingLink(null);
+    setFormData({ ...EMPTY_FORM, is_spacer: isSpacer });
+    setShowAddForm(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Validate: if not a spacer, URL is required
     if (!formData.is_spacer && !formData.url.trim()) {
-      alert("URL is required for links");
+      showSiteToast("URL is required for links.", { variant: "error" });
       return;
     }
-
-    // Validate date range
     if (
       formData.active_from &&
       formData.active_to &&
       new Date(formData.active_from) > new Date(formData.active_to)
     ) {
-      alert("Active From date must be before or equal to Active To date");
+      showSiteToast("Active From date must be before or equal to Active To date.", {
+        variant: "error",
+      });
       return;
     }
 
+    setSaving(true);
     try {
-      await addLink(formData);
-      setFormData({
-        title: "",
-        url: "",
-        is_active: true,
-        active_from: null,
-        active_to: null,
-        is_spacer: false,
-        custom_icon: null,
-      });
-      setShowAddForm(false);
+      if (editingLink) await editLink(editingLink.id, formData);
+      else await addLink(formData);
+      closeForm();
     } catch (err) {
-      console.error("Failed to add link:", err);
-    }
-  };
-
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingLink) return;
-
-    if (!formData.is_spacer && !formData.url.trim()) {
-      alert("URL is required for links");
-      return;
-    }
-
-    try {
-      await editLink(editingLink.id, formData);
-      setEditingLink(null);
-      setFormData({
-        title: "",
-        url: "",
-        is_active: true,
-        active_from: null,
-        active_to: null,
-        is_spacer: false,
-        custom_icon: null,
-      });
-    } catch (err) {
-      console.error("Failed to update link:", err);
+      showError(err, "Couldn't save the link.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -380,40 +310,25 @@ const ManageLinks: React.FC = () => {
       title: link.title,
       url: link.url,
       is_active: link.is_active,
-      active_from: link.active_from || null,
-      active_to: link.active_to || null,
-      is_spacer: link.is_spacer || false,
-      custom_icon: link.custom_icon || null,
+      active_from: link.active_from,
+      active_to: link.active_to,
+      is_spacer: link.is_spacer,
+      custom_icon: link.custom_icon,
     });
     setShowAddForm(false);
   };
 
-  const handleDeleteClick = async (id: string) => {
-    if (window.confirm("Are you sure you want to delete this link?")) {
-      try {
-        await removeLink(id);
-      } catch (err) {
-        console.error("Failed to delete link:", err);
-      }
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    try {
+      await removeLink(deleting.id);
+      setDeleting(null);
+    } catch (err) {
+      showError(err, "Couldn't delete the link.");
     }
   };
 
-  const handleCancel = () => {
-    setShowAddForm(false);
-    setEditingLink(null);
-    setUploadError(null);
-    setFormData({
-      title: "",
-      url: "",
-      is_active: true,
-      active_from: null,
-      active_to: null,
-      is_spacer: false,
-      custom_icon: null,
-    });
-  };
-
-  console.log(editingLink);
+  const kind = formData.is_spacer ? "Spacer" : "Link";
 
   return (
     <>
@@ -433,46 +348,22 @@ const ManageLinks: React.FC = () => {
       />
       <div className="flex items-center justify-center mb-8 sm:mb-[10vh] px-4 sm:px-6 py-8 sm:py-12">
         <div className="w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px]">
-          {(error || uploadError) && (
-            <div className="pixel-panel font-pixelify mb-4 p-4 sm:p-5">
-              <p className="font-pixelify text-red-400 text-xs sm:text-[10px]">
-                {error || uploadError}
-              </p>
+          {error && (
+            <div role="alert" className="pixel-panel font-pixelify mb-4 p-4 sm:p-5">
+              <p className="font-pixelify text-red-400 text-xs sm:text-[10px]">{error}</p>
             </div>
           )}
 
           {!showAddForm && !editingLink && (
             <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4">
               <button
-                onClick={() => {
-                  setFormData({
-                    title: "",
-                    url: "",
-                    is_active: true,
-                    active_from: null,
-                    active_to: null,
-                    is_spacer: false,
-                    custom_icon: null,
-                  });
-                  setShowAddForm(true);
-                }}
+                onClick={() => openAddForm(false)}
                 className="pixel-button font-silkscreen min-h-[44px] touch-manipulation"
               >
                 Add New Link
               </button>
               <button
-                onClick={() => {
-                  setFormData({
-                    title: "",
-                    url: "",
-                    is_active: true,
-                    active_from: null,
-                    active_to: null,
-                    is_spacer: true,
-                    custom_icon: null,
-                  });
-                  setShowAddForm(true);
-                }}
+                onClick={() => openAddForm(true)}
                 className="pixel-button font-silkscreen min-h-[44px] touch-manipulation"
               >
                 Add Spacer
@@ -483,15 +374,9 @@ const ManageLinks: React.FC = () => {
           {(showAddForm || editingLink) && (
             <div className="pixel-panel font-pixelify relative mb-6 p-6 sm:p-8 md:p-10 lg:px-10 lg:py-12">
               <h2 className="font-pixelify text-white mb-6 text-sm sm:text-xs">
-                {editingLink
-                  ? formData.is_spacer
-                    ? "Edit Spacer"
-                    : "Edit Link"
-                  : formData.is_spacer
-                    ? "Add New Spacer"
-                    : "Add New Link"}
+                {editingLink ? `Edit ${kind}` : `Add New ${kind}`}
               </h2>
-              <form onSubmit={editingLink ? handleEditSubmit : handleAddSubmit}>
+              <form onSubmit={handleSubmit}>
                 <div className="mb-6">
                   <label className="pixel-label font-pixelify flex items-center cursor-pointer gap-2 touch-manipulation">
                     <input
@@ -548,16 +433,10 @@ const ManageLinks: React.FC = () => {
                     </div>
 
                     <div className="mb-6">
-                      <label className="pixel-label font-pixelify block mb-4">
-                        Custom Icon (optional)
-                      </label>
+                      <p className="pixel-label font-pixelify block mb-4">Custom Icon (optional)</p>
                       <ImageDropZone
                         imageUrl={formData.custom_icon || null}
-                        onUpload={(url) => {
-                          setUploadError(null);
-                          setFormData({ ...formData, custom_icon: url });
-                        }}
-                        onError={(msg) => setUploadError(msg)}
+                        onUpload={(url) => setFormData((f) => ({ ...f, custom_icon: url }))}
                       />
                       <p className="font-pixelify text-gray-400 mt-2 text-[10px] sm:text-[8px]">
                         Leave empty to use the website's favicon automatically
@@ -571,12 +450,7 @@ const ManageLinks: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={formData.is_active}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          is_active: e.target.checked,
-                        })
-                      }
+                      onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                       className="w-4 h-4 min-w-[16px] min-h-[16px]"
                     />
                     <span className="font-pixelify text-xs">Active</span>
@@ -590,12 +464,10 @@ const ManageLinks: React.FC = () => {
                   <input
                     id="active_from"
                     type="date"
-                    value={formData.active_from || ""}
+                    // Saved links come back as full timestamps; the date field only takes YYYY-MM-DD.
+                    value={formData.active_from?.slice(0, 10) ?? ""}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        active_from: e.target.value || null,
-                      })
+                      setFormData({ ...formData, active_from: e.target.value || null })
                     }
                     className="pixel-input font-pixelify w-full"
                   />
@@ -608,12 +480,9 @@ const ManageLinks: React.FC = () => {
                   <input
                     id="active_to"
                     type="date"
-                    value={formData.active_to || ""}
+                    value={formData.active_to?.slice(0, 10) ?? ""}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        active_to: e.target.value || null,
-                      })
+                      setFormData({ ...formData, active_to: e.target.value || null })
                     }
                     className="pixel-input font-pixelify w-full"
                   />
@@ -622,19 +491,14 @@ const ManageLinks: React.FC = () => {
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-6">
                   <button
                     type="submit"
+                    disabled={saving}
                     className="pixel-button font-silkscreen min-h-[44px] touch-manipulation"
                   >
-                    {editingLink
-                      ? formData.is_spacer
-                        ? "Update Spacer"
-                        : "Update Link"
-                      : formData.is_spacer
-                        ? "Add Spacer"
-                        : "Add Link"}
+                    {editingLink ? `Update ${kind}` : `Add ${kind}`}
                   </button>
                   <button
                     type="button"
-                    onClick={handleCancel}
+                    onClick={closeForm}
                     className="pixel-button font-silkscreen min-h-[44px] touch-manipulation"
                   >
                     Cancel
@@ -663,22 +527,14 @@ const ManageLinks: React.FC = () => {
                   strategy={verticalListSortingStrategy}
                 >
                   <div className="flex flex-col gap-4">
-                    {links.map((link) => {
-                      const isCurrentlyActive =
-                        link.is_active &&
-                        (!link.active_from || new Date(link.active_from) <= new Date()) &&
-                        (!link.active_to || new Date(link.active_to) >= new Date());
-
-                      return (
-                        <SortableLinkItem
-                          key={link.id}
-                          link={link}
-                          isCurrentlyActive={isCurrentlyActive}
-                          onEdit={handleEditClick}
-                          onDelete={handleDeleteClick}
-                        />
-                      );
-                    })}
+                    {links.map((link) => (
+                      <SortableLinkItem
+                        key={link.id}
+                        link={link}
+                        onEdit={handleEditClick}
+                        onDelete={setDeleting}
+                      />
+                    ))}
                   </div>
                 </SortableContext>
               </DndContext>
@@ -686,6 +542,17 @@ const ManageLinks: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <CloseConfirmDialog
+        isOpen={deleting !== null}
+        onCancel={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        title="Delete link"
+        description={`Delete "${deleting?.title || "this spacer"}"? This can't be undone.`}
+        cancelLabel="Keep link"
+        confirmLabel="Delete"
+      />
+
       <Footer />
     </>
   );
