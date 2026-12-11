@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
@@ -165,20 +167,21 @@ public class LinksController {
                 Urls.requireWeb(f.customIcon(), "icon URL"));
     }
 
-    /** Accepts what the admin form sends: an ISO timestamp, with or without a zone. */
+    private static final List<Function<String, Object>> DATE_FORMS =
+            List.of(OffsetDateTime::parse, LocalDateTime::parse, LocalDate::parse);
+
+    /** Accepts what the admin form sends: a date (from its date picker) or an ISO timestamp, with or without a zone. */
     private static String timestamp(String s) {
         if (s == null || s.isBlank()) return null;
-        try {
-            OffsetDateTime.parse(s);
-            return s;
-        } catch (DateTimeParseException e) {
+        for (Function<String, Object> parse : DATE_FORMS) {
             try {
-                LocalDateTime.parse(s);
+                parse.apply(s);
                 return s;
-            } catch (DateTimeParseException e2) {
-                throw ApiException.badRequest("invalid_date", "Dates must look like 2026-10-26T09:00.");
+            } catch (DateTimeParseException ignored) {
+                // try the next form
             }
         }
+        throw ApiException.badRequest("invalid_date", "Dates must look like 2026-10-26 or 2026-10-26T09:00.");
     }
 
     private static Link map(ResultSet rs, int row) throws SQLException {
