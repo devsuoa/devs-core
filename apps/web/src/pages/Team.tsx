@@ -1,13 +1,13 @@
 import React from "react";
 import Footer from "../components/Footer";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { onPageNotFound } from "../lib/pageNotFoundController";
 import Header from "../components/Header";
 import { PageTitle } from "../components/PageTitle";
 import { MemberIcon } from "../components/MemberIcon";
 import { Team as TeamEnum } from "../components/MemberIcon";
 import BinaryBackground from "../components/BinaryBackground";
 import { motion } from "framer-motion";
+import { Navigate } from "react-router-dom";
 import { Section, useTeamController } from "../lib/teamController";
 
 // Full class names are spelled out so Tailwind can detect them.
@@ -83,7 +83,7 @@ const TeamSection: React.FC<SectionProps> = ({
   return (
     <section className="px-10 pb-10 text-center">
       {title && (
-        <motion.p
+        <motion.h2
           className="text-white text-2xl font-pixelify mb-4"
           variants={headingVariants}
           initial="hidden"
@@ -91,7 +91,7 @@ const TeamSection: React.FC<SectionProps> = ({
           viewport={{ once: false, amount: 0.5 }}
         >
           {title}
-        </motion.p>
+        </motion.h2>
       )}
       <div className={`flex flex-wrap gap-8 justify-center ${maxWidthClass} mx-auto`}>
         {childArray.map((child, i) => (
@@ -120,21 +120,16 @@ const Team: React.FC = () => {
     title,
     sections,
     teamPhoto,
-    ready,
     selectYear,
     yearMenuOpen,
     toggleYearMenu,
     yearMenuPlacement,
     yearMenuRef,
     yearListRef,
-  } = useTeamController(enabled);
-
-  React.useEffect(() => {
-    if (!enabled) onPageNotFound();
-  }, [enabled]);
+  } = useTeamController();
 
   if (!enabled) {
-    return null;
+    return <Navigate to="/404" replace />;
   }
 
   return (
@@ -144,64 +139,55 @@ const Team: React.FC = () => {
       <main className="min-h-screen">
         <PageTitle title={title} className="p-0" />
 
-        {!ready && (
-          <p
-            role="status"
-            className="px-10 py-24 text-center text-white text-xl font-pixelify animate-pulse"
-          >
-            Loading...
-          </p>
-        )}
-
-        {ready && sections.length === 0 && (
+        {sections.length === 0 && (
           <p className="px-10 py-24 text-center text-white text-xl font-pixelify">
             The {year} team will be added soon.
           </p>
         )}
 
-        {ready &&
-          sections.map((section) => {
-            const team = isTeam(section.team) ? section.team : undefined;
+        {sections.map((section, sectionIndex) => {
+          const team = isTeam(section.team) ? section.team : undefined;
 
-            return (
-              <TeamSection
-                key={`${year}-${section.title}`}
-                title={section.title}
-                {...sectionLayout(section)}
-              >
-                {section.members.map((member) => {
-                  const icon = (
-                    <MemberIcon
-                      image={member.image}
-                      name={member.name}
-                      role={member.role}
-                      lead={member.lead}
-                      team={team}
-                    />
-                  );
+          return (
+            <TeamSection
+              key={`${year}-${section.title}`}
+              title={section.title}
+              {...sectionLayout(section)}
+            >
+              {section.members.map((member) => {
+                const icon = (
+                  <MemberIcon
+                    image={member.image}
+                    name={member.name}
+                    role={member.role}
+                    lead={member.lead}
+                    team={team}
+                    eager={sectionIndex === 0}
+                  />
+                );
 
-                  return member.linkedin ? (
-                    <a
-                      key={member.name}
-                      href={member.linkedin}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="scale-90 md:scale-100"
-                    >
-                      {icon}
-                    </a>
-                  ) : (
-                    <div key={member.name} className="scale-90 md:scale-100">
-                      {icon}
-                    </div>
-                  );
-                })}
-              </TeamSection>
-            );
-          })}
+                return member.linkedin ? (
+                  <a
+                    key={member.name}
+                    href={member.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="scale-90 md:scale-100"
+                  >
+                    {icon}
+                  </a>
+                ) : (
+                  <div key={member.name} className="scale-90 md:scale-100">
+                    {icon}
+                  </div>
+                );
+              })}
+            </TeamSection>
+          );
+        })}
 
         {/* Team photo */}
-        {ready && teamPhoto && (
+        {teamPhoto && (
           <motion.section
             key={year}
             className="px-4 mt-4 mb-2 flex justify-center"
@@ -210,7 +196,13 @@ const Team: React.FC = () => {
             whileInView="visible"
             viewport={{ once: false, amount: 0.2 }}
           >
-            <img src={teamPhoto} alt={`${year} Team Photo`} className="w-full h-auto md:w-[70%]" />
+            <img
+              src={teamPhoto}
+              alt={`${year} Team Photo`}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-auto md:w-[70%]"
+            />
           </motion.section>
         )}
 
@@ -220,8 +212,8 @@ const Team: React.FC = () => {
             <button
               type="button"
               onClick={toggleYearMenu}
-              aria-haspopup="listbox"
               aria-expanded={yearMenuOpen}
+              aria-controls="team-year-menu"
               className="text-white text-lg font-pixelify underline underline-offset-4 cursor-pointer hover:opacity-80 transition-opacity"
             >
               {year} Team
@@ -229,21 +221,20 @@ const Team: React.FC = () => {
 
             {yearMenuOpen && (
               <ul
+                id="team-year-menu"
                 ref={yearListRef}
-                role="listbox"
-                aria-label="Select team year"
-                style={{
-                  maxHeight: yearMenuPlacement?.maxHeight,
-                  visibility: yearMenuPlacement ? "visible" : "hidden",
-                }}
-                className={`absolute left-1/2 z-20 min-w-40 -translate-x-1/2 overflow-y-auto border border-white/40 bg-black/90 py-1 text-center rounded-xl ${
+                aria-label="Team year"
+                // max height is measured at runtime, so it can't be a Tailwind class
+                style={{ maxHeight: yearMenuPlacement?.maxHeight }}
+                className={`${yearMenuPlacement ? "" : "invisible"} absolute left-1/2 z-20 min-w-40 -translate-x-1/2 overflow-y-auto border border-white/40 bg-black/90 py-1 text-center rounded-xl ${
                   yearMenuPlacement?.openUp ? "bottom-full mb-2" : "top-full mt-2"
                 }`}
               >
                 {years.map((y) => (
-                  <li key={y} role="option" aria-selected={y === year}>
+                  <li key={y}>
                     <button
                       type="button"
+                      aria-pressed={y === year}
                       onClick={() => selectYear(y)}
                       className={`w-full px-6 py-2 text-lg font-pixelify cursor-pointer hover:bg-white/15 ${
                         y === year ? "text-white underline underline-offset-4" : "text-white/70"

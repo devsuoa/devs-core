@@ -48,6 +48,9 @@ type MemberIconProps = {
    * @example Team.Presidents
    */
   team?: Team;
+
+  /** Load the photo straight away; use for photos visible when the page opens. */
+  eager?: boolean;
 };
 
 export const MemberIcon: React.FC<MemberIconProps> = ({
@@ -57,6 +60,7 @@ export const MemberIcon: React.FC<MemberIconProps> = ({
   lead,
   className = "max-w-4xl",
   team,
+  eager = false,
 }) => {
   const TEAM_BORDER_CLASSES: Record<Team, string> = {
     [Team.Presidents]: "border-[#6E80DA]",
@@ -77,7 +81,11 @@ export const MemberIcon: React.FC<MemberIconProps> = ({
             <img
               src={image}
               alt={name}
-              className={`max-h-[100px] max-w-[100px] shrink-0 object-contain rounded-full border-2 hover:scale-103 transition-all duration-300 ease-in-out ${
+              width={100}
+              height={100}
+              loading={eager ? "eager" : "lazy"}
+              decoding="async"
+              className={`size-[100px] shrink-0 object-cover rounded-full border-2 hover:scale-103 transition-all duration-300 ease-in-out ${
                 team ? TEAM_BORDER_CLASSES[team] : "border-white"
               }`}
             />
@@ -87,6 +95,8 @@ export const MemberIcon: React.FC<MemberIconProps> = ({
             <img
               src="/team/lead_star.png"
               alt="Lead"
+              width={20}
+              height={20}
               className="absolute -top-1 -right-1 w-5 h-5 pixelated"
             />
           )}
