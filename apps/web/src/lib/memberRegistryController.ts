@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { api } from "./api";
 
 export type MemberRow = {
   student_id: number;
@@ -48,16 +48,7 @@ export function groupBy(
   }));
 }
 
-export async function fetchMemberRegistry(): Promise<MemberRow[]> {
-  const { data, error } = await supabase
-    .from("member_registry")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("fetchMemberRegistry failed:", error);
-    throw error;
-  }
-
-  return data ?? [];
+/** Every member, newest first, with their degrees and majors. */
+export function fetchMemberRegistry(): Promise<MemberRow[]> {
+  return api<MemberRow[]>("/api/admin/members");
 }

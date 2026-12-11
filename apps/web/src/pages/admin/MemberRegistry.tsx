@@ -47,25 +47,25 @@ const PieCard = ({ title, data }: { title: string; data: { name: string; value: 
 const MemberRegistry: React.FC = () => {
   const { loading, authorized } = useAdminDashboard();
 
-  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [members, setMembers] = useState<MemberRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (loading || !authorized || loaded) return;
+    if (loading || !authorized) return;
 
     fetchMemberRegistry()
-      .then((data) => {
-        setMembers(data);
-        setLoaded(true);
-      })
-      .catch(console.error);
-  }, [loading, authorized, loaded]);
+      .then(setMembers)
+      .catch((err) => {
+        console.error("Loading members failed:", err);
+        setLoadError("Couldn't load members. Refresh to try again.");
+      });
+  }, [loading, authorized]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
 
-    return members.filter(
+    return (members ?? []).filter(
       (m) =>
         m.first_name.toLowerCase().includes(q) ||
         m.last_name.toLowerCase().includes(q) ||
@@ -76,7 +76,7 @@ const MemberRegistry: React.FC = () => {
   const yearLevelData = useMemo(() => {
     const map = new Map<string, number>();
 
-    for (const m of members) {
+    for (const m of members ?? []) {
       const label = mapYearLevel(m.university_year);
       map.set(label, (map.get(label) ?? 0) + 1);
     }
@@ -118,60 +118,78 @@ const MemberRegistry: React.FC = () => {
 
       <PageTitle title="Member Registry" className="mt-[5vh]" />
 
-      <div className="px-4 sm:px-6 lg:px-[6vw] pb-12 sm:pb-24 text-white max-w-full min-w-0">
-        {/* TOTAL */}
-        <p className="font-silkscreen text-xl sm:text-2xl mb-6">Total Members: {members.length}</p>
-
-        {/* CHARTS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-8 sm:mb-12">
-          <PieCard title="Universities" data={groupBy(members, "university")} />
-          <PieCard title="Degrees" data={groupBy(members, "degrees")} />
-          <PieCard title="Majors" data={groupBy(members, "majors")} />
-          <PieCard title="Year Level" data={yearLevelData} />
+      {loadError || !members ? (
+        <div className="flex items-center justify-center min-h-[30vh] px-4">
+          <p role={loadError ? "alert" : "status"} className="font-pixelify text-white text-center">
+            {loadError ?? "Loading members..."}
+          </p>
         </div>
+      ) : (
+        <div className="px-4 sm:px-6 lg:px-[6vw] pb-12 sm:pb-24 text-white max-w-full min-w-0">
+          {/* TOTAL */}
+          <p className="font-silkscreen text-xl sm:text-2xl mb-6">
+            Total Members: {members.length}
+          </p>
 
-        {/* SEARCH */}
-        <input
-          placeholder="Search members..."
-          className="pixel-input font-pixelify mb-6 w-full min-h-[44px] touch-manipulation"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+          {/* CHARTS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-8 sm:mb-12">
+            <PieCard title="Universities" data={groupBy(members, "university")} />
+            <PieCard title="Degrees" data={groupBy(members, "degrees")} />
+            <PieCard title="Majors" data={groupBy(members, "majors")} />
+            <PieCard title="Year Level" data={yearLevelData} />
+          </div>
 
-        {/* LIST */}
-        <div className="border border-white/20 rounded-xl overflow-hidden overflow-x-auto">
-          <table className="w-full text-sm min-w-[600px]">
-            <thead className="bg-white/10">
-              <tr>
-                <th className="p-3 text-left font-silkscreen">Name</th>
-                <th className="p-3 text-left sm:text-center font-silkscreen">Email</th>
-                <th className="p-3 text-left sm:text-center font-silkscreen">University</th>
-                <th className="p-3 text-left sm:text-center font-silkscreen">Degree</th>
-                <th className="p-3 text-left sm:text-center font-silkscreen">Majors</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((m, idx) => (
-                <tr key={`${m.student_id}-${idx}`} className="border-t border-white/10">
-                  <td className="p-3 text-left font-pixelify">
-                    {m.first_name} {m.last_name}
-                  </td>
-                  <td className="p-3 text-left sm:text-center font-pixelify break-all">
-                    {m.email}
-                  </td>
-                  <td className="p-3 text-left sm:text-center font-pixelify">{m.university}</td>
-                  <td className="p-3 text-left sm:text-center font-pixelify">
-                    {m.degrees?.length ? m.degrees.join(", ") : "—"}
-                  </td>
-                  <td className="p-3 text-left sm:text-center font-pixelify">
-                    {m.majors?.length ? m.majors.join(", ") : "—"}
-                  </td>
+          {/* SEARCH */}
+          <input
+            placeholder="Search members..."
+            aria-label="Search members by name or email"
+            className="pixel-input font-pixelify mb-6 w-full min-h-[44px] touch-manipulation"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          {/* LIST */}
+          <div className="border border-white/20 rounded-xl overflow-hidden overflow-x-auto">
+            <table className="w-full text-sm min-w-[600px]">
+              <thead className="bg-white/10">
+                <tr>
+                  <th className="p-3 text-left font-silkscreen">Name</th>
+                  <th className="p-3 text-left sm:text-center font-silkscreen">Email</th>
+                  <th className="p-3 text-left sm:text-center font-silkscreen">University</th>
+                  <th className="p-3 text-left sm:text-center font-silkscreen">Degree</th>
+                  <th className="p-3 text-left sm:text-center font-silkscreen">Majors</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((m, idx) => (
+                  <tr key={`${m.student_id}-${idx}`} className="border-t border-white/10">
+                    <td className="p-3 text-left font-pixelify">
+                      {m.first_name} {m.last_name}
+                    </td>
+                    <td className="p-3 text-left sm:text-center font-pixelify break-all">
+                      {m.email}
+                    </td>
+                    <td className="p-3 text-left sm:text-center font-pixelify">{m.university}</td>
+                    <td className="p-3 text-left sm:text-center font-pixelify">
+                      {m.degrees?.length ? m.degrees.join(", ") : "—"}
+                    </td>
+                    <td className="p-3 text-left sm:text-center font-pixelify">
+                      {m.majors?.length ? m.majors.join(", ") : "—"}
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center font-pixelify text-white/70">
+                      {members.length === 0 ? "No members yet." : "No members match your search."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       <Footer />
     </>
