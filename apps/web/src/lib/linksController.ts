@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "./api";
 
 export interface Link {
@@ -39,36 +39,13 @@ export function getFaviconUrl(url: string): string {
 }
 
 /**
- * Check if a link is currently active based on date ranges
+ * Same rule as the API: spacers follow is_active; links must also be inside their date window.
  */
-export function isLinkCurrentlyActive(link: Link): boolean {
-  if (link.is_spacer) {
-    return link.is_active;
-  }
-
-  if (!link.is_active) {
-    return false;
-  }
-
-  const now = new Date();
-  const activeFrom = link.active_from ? new Date(link.active_from) : null;
-  const activeTo = link.active_to ? new Date(link.active_to) : null;
-
-  // If no dates are set, link is active if is_active is true
-  if (!activeFrom && !activeTo) {
-    return true;
-  }
-
-  // Check if current date is within range
-  if (activeFrom && now < activeFrom) {
-    return false;
-  }
-
-  if (activeTo && now > activeTo) {
-    return false;
-  }
-
-  return true;
+export function isLinkCurrentlyActive(link: Link, now = new Date()): boolean {
+  if (!link.is_active) return false;
+  if (link.is_spacer) return true;
+  if (link.active_from && now < new Date(link.active_from)) return false;
+  return !link.active_to || now <= new Date(link.active_to);
 }
 
 /**
@@ -76,192 +53,99 @@ export function isLinkCurrentlyActive(link: Link): boolean {
  * filtering again here keeps the page right if a link expires while it is open.
  */
 export async function fetchActiveLinks(): Promise<Link[]> {
-  try {
-    const data = await api<Link[]>("/api/links");
-    return data.filter(isLinkCurrentlyActive);
-  } catch (err) {
-    console.error("Error fetching active links:", err);
-    return [];
-  }
+  const data = await api<Link[]>("/api/links");
+  return data.filter((link) => isLinkCurrentlyActive(link));
 }
 
 /**
  * Fetch all links (for admin)
  */
-export async function fetchAllLinks(): Promise<Link[]> {
-  try {
-    return await api<Link[]>("/api/admin/links");
-  } catch (err) {
-    console.error("Error fetching all links:", err);
-    return [];
-  }
+export function fetchAllLinks(): Promise<Link[]> {
+  return api<Link[]>("/api/admin/links");
 }
 
 /**
  * Create a new link. Without a display_order it goes to the end of the list.
  */
-export async function createLink(linkData: LinkFormData): Promise<Link | null> {
-  try {
-    return await api<Link>("/api/admin/links", { method: "POST", body: linkData });
-  } catch (err) {
-    console.error("Error creating link:", err);
-    throw err;
-  }
+export function createLink(linkData: LinkFormData): Promise<Link> {
+  return api<Link>("/api/admin/links", { method: "POST", body: linkData });
 }
 
 /**
  * Update an existing link. Send the whole form: the API replaces every field.
  */
-export async function updateLink(
-  id: string,
-  linkData: Partial<LinkFormData>,
-): Promise<Link | null> {
-  try {
-    return await api<Link>(`/api/admin/links/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      body: linkData,
-    });
-  } catch (err) {
-    console.error("Error updating link:", err);
-    throw err;
-  }
+export function updateLink(id: string, linkData: LinkFormData): Promise<Link> {
+  return api<Link>(`/api/admin/links/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: linkData,
+  });
 }
 
 /**
  * Delete a link
  */
 export async function deleteLink(id: string): Promise<void> {
-  try {
-    await api(`/api/admin/links/${encodeURIComponent(id)}`, { method: "DELETE" });
-  } catch (err) {
-    console.error("Error deleting link:", err);
-    throw err;
-  }
+  await api(`/api/admin/links/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /**
- * Save a new order in one request: links are ordered by their display_order here.
+ * Save a new order in one request: each link's position in the list becomes its display_order.
  */
-export async function updateLinkOrder(
-  linksToUpdate: { id: string; display_order: number }[],
-): Promise<void> {
-  try {
-    const ids = [...linksToUpdate]
-      .sort((a, b) => a.display_order - b.display_order)
-      .map((l) => l.id);
-    await api("/api/admin/links/order", { method: "PUT", body: { ids } });
-  } catch (err) {
-    console.error("Error updating link order:", err);
-    throw err;
-  }
-}
-
-/**
- * Swap two links' positions.
- */
-export async function reorderLinks(linkId1: string, linkId2: string): Promise<void> {
-  const links = await fetchAllLinks();
-  const ids = links.map((l) => l.id);
-  const a = ids.indexOf(linkId1);
-  const b = ids.indexOf(linkId2);
-  if (a === -1 || b === -1) throw new Error("Link not found");
-  [ids[a], ids[b]] = [ids[b], ids[a]];
+export async function saveLinkOrder(ids: string[]): Promise<void> {
   await api("/api/admin/links/order", { method: "PUT", body: { ids } });
 }
 
 /**
- * Hook for managing links in admin pages
+ * Hook for the admin page. Loads only once the person is a confirmed admin.
+ * Changes throw, so the page can show the API's message.
  */
-/**
- * Hook for managing links in admin pages
- */
-export function useLinksManagement() {
+export function useLinksManagement(enabled: boolean) {
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadLinks();
+  const loadLinks = useCallback(async () => {
+    try {
+      setError(null);
+      setLinks(await fetchAllLinks());
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't load links. Refresh to try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const loadLinks = async (showLoadingScreen = true) => {
-    try {
-      if (showLoadingScreen) setLoading(true);
-      setError(null);
-      const data = await fetchAllLinks();
-      setLinks(data);
-    } catch (err) {
-      setError("Failed to load links");
-      console.error(err);
-    } finally {
-      if (showLoadingScreen) setLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (enabled) loadLinks();
+  }, [enabled, loadLinks]);
 
   const addLink = async (linkData: LinkFormData) => {
-    try {
-      setError(null);
-      await createLink(linkData);
-      await loadLinks(false);
-    } catch (err) {
-      setError("Failed to create link");
-      throw err;
-    }
+    await createLink(linkData);
+    await loadLinks();
   };
 
-  const editLink = async (id: string, linkData: Partial<LinkFormData>) => {
-    try {
-      setError(null);
-      await updateLink(id, linkData);
-      await loadLinks(false);
-    } catch (err) {
-      setError("Failed to update link");
-      throw err;
-    }
+  const editLink = async (id: string, linkData: LinkFormData) => {
+    await updateLink(id, linkData);
+    await loadLinks();
   };
 
   const removeLink = async (id: string) => {
-    try {
-      setError(null);
-      await deleteLink(id);
-      await loadLinks(false);
-    } catch (err) {
-      setError("Failed to delete link");
-      throw err;
-    }
+    await deleteLink(id);
+    await loadLinks();
   };
 
+  /** Shows the new order straight away; reloads the saved order either way, so a failed save snaps back. */
   const reorderLink = async (newOrderedLinks: Link[]) => {
+    setLinks(newOrderedLinks);
     try {
-      setError(null);
-
-      // Optimistically update the UI instantly
-      setLinks(newOrderedLinks);
-
-      // Re-index the display_order based on the new array positions
-      const updates = newOrderedLinks.map((link, index) => ({
-        id: link.id,
-        display_order: index,
-      }));
-
-      await updateLinkOrder(updates);
-      await loadLinks(false); // Silently reload to ensure DB parity
-    } catch {
-      setError("Failed to reorder links");
-      await loadLinks(false); // Revert UI if it failed
+      await saveLinkOrder(newOrderedLinks.map((link) => link.id));
+    } finally {
+      await loadLinks();
     }
   };
 
-  return {
-    links,
-    loading,
-    error,
-    addLink,
-    editLink,
-    removeLink,
-    reorderLink,
-    refreshLinks: loadLinks,
-  };
+  return { links, loading, error, addLink, editLink, removeLink, reorderLink };
 }
 
 /**
@@ -286,27 +170,14 @@ export function useActiveLinks() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    loadActiveLinks();
+    fetchActiveLinks()
+      .then(setLinks)
+      .catch((err) => {
+        console.error(err);
+        setError("Couldn't load links. Please try again later.");
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const loadActiveLinks = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await fetchActiveLinks();
-      setLinks(data);
-    } catch (err) {
-      setError("Failed to load links");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return {
-    links,
-    loading,
-    error,
-    refreshLinks: loadActiveLinks,
-  };
+  return { links, loading, error };
 }
