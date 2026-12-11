@@ -94,14 +94,14 @@ Located at `src/lib/linksController.ts`, provides:
 - `createLink()`: `POST /api/admin/links` (display_order is auto-assigned if not provided)
 - `updateLink()`: `PUT /api/admin/links/{id}`
 - `deleteLink()`: `DELETE /api/admin/links/{id}`
-- `updateLinkOrder()` / `reorderLinks()`: save the new order with `PUT /api/admin/links/order`
+- `saveLinkOrder()`: save the new order with `PUT /api/admin/links/order`
 - `uploadLinkIcon()`: `POST /api/admin/uploads/link-icon`, returns the icon URL
 - `getFaviconUrl()`: Generates favicon URL from domain
 - `isLinkCurrentlyActive()`: Checks if a link is currently active
 
 **Hooks:**
 
-- `useLinksManagement()`: Hook for admin pages to manage links (includes `reorderLink` function)
+- `useLinksManagement(enabled)`: Hook for the admin page. Loads once the person is a confirmed admin. Add, edit, delete and `reorderLink` throw on failure so the page can show the API's message.
 - `useActiveLinks()`: Hook for public pages to display active links
 
 ## Favicon Service
@@ -149,7 +149,7 @@ Spacers allow you to add visual breaks or section headers between links:
 - **Spacer Title**: Optional - leave empty for a blank space, or add text like "Photos! 📷" for a section header
 - **Display**: Spacers appear as dashed-border boxes with optional title text
 - **Reordering**: Spacers can be reordered just like regular links
-- **Active Status**: Spacers respect the same active/inactive and date range settings as links
+- **Active Status**: Spacers follow the Active tick box only. Their dates are ignored.
 
 ## Reordering Links
 
