@@ -52,9 +52,16 @@ public class RsvpRules {
                    rsvp_questions::text as rsvp_questions
             from public.events
             where id = :id
+            for update
             """;
 
-    /** The event, or empty if it doesn't exist. Includes unpublished events. */
+    /**
+     * The event, or empty if it doesn't exist. Includes unpublished events.
+     *
+     * <p>Locks the event's row until the transaction ends, so two RSVPs for the same event take
+     * turns: otherwise both could see the last seat free and both be saved. Call it inside a
+     * transaction.
+     */
     public Optional<EventRules> find(UUID eventId) {
         return jdbc.sql(SELECT)
                 .param("id", eventId)
