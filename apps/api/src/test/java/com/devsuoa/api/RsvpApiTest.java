@@ -18,13 +18,22 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * POST /api/events/{id}/rsvps (free RSVPs) and /rsvps/bank-transfer.
  *
- * <p>All tests share one database and can run in any order, so each person/event pair that
- * actually gets saved is used by one test only: Kiri on the free workshop and the paid hackathon,
- * Tane on the tiny meetup.
+ * <p>All test classes share one database and can run in any order, so tests that save an RSVP use
+ * a member of their own (see {@link #member}). The one exception is Tane on the tiny meetup, which
+ * fills its only seat.
  */
 class RsvpApiTest extends IntegrationTest {
 
     @Autowired MockMvc mvc;
+
+    /** A member only the calling test uses, so saved RSVPs can't clash with other test classes. */
+    private static String member(String email, long studentId) {
+        sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
+                values ('%s', 'Test', 'Person', 'female', %d, 1, 'UOA') on conflict do nothing returning 1
+                """.formatted(email, studentId), Integer.class);
+        return email;
+    }
 
     private ResultActions rsvp(UUID event, String body) throws Exception {
         return mvc.perform(post("/api/events/" + event + "/rsvps")
@@ -34,17 +43,18 @@ class RsvpApiTest extends IntegrationTest {
 
     @Test
     void savesAnRsvpOnceWithCleanedEmails() throws Exception {
+        member("rsvp-free@example.test", 930000001L);
         String body = """
-                {"leader_email": "Kiri@Example.test",
-                 "group_emails": ["tane@example.test", "KIRI@example.test", ""],
+                {"leader_email": "RSVP-Free@Example.test",
+                 "group_emails": ["tane@example.test", "rsvp-FREE@example.test", ""],
                  "answers": {"level": "Some"}}
                 """;
 
         rsvp(FREE_EVENT, body).andExpect(status().isCreated());
 
         String saved = sql("select group_emails::text from public.events_rsvp where event_id = '" + FREE_EVENT
-                + "' and email = 'kiri@example.test'", String.class);
-        assertThat(saved).isEqualTo("[\"kiri@example.test\", \"tane@example.test\"]");
+                + "' and email = 'rsvp-free@example.test'", String.class);
+        assertThat(saved).isEqualTo("[\"rsvp-free@example.test\", \"tane@example.test\"]");
 
         rsvp(FREE_EVENT, body)
                 .andExpect(status().isConflict())
@@ -147,12 +157,13 @@ class RsvpApiTest extends IntegrationTest {
 
     @Test
     void savesABankTransferRsvpWithItsProof() throws Exception {
+        member("rsvp-bank@example.test", 930000002L);
         bankTransfer(PAID_EVENT, """
-                {"leader_email": "kiri@example.test"}
+                {"leader_email": "rsvp-bank@example.test"}
                 """, PNG)
                 .andExpect(status().isCreated());
 
-        String where = " from public.events_rsvp where event_id = '" + PAID_EVENT + "' and email = 'kiri@example.test'";
+        String where = " from public.events_rsvp where event_id = '" + PAID_EVENT + "' and email = 'rsvp-bank@example.test'";
         assertThat(sql("select payment_method" + where, String.class)).isEqualTo("bank_transfer");
         String path = sql("select bank_payment_proof_path" + where, String.class);
         assertThat(path).startsWith("events/payments/" + PAID_EVENT + "/").endsWith(".png");
@@ -170,14 +181,15 @@ class RsvpApiTest extends IntegrationTest {
 
     @Test
     void refusesProofsThatAreNotImages() throws Exception {
+        member("rsvp-badproof@example.test", 930000003L);
         bankTransfer(PAID_EVENT, """
-                {"leader_email": "tane@example.test"}
+                {"leader_email": "rsvp-badproof@example.test"}
                 """, "not an image".getBytes())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("unsupported_image"));
 
         assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + PAID_EVENT
-                + "' and email = 'tane@example.test'", Long.class)).isZero();
+                + "' and email = 'rsvp-badproof@example.test'", Long.class)).isZero();
     }
 
     @Test
