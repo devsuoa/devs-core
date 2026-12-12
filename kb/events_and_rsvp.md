@@ -1,6 +1,6 @@
 # Events & RSVP
 
-> **Status (December 2026):** the admin pages (manage events, attendees, event to-do) use the Java API through `api()` in `apps/web/src/lib/api.ts`. The public **`/events`** list and **RSVP** still use the old direct Supabase calls described below. The database refuses those (migration `V20261026_0320`), so they won't work until they're rebuilt on the API (DV-161).
+> **Status (December 2026):** everything on this page uses the Java API through `api()` in `apps/web/src/lib/api.ts`: the public **`/events`** list and **RSVP** (DV-161) and the admin pages (manage events, attendees, event to-do).
 
 > **AI documentation notice:** This page was created with AI assistance and **may contain errors**. See [Documentation disclaimer](disclaimer.md).
 
@@ -19,7 +19,7 @@ This document describes how **public events**, **RSVP**, **admin event managemen
 **Route:** `/events`  
 **Page:** `src/pages/Events.tsx`
 
-**Data:** `useEvents` in `src/lib/eventsController.ts` loads rows from Supabase table **`events`** where **`is_active`** is true, ordered by `event_date`. The hook splits results into **upcoming** and **past** using UTC midnight comparison.
+**Data:** `useEvents` in `src/lib/eventsController.ts` loads **`GET /api/events`**: published (**`is_active`**) events ordered by `event_date`, without internal columns (sign-up sheet URL, bank details). The hook splits results into **upcoming** and **past** using UTC midnight comparison.
 
 **Display helpers:** `formatEventDate` formats dates for en-NZ style output.
 
@@ -29,24 +29,29 @@ This document describes how **public events**, **RSVP**, **admin event managemen
 
 ## Non-members who RSVP
 
-Visitors who RSVP before they are **members** hit **`NotMemberError`** from **`member-exists`**. **`GenericRSVPDialog`** then shows the sign-up fields inline and keeps everything already typed. **`EventsCard`** signs them up with **`submitSignupForm`** (`POST /api/members`) and carries on with the RSVP. If the API answers 409 **`already_member`**, it just carries on. See [Events card](eventsCard.md).
+Visitors who RSVP before they are **members** get **`NotMemberError`** (the API's `not_a_member` code). **`GenericRSVPDialog`** then shows the sign-up fields inline and keeps everything already typed. **`EventsCard`** signs them up with **`submitSignupForm`** (`POST /api/members`) and carries on with the RSVP. If the API answers 409 **`already_member`**, it just carries on. See [Events card](eventsCard.md).
 
 **Leftover code:** `src/lib/eventRsvpMemberFlowStorage.ts` still has the old "RSVP → `/join` → back to `/events#eventId`" flow (`need_signup` / `signup_complete` in `sessionStorage`, read by **`Signup`** and **`Events.tsx`**). Nothing starts it any more, so it never runs.
 
 ## RSVP submission
 
-**UI:** `src/components/GenericRSVPDialog.tsx` (and usage from `EventsCard` / `Events` page).
+**UI:** `src/components/GenericRSVPDialog.tsx`, submitted from `EventsCard`.
 
-**Logic:** `src/lib/eventsRSVPController.ts` centralises validation and writes to **`events_rsvp`**.
+**Client:** `src/lib/eventsRSVPController.ts` sends the RSVP to the API and turns the API's error codes into the error classes the popup shows messages for (`not_a_member`, `already_rsvped`, `not_enough_spots`, `group_rsvp_disabled`, `group_too_large`; any other error shows the API's message).
 
-Notable behaviours (verify in code for exact rules):
+| Event               | Endpoint                                    | What happens                                                                                                                                                  |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Free                | `POST /api/events/{id}/rsvps`               | Saved straight away.                                                                                                                                          |
+| Paid, bank transfer | `POST /api/events/{id}/rsvps/bank-transfer` | One multipart request with the RSVP and the payment screenshot. The screenshot goes to the private `event-payments` bucket and its path is saved on the RSVP. |
+| Paid, card          | `POST /api/events/{id}/rsvps/checkout`      | Saved to `event_rsvp_pending_payments` and the person is sent to Stripe. Stripe's webhook (`/api/webhooks/stripe`) saves the RSVP once paid.                  |
 
-- Loads event config (`max_attendees`, `group_rsvp_enabled`, `group_rsvp_max_emails`) from **`events`** before accepting a submission.
-- Defines explicit error types (e.g. not a member, already RSVP’d, event full, group RSVP disabled or over limit) for clear user messaging.
-- Normalises and deduplicates **group emails** with the leader email.
-- Enforces **capacity** using existing RSVP rows when `max_attendees` is set.
+**Checks** (`RsvpRules` in the API, shared by all three and by the webhook): the event is published; the leader is a member; they haven't already RSVP'd; the group size is allowed; there are enough seats (`max_attendees`, counting group seats); and the answers match the event's `rsvp_questions` (required ones answered, options valid, nothing extra). Emails are trimmed, lowercased and de-duplicated, leader first.
 
-**Types:** `src/lib/eventRsvpTypes.ts` describes RSVP question shapes stored on the event row (e.g. JSON field `rsvp_questions`).
+**Card price:** price × seats, plus the card fee (`STRIPE_CARD_FEE_PERCENT` + `STRIPE_CARD_FEE_FIXED`), the same formula `cardProcessingFee.ts` shows in the popup. With group RSVP off it's always one seat (DV-145).
+
+**If a paid event fills up during payment:** the webhook re-runs the checks before saving. If one fails, the pending payment is marked `failed` with the reason (e.g. `not_enough_spots`) so an admin can refund it. Stripe retries webhooks, and a repeat delivery changes nothing.
+
+**Types:** `src/lib/eventRsvpTypes.ts` describes RSVP question shapes stored on the event row (JSON field `rsvp_questions`).
 
 ## Admin: manage events
 
@@ -99,18 +104,18 @@ The public events page may use the shared **[Pagination](pagination.md)** compon
 
 ## Related files (quick reference)
 
-| Area                                  | Primary files                                                                             |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`    |
-| RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                   |
-| Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                    |
-| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`                                                    |
-| Site toast (RSVP prompts)             | `src/components/SiteToast.tsx` — see [Site toast](siteToast.md)                           |
-| RSVP API                              | `src/lib/eventsRSVPController.ts`, `src/lib/eventRsvpTypes.ts`                            |
-| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx`, `src/lib/manageEventsController.ts`                   |
-| Attendees                             | `src/pages/admin/EventsDashboard.tsx`, `src/lib/eventsDashboardController.ts`             |
-| Event to-do                           | `src/pages/admin/EventTodo.tsx`, `src/lib/eventTodoController.ts`                         |
-| API                                   | `apps/api/.../events/`, `rsvp/AdminRsvpController.java`, `todos/EventTodoController.java` |
+| Area                                  | Primary files                                                                                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`                                                                            |
+| RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                                                                                           |
+| Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                                                                                            |
+| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`                                                                                                                            |
+| Site toast (RSVP prompts)             | `src/components/SiteToast.tsx` — see [Site toast](siteToast.md)                                                                                                   |
+| RSVP client                           | `src/lib/eventsRSVPController.ts`, `src/lib/eventRsvpTypes.ts`                                                                                                    |
+| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx`, `src/lib/manageEventsController.ts`                                                                                           |
+| Attendees                             | `src/pages/admin/EventsDashboard.tsx`, `src/lib/eventsDashboardController.ts`                                                                                     |
+| Event to-do                           | `src/pages/admin/EventTodo.tsx`, `src/lib/eventTodoController.ts`                                                                                                 |
+| API                                   | `apps/api/.../events/`, `rsvp/` (`RsvpController`, `RsvpRules`, `AdminRsvpController`), `payments/StripeWebhookController.java`, `todos/EventTodoController.java` |
 
 KB component docs: [Events Card](eventsCard.md), [Generic RSVP Dialog](genericRSVPDialog.md), [Site toast](siteToast.md).
 

@@ -5,8 +5,8 @@ this API instead of talking to Supabase tables, storage or edge functions. Supab
 used for logging in (Auth), Postgres and Storage.
 
 **Status (December 2026):** the feature endpoints are being rebuilt one page at a time. Done:
-links, sign-up and degrees, the member list, admin events, attendees, event to-dos, tasks and
-marketing requests. Still to come: the public events list, RSVPs, and the contact and sponsor forms.
+links, sign-up and degrees, the member list, events (public and admin), RSVPs, attendees, event
+to-dos, tasks and marketing requests. Still to come: the contact and sponsor forms.
 
 Java 25, Spring Boot 4, plain SQL through `JdbcClient`. Database changes live in
 [`db/migrations`](../../db/migrations) and are applied by Flyway in CI, never by the API.
@@ -94,12 +94,22 @@ Then connect through the session pooler as `api_app.<project ref>`.
 - `GET /api/links`: the links page
 - `GET /api/degrees`, `GET /api/degrees/{degreeId}/majors`: choices for the join form
 - `POST /api/members`: join the club. An email or student ID that's already a member gets 409.
+- `GET /api/events`: published events, without internal columns (sign-up sheet, bank details)
+- `POST /api/events/{eventId}/rsvps`: RSVP to a free event
+- `POST /api/events/{eventId}/rsvps/bank-transfer`: RSVP to a paid event by bank transfer. Multipart:
+  an `rsvp` JSON part and a `proof` screenshot, saved to the private `event-payments` bucket.
+- `POST /api/events/{eventId}/rsvps/checkout`: RSVP to a paid event by card. Returns a Stripe
+  `checkout_url`; the RSVP is saved when the webhook says it's paid.
 - `POST /api/webhooks/stripe` (Stripe-signed)
 - `GET /api/files/public/{bucket}/**`: only with `STORAGE_MODE=local`, standing in for Supabase's
   public image links. Payment screenshots are never served here.
 
-`SecurityConfig` also lists `GET /api/events`, the three `POST /api/events/{eventId}/rsvps…` paths and
-`POST /api/contact` as public, but nothing answers them yet (DV-161 and the contact rebuild).
+All three RSVP endpoints run the same checks (`RsvpRules`): the event is published, the leader is a
+member and hasn't RSVP'd, the group size is allowed, there are enough seats, and the answers match
+the event's questions. They answer 400/409 with a `code` the website switches on (`not_a_member`,
+`already_rsvped`, `not_enough_spots`, `group_rsvp_disabled`, `group_too_large`, `invalid_answers`).
+
+`SecurityConfig` also lists `POST /api/contact` as public, but nothing answers it yet.
 
 **Logged in:** `GET /api/me`.
 
@@ -128,8 +138,11 @@ delete it.
 
 **Superusers:** `/api/admin/audit-log/**` (view and restore) and `/api/admin/users/invite`.
 
-Until the RSVP endpoints are rebuilt, the Stripe webhook doesn't create RSVPs: a paid checkout is
-marked `failed` with reason `rsvp_not_built`, so an admin can refund it.
+A card RSVP waits in `event_rsvp_pending_payments` until Stripe's webhook says it's paid. The webhook
+then re-runs the RSVP checks and saves the RSVP. If a check fails by then (say the event filled up
+while they were paying), the payment is marked `failed` with that reason (e.g. `not_enough_spots`),
+so an admin can refund it. The card total is price × seats plus `STRIPE_CARD_FEE_PERCENT` and
+`STRIPE_CARD_FEE_FIXED`, the same formula the RSVP popup shows.
 
 New endpoints go on the public list in `SecurityConfig` or under `/api/admin/`. `SecurityMatrixTest`
 fails for anything else.
