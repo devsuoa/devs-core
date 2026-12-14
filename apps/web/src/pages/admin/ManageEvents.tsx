@@ -246,6 +246,9 @@ const ManageEvents: React.FC = () => {
     if (!deleting) return;
     try {
       await removeEvent(deleting.id);
+      // Close anything still showing the deleted event; its buttons would only fail now.
+      if (groupCodesEvent?.id === deleting.id) setGroupCodesEvent(null);
+      if (editingEvent?.id === deleting.id) resetForm();
       setDeleting(null);
     } catch (err) {
       console.error(err);

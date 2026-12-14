@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import ManageEvents from "./ManageEvents";
 import { checkAdminAuthorization } from "../../lib/auth";
@@ -176,4 +176,26 @@ test("the Group Codes panel says when there are no active codes", async () => {
 
   expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
   expect((screen.getByText("Unlock") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("deleting an event closes its Group Codes panel", async () => {
+  vi.mocked(api).mockImplementation(async (path: string, options?: { method?: string }) => {
+    if (path === "/api/admin/events" && !options?.method) return [event];
+    if (path === "/api/admin/events/e1/group-codes")
+      return { codes: [], lockout: { failed_attempts: 0, locked: false, locked_until: null } };
+    return undefined;
+  });
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Group Codes"));
+  expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
+
+  fireEvent.click(screen.getByText("Delete"));
+  const dialog = await screen.findByRole("dialog", { name: "Delete event" });
+  fireEvent.click(within(dialog).getByText("Delete"));
+
+  await vi.waitFor(() =>
+    expect(api).toHaveBeenCalledWith("/api/admin/events/e1", { method: "DELETE" }),
+  );
+  await vi.waitFor(() => expect(screen.queryByText("No Active Group Codes")).toBeNull());
 });
