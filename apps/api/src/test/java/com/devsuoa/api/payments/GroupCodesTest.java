@@ -455,16 +455,15 @@ class GroupCodesTest extends IntegrationTest {
     void deletingAnEventRemovesItsCodesAndTheRsvpsThatUsedThem() throws Exception {
         UUID event = event(true, true, 2, null);
         String[] code = code(event, 5);
+        // A free RSVP that used a code. No payment: an event with payments can't be deleted at all.
         sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event + "', '" + stranger()
                 + "', '" + code[0] + "') returning id", UUID.class);
-        sql("insert into public.event_rsvp_pending_payments (event_id, leader_email, group_emails, group_code_id) values ('"
-                + event + "', '" + stranger() + "', array['x@example.test'], '" + code[0] + "') returning id", UUID.class);
         rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest()); // makes a lockout row
 
         mvc.perform(delete("/api/admin/events/" + event).header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());
 
-        for (String table : List.of("events_rsvp", "event_rsvp_pending_payments", "event_group_codes", "event_group_code_lockouts")) {
+        for (String table : List.of("events_rsvp", "event_group_codes", "event_group_code_lockouts")) {
             assertThat(sql("select count(*) from public." + table + " where event_id = '" + event + "'", Long.class))
                     .as(table).isZero();
         }
