@@ -23,9 +23,13 @@ class AdminRsvpApiTest extends IntegrationTest {
 
     /**
      * The public RSVP endpoints belong to the /events pod, so these tests write RSVPs directly.
-     * Only the free event allows groups (a database trigger checks), and the leader must be a member.
+     * Only the free event allows groups (a database trigger checks), and everyone on an RSVP must be a member.
      */
     static String rsvp(UUID event, String email, String proofPath) {
+        sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
+                values ('friend@example.test', 'Friend', 'Person', 'male', 919999999, 1, 'UOA') on conflict do nothing returning 1
+                """, Integer.class);
         sql("""
                 insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
                 values ('%s', 'Test', 'Person', 'male', %d, 1, 'UOA') on conflict do nothing returning 1

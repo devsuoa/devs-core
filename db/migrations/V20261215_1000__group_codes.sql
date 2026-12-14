@@ -3,9 +3,12 @@
 -- event's capacity. Group RSVP still has to be turned on for the event to bring a group.
 --
 -- The database enforces this itself, so a bug in the API can't let anyone past:
---   * an RSVP without a code must be for a member (this replaces the foreign key to members.email)
+--   * everyone on an RSVP without a code (leader and group) must be a member; this replaces the
+--     leader-only foreign key to members.email
 --   * an RSVP with a code must name a code of the same event, unexpired and under its use limit,
---     and saving it uses one use, atomically.
+--     and saving it uses one use, atomically
+--   * every RSVP lists its leader, names nobody twice, and names nobody already on another RSVP
+--     for the event, so nobody can hold two seats
 
 create table public.event_group_codes (
   id uuid primary key default gen_random_uuid(),
@@ -79,9 +82,32 @@ begin
 
   v_requested_seats := public.rsvp_seat_count(new.group_emails);
 
+  -- Seats are counted from group_emails, so it must hold the leader and nobody twice.
+  if not exists (select 1 from jsonb_array_elements_text(new.group_emails) g(e) where lower(g.e) = lower(new.email)) then
+    raise exception 'RSVP group must include its leader' using errcode = '23514';
+  end if;
+  if (select count(*) <> count(distinct lower(g.e)) from jsonb_array_elements_text(new.group_emails) g(e)) then
+    raise exception 'RSVP names someone twice' using errcode = '23505';
+  end if;
+  -- Nobody may be on two RSVPs for one event. The event row is locked above, so this can't race.
+  if exists (
+    select 1
+    from public.events_rsvp r, jsonb_array_elements_text(r.group_emails || to_jsonb(r.email)) taken(e)
+    where r.event_id = new.event_id
+      and lower(taken.e) in (select lower(g.e) from jsonb_array_elements_text(new.group_emails) g(e))
+  ) then
+    raise exception 'Someone on this RSVP is already on another RSVP for the event' using errcode = '23505';
+  end if;
+
   if new.group_code_id is null then
     if not exists (select 1 from public.members m where m.email = new.email) then
       raise exception 'RSVP email is not a member' using errcode = '23503';
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements_text(new.group_emails) g(e)
+      where not exists (select 1 from public.members m where lower(m.email) = lower(g.e))
+    ) then
+      raise exception 'Someone in the RSVP group is not a member' using errcode = '23503';
     end if;
   else
     update public.event_group_codes
@@ -96,7 +122,7 @@ begin
   end if;
 
   if v_event.group_rsvp_enabled = false and v_requested_seats > 1 then
-    raise exception 'Group RSVP is not enabled for this event';
+    raise exception 'Group RSVP is not enabled for this event' using errcode = '23514';
   end if;
 
   -- A group code lets a group past the size limit and the event's capacity.
@@ -104,7 +130,7 @@ begin
     if v_event.group_rsvp_enabled = true
        and v_event.group_rsvp_max_emails is not null
        and v_requested_seats > v_event.group_rsvp_max_emails then
-      raise exception 'Group RSVP size exceeds configured max (%).', v_event.group_rsvp_max_emails;
+      raise exception 'Group RSVP size exceeds configured max (%).', v_event.group_rsvp_max_emails using errcode = '23514';
     end if;
 
     if v_event.max_attendees is not null then
@@ -117,7 +143,8 @@ begin
         raise exception 'Event is full (capacity: %, requested seats: %, remaining: %)',
           v_event.max_attendees,
           v_requested_seats,
-          greatest(v_event.max_attendees - v_current_seats, 0);
+          greatest(v_event.max_attendees - v_current_seats, 0)
+          using errcode = '23514';
       end if;
     end if;
   end if;
@@ -125,6 +152,9 @@ begin
   return new;
 end;
 $$;
+
+-- Membership is checked by lower(email) (older rows have capitals), here and in the API.
+create index if not exists members_email_lower_idx on public.members (lower(email));
 
 -- Audit: creating, expiring and every use of a code; and an admin clearing a lockout.
 create trigger event_group_codes_logger

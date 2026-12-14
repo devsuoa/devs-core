@@ -355,5 +355,50 @@ class GroupCodesTest extends IntegrationTest {
                 + "', '" + stranger() + "', '" + expired[0] + "') returning id", UUID.class))
                 .hasMessageContaining("Group code is not valid");
         assertThat(uses(otherCode[0])).isZero();
+
+        String leader = member();
+        String friend = member();
+        // Someone in the group isn't a member.
+        assertThatThrownBy(() -> insertRsvp(event, leader, leader, stranger()))
+                .hasMessageContaining("Someone in the RSVP group is not a member");
+        // The same person twice (in any case), which would count as two seats.
+        assertThatThrownBy(() -> insertRsvp(event, leader, leader, friend, friend.toUpperCase()))
+                .hasMessageContaining("names someone twice");
+        // A group that leaves out its leader.
+        assertThatThrownBy(() -> insertRsvp(event, leader, friend))
+                .hasMessageContaining("must include its leader");
+        // Someone already on another RSVP for the event, as leader or in a group.
+        insertRsvp(event, leader, leader, friend);
+        String third = member();
+        assertThatThrownBy(() -> insertRsvp(event, third, third, friend.toUpperCase()))
+                .hasMessageContaining("already on another RSVP");
+        assertThatThrownBy(() -> insertRsvp(event, third, third, leader))
+                .hasMessageContaining("already on another RSVP");
+    }
+
+    private static UUID insertRsvp(UUID event, String leader, String... group) {
+        StringBuilder emails = new StringBuilder();
+        for (String g : group) emails.append(emails.isEmpty() ? "" : ",").append('"').append(g).append('"');
+        return sql("insert into public.events_rsvp (event_id, email, group_emails) values ('" + event + "', '" + leader
+                + "', '[" + emails + "]') returning id", UUID.class);
+    }
+
+    @Test
+    void deletingAnEventRemovesItsCodesAndTheRsvpsThatUsedThem() throws Exception {
+        UUID event = event(true, true, 2, null);
+        String[] code = code(event, 5);
+        sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event + "', '" + stranger()
+                + "', '" + code[0] + "') returning id", UUID.class);
+        sql("insert into public.event_rsvp_pending_payments (event_id, leader_email, group_emails, group_code_id) values ('"
+                + event + "', '" + stranger() + "', array['x@example.test'], '" + code[0] + "') returning id", UUID.class);
+        rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest()); // makes a lockout row
+
+        mvc.perform(delete("/api/admin/events/" + event).header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+
+        for (String table : List.of("events_rsvp", "event_rsvp_pending_payments", "event_group_codes", "event_group_code_lockouts")) {
+            assertThat(sql("select count(*) from public." + table + " where event_id = '" + event + "'", Long.class))
+                    .as(table).isZero();
+        }
     }
 }
