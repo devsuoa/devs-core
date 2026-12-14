@@ -620,7 +620,6 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     : groupRSVPMaxEmails === null
       ? null
       : Math.max(0, groupRSVPMaxEmails - 1);
-  const visibleGroupFields = groupRSVPEnabled ? (groupEmailLimit ?? groupEmails.length) : 0;
 
   const showCost =
     paymentEnabled &&
@@ -732,12 +731,14 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                     {groupEmailLimit !== null && (
                       <span className="text-white/60">
                         {" "}
-                        (up to {groupEmailLimit + 1} people, including you)
+                        (up to {groupEmailLimit + 1} {groupEmailLimit === 0 ? "person" : "people"},
+                        including you)
                       </span>
                     )}
                   </label>
                   <div className="flex flex-col gap-2">
-                    {groupEmails.slice(0, visibleGroupFields).map((email, index) => (
+                    {/* Every entered email stays visible (e.g. after clearing a code), so extras can be removed. */}
+                    {groupEmails.map((email, index) => (
                       <input
                         key={`group-email-${index}`}
                         type="email"

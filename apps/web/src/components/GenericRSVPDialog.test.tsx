@@ -76,3 +76,20 @@ test("sends the group code, which lifts the group size limit in the form", async
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ groupCode: "abc234" })),
   );
 });
+
+test("emails added with a code stay visible after the code is cleared, so they can be removed", async () => {
+  renderDialog(async () => {}, 2);
+  fireEvent.change(screen.getByLabelText(/group code/i), { target: { value: "ABC234" } });
+  fireEvent.click(screen.getByText("Add email"));
+  fireEvent.click(screen.getByText("Add email"));
+  fireEvent.click(screen.getByText("Add email"));
+  expect(screen.getAllByPlaceholderText(/group attendee email/i)).toHaveLength(3);
+
+  fireEvent.change(screen.getByLabelText(/group code/i), { target: { value: "" } });
+  expect(screen.getAllByPlaceholderText(/group attendee email/i)).toHaveLength(3);
+  expect((screen.getByText("Add email") as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.click(screen.getByText("Remove last"));
+  fireEvent.click(screen.getByText("Remove last"));
+  expect(screen.getAllByPlaceholderText(/group attendee email/i)).toHaveLength(1);
+});
