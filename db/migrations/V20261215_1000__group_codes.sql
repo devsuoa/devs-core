@@ -50,6 +50,40 @@ alter table public.event_rsvp_pending_payments
 -- keeps "members only" for every RSVP without a code.
 alter table public.events_rsvp drop constraint events_rsvp_email_fkey;
 
+-- What that foreign key did, kept and widened to group members: a member on an RSVP (as leader or
+-- in a group) can't be deleted (it was ON DELETE RESTRICT), and changing a member's email changes it
+-- on their RSVPs (it was ON UPDATE CASCADE).
+create function public.members_keep_rsvps() returns trigger
+    language plpgsql
+    set search_path to 'public'
+    as $$
+begin
+  if tg_op = 'DELETE' then
+    if exists (
+      select 1 from public.events_rsvp r, jsonb_array_elements_text(r.group_emails || to_jsonb(r.email)) e(email)
+      where lower(e.email) = lower(old.email)
+    ) then
+      raise exception 'Member % is on an RSVP', old.email using errcode = '23503';
+    end if;
+    return old;
+  end if;
+  if new.email is distinct from old.email then
+    update public.events_rsvp r
+    set email = case when r.email = old.email then new.email else r.email end,
+        group_emails = (
+          select coalesce(jsonb_agg(case when lower(g.e) = lower(old.email) then to_jsonb(new.email) else to_jsonb(g.e) end
+                                    order by g.i), '[]'::jsonb)
+          from jsonb_array_elements_text(r.group_emails) with ordinality g(e, i))
+    where r.email = old.email
+       or exists (select 1 from jsonb_array_elements_text(r.group_emails) x(e) where lower(x.e) = lower(old.email));
+  end if;
+  return new;
+end;
+$$;
+create trigger members_keep_rsvps
+  before delete or update of email on public.members
+  for each row execute function public.members_keep_rsvps();
+
 create or replace function public.events_rsvp_before_insert_enforce() returns trigger
     language plpgsql security definer
     set search_path to 'public'

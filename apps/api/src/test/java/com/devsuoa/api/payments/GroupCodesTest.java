@@ -419,6 +419,31 @@ class GroupCodesTest extends IntegrationTest {
                 .hasMessageContaining("already on another RSVP");
     }
 
+    @Test
+    void membersOnAnRsvpCantBeDeletedAndTheirEmailChangesFollowThrough() {
+        UUID event = event(false, true, 4, null);
+        String leader = member();
+        String friend = member();
+        UUID rsvp = insertRsvp(event, leader, leader, friend);
+
+        for (String onRsvp : List.of(leader, friend)) {
+            assertThatThrownBy(() -> sql("delete from public.members where email = '" + onRsvp + "' returning email", String.class))
+                    .hasMessageContaining("is on an RSVP");
+        }
+
+        String renamedLeader = "renamed" + n() + "@example.test";
+        String renamedFriend = "renamed" + n() + "@example.test";
+        sql("update public.members set email = '" + renamedLeader + "' where email = '" + leader + "' returning email", String.class);
+        sql("update public.members set email = '" + renamedFriend + "' where email = '" + friend + "' returning email", String.class);
+        assertThat(sql("select email from public.events_rsvp where id = '" + rsvp + "'", String.class)).isEqualTo(renamedLeader);
+        assertThat(sql("select group_emails::text from public.events_rsvp where id = '" + rsvp + "'", String.class))
+                .isEqualTo("[\"" + renamedLeader + "\", \"" + renamedFriend + "\"]");
+
+        // A member on no RSVP can still be deleted.
+        String unused = member();
+        assertThat(sql("delete from public.members where email = '" + unused + "' returning email", String.class)).isEqualTo(unused);
+    }
+
     private static UUID insertRsvp(UUID event, String leader, String... group) {
         StringBuilder emails = new StringBuilder();
         for (String g : group) emails.append(emails.isEmpty() ? "" : ",").append('"').append(g).append('"');
