@@ -488,7 +488,7 @@ const ManageEvents: React.FC = () => {
                   {formData.group_rsvp_enabled && (
                     <>
                       <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                        Max emails per RSVP submission
+                        Max people per group (including the leader)
                       </label>
                       <input
                         type="number"

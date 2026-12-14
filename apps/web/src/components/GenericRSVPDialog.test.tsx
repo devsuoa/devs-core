@@ -62,9 +62,10 @@ test("shows the API's own message instead of a generic one", async () => {
 
 test("sends the group code, which lifts the group size limit in the form", async () => {
   const onConfirm = vi.fn(async () => {});
-  renderDialog(onConfirm, 1);
+  renderDialog(onConfirm, 2);
 
-  // Without a code only 1 group email fits; with one, more can be added.
+  // A group of 2 counts the leader, so only 1 more email fits without a code.
+  expect(screen.getByText(/up to 2 people, including you/)).toBeTruthy();
   fireEvent.click(screen.getByText("Add email"));
   expect((screen.getByText("Add email") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText(/group code/i), { target: { value: " abc234 " } });

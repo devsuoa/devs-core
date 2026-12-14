@@ -439,9 +439,10 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         .filter(Boolean);
 
       // A group code lifts the group size limit; the API checks the code.
+      // The leader counts towards the group size, like the API.
       if (groupRSVPEnabled && !groupCode.trim()) {
-        if (groupRSVPMaxEmails !== null && normalizedGroupEmails.length > groupRSVPMaxEmails) {
-          setError(`Maximum ${groupRSVPMaxEmails} emails allowed for this event.`);
+        if (groupRSVPMaxEmails !== null && normalizedGroupEmails.length + 1 > groupRSVPMaxEmails) {
+          setError(`Groups can have at most ${groupRSVPMaxEmails} people, including you.`);
           setLoading(false);
           return;
         }
@@ -613,7 +614,12 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
 
   if (!open) return null;
 
-  const groupEmailLimit = groupCode.trim() ? MAX_GROUP_EMAILS : groupRSVPMaxEmails;
+  // Emails besides the leader's: the event's group size counts the leader.
+  const groupEmailLimit = groupCode.trim()
+    ? MAX_GROUP_EMAILS
+    : groupRSVPMaxEmails === null
+      ? null
+      : Math.max(0, groupRSVPMaxEmails - 1);
   const visibleGroupFields = groupRSVPEnabled ? (groupEmailLimit ?? groupEmails.length) : 0;
 
   const showCost =
@@ -724,7 +730,10 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                   <label className="font-rethink block mb-3">
                     Group emails
                     {groupEmailLimit !== null && (
-                      <span className="text-white/60"> (up to {groupEmailLimit})</span>
+                      <span className="text-white/60">
+                        {" "}
+                        (up to {groupEmailLimit + 1} people, including you)
+                      </span>
                     )}
                   </label>
                   <div className="flex flex-col gap-2">
@@ -1402,7 +1411,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                   ))}
                 </ul>
                 <p className="text-white/75 mb-3">
-                  Send them the sign-up link, then submit again once they've joined.
+                  Share the sign-up link with them yourself, then submit again once they've joined.
                 </p>
                 <button
                   type="button"
