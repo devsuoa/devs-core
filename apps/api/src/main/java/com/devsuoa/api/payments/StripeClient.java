@@ -16,6 +16,9 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class StripeClient {
 
+    /** How long a checkout stays open. Stripe's minimum is 30 minutes. An open checkout holds a group code use (RsvpRules). */
+    public static final java.time.Duration CHECKOUT_LIFETIME = java.time.Duration.ofMinutes(31);
+
     public record CheckoutRequest(
             UUID pendingPaymentId, UUID eventId, String customerEmail, String description, long amountCents,
             String successUrl, String cancelUrl) {}
@@ -51,7 +54,7 @@ public class StripeClient {
         form.add("line_items[0][price_data][unit_amount]", Long.toString(r.amountCents()));
         form.add("line_items[0][price_data][product_data][name]", r.description());
         // Stripe's minimum. An abandoned session expires and its pending row is marked failed.
-        form.add("expires_at", Long.toString(Instant.now().plusSeconds(31 * 60).getEpochSecond()));
+        form.add("expires_at", Long.toString(Instant.now().plus(CHECKOUT_LIFETIME).getEpochSecond()));
 
         JsonNode body = http.post()
                 .uri("/checkout/sessions")

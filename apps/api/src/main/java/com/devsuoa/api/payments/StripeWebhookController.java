@@ -108,7 +108,7 @@ public class StripeWebhookController {
                         .orElseThrow(() -> ApiException.notFound("Event"));
                 // The saved group list starts with the leader; pass the rest, or the leader looks duplicated.
                 List<String> group = p.groupEmails().stream().filter(e -> !e.equalsIgnoreCase(p.leaderEmail())).toList();
-                List<String> emails = rules.check(p.eventId(), p.leaderEmail(), group, p.answers(), event, p.groupCodeId());
+                List<String> emails = rules.check(p.eventId(), p.leaderEmail(), group, p.answers(), event, p.groupCodeId(), p.id());
                 rules.save(p.eventId(), emails, p.dietary(), p.answers(), "stripe", null, p.groupCodeId());
             } catch (ApiException e) {
                 mark(pendingId, "failed", e.code(), sessionId);

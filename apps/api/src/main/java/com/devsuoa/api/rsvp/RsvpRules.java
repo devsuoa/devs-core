@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.devsuoa.api.common.ApiException;
 import com.devsuoa.api.common.Json;
+import com.devsuoa.api.payments.StripeClient;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -103,9 +104,11 @@ public class RsvpRules {
      *
      * @param groupCodeId a code {@link GroupCodeGuard#verify} accepted for this event, or null. With
      *     one, nobody has to be a member and the group size limit and event capacity don't apply.
+     * @param ownPendingId the card payment being saved (the webhook), whose own hold on the code
+     *     doesn't count against it; null otherwise.
      */
     public List<String> check(UUID eventId, String leaderEmail, List<String> groupEmails, JsonNode answers,
-            EventRules event, UUID groupCodeId) {
+            EventRules event, UUID groupCodeId, UUID ownPendingId) {
         String leader = leaderEmail.trim().toLowerCase(Locale.ROOT);
 
         Set<String> notCleanedEmails = new LinkedHashSet<>();
@@ -131,8 +134,9 @@ public class RsvpRules {
         }
 
         // Still valid? A card payment's code may have expired or run out while they were paying.
-        if (groupCodeId != null && !codeUsable(eventId, groupCodeId)) {
-            throw GroupCodeGuard.invalid();
+        if (groupCodeId != null && !codeUsable(eventId, groupCodeId, ownPendingId)) {
+            throw ApiException.conflict("code_in_use",
+                    "That group code can't be used right now: every use is taken or being paid for, or it has expired. Ask the DEVS team.");
         }
 
         // Keep the leader's email as members stores it: older rows have capitals, and the database
@@ -214,12 +218,26 @@ public class RsvpRules {
         return cleanedEmails;
     }
 
-    private boolean codeUsable(UUID eventId, UUID groupCodeId) {
+
+    /**
+     * Unexpired, with a use left once card payments still open for it each hold one. Without the
+     * holds, several people could pay for the last use and all but one would need a refund.
+     * Callers hold the event's lock, so two checks can't both take the last use.
+     */
+    private boolean codeUsable(UUID eventId, UUID groupCodeId, UUID ownPendingId) {
         return jdbc.sql("""
-                select exists(select 1 from public.event_group_codes
-                              where id = :id and event_id = :eventId and expires_at > now() and use_count < use_limit)
+                select exists(
+                    select 1 from public.event_group_codes c
+                    where c.id = :id and c.event_id = :eventId and c.expires_at > now()
+                      and c.use_count + (
+                          select count(*) from public.event_rsvp_pending_payments p
+                          where p.group_code_id = c.id and p.status = 'pending'
+                            and p.created_at > now() - cast(:hold as interval)
+                            and p.id is distinct from cast(:own as uuid)
+                      ) < c.use_limit)
                 """)
                 .param("id", groupCodeId).param("eventId", eventId)
+                .param("hold", StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes").param("own", ownPendingId)
                 .query(Boolean.class).single();
     }
 

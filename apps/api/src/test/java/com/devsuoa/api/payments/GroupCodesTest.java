@@ -333,6 +333,49 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(uses(code[0])).isEqualTo(1);
     }
 
+    @Test
+    void anOpenCardCheckoutHoldsACodeUseSoNobodyPaysForAUseThatIsGone() throws Exception {
+        UUID event = event(true, true, 2, null);
+        String[] code = code(event, 1);
+        when(stripe.createCheckoutSession(any()))
+                .thenAnswer(call -> new StripeClient.Session("cs_" + UUID.randomUUID(), "https://stripe.test/pay"));
+
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
+                .andExpect(status().isOk());
+        UUID first = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
+
+        // The only use is being paid for: a second person can't start paying for it.
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("code_in_use"));
+
+        // Once that checkout is older than Stripe keeps it open, the hold is gone.
+        sql("update public.event_rsvp_pending_payments set created_at = now() - interval '32 minutes' where id = '" + first
+                + "' returning id", UUID.class);
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
+                .andExpect(status().isOk());
+
+        // The newest checkout's payment still goes through: its own hold doesn't count against it.
+        UUID second = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event
+                + "' and id <> '" + first + "'", UUID.class);
+        String webhook = """
+                {"type": "checkout.session.completed",
+                 "data": {"object": {"id": "cs_test2", "payment_status": "paid",
+                                     "metadata": {"pending_payment_id": "%s"}}}}
+                """.formatted(second);
+        mvc.perform(post("/api/webhooks/stripe")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), webhook, "whsec_test"))
+                        .content(webhook))
+                .andExpect(status().isOk());
+        assertThat(sql("select status from public.event_rsvp_pending_payments where id = '" + second + "'", String.class))
+                .isEqualTo("completed");
+        assertThat(uses(code[0])).isEqualTo(1);
+    }
+
     // ---- the database's own rules ----
 
     @Test

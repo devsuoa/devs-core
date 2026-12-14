@@ -217,7 +217,7 @@ public class RsvpController {
     }
 
     private List<String> check(UUID eventId, RsvpForm form, EventRules event, UUID code) {
-        return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event, code);
+        return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event, code, null);
     }
 
     /** The group code's id if one was typed in (checked and counted against guessing), else null. */
