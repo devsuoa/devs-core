@@ -72,7 +72,26 @@ public class StripeWebhookController {
     }
 
     private void complete(UUID pendingId, String sessionId) {
-        Optional<String> problem = tx.execute(s -> {
+        Optional<String> problem;
+        try {
+            problem = save(pendingId, sessionId);
+        } catch (RuntimeException e) {
+            // Something unexpected (not a rule the RSVP broke). Keep the payment as failed for a refund
+            // rather than leave it pending while Stripe retries for days. If even this fails (database
+            // down), the error reaches Stripe and it retries later, which is what we want then.
+            log.error("Paid checkout {} failed unexpectedly", pendingId, e);
+            tx.executeWithoutResult(s -> {
+                actor.bind();
+                if (lockPending(pendingId).isPresent()) mark(pendingId, "failed", "error", sessionId);
+            });
+            problem = Optional.of("error");
+        }
+        problem.ifPresent(code -> log.warn("Paid checkout {} could not become an RSVP ({}); needs a refund", pendingId, code));
+    }
+
+    /** Saves the paid RSVP, or marks the payment failed with the rule it broke (returned). */
+    private Optional<String> save(UUID pendingId, String sessionId) {
+        return tx.execute(s -> {
             actor.bind();
             Optional<Pending> pending = lockPending(pendingId);
             if (pending.isEmpty()) return Optional.<String>empty(); // already handled
@@ -96,7 +115,6 @@ public class StripeWebhookController {
             mark(pendingId, "completed", null, sessionId);
             return Optional.<String>empty();
         });
-        problem.ifPresent(code -> log.warn("Paid checkout {} could not become an RSVP ({}); needs a refund", pendingId, code));
     }
 
     private void fail(UUID pendingId, String reason) {

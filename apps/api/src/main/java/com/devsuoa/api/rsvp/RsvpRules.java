@@ -1,9 +1,11 @@
 package com.devsuoa.api.rsvp;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -96,11 +98,12 @@ public class RsvpRules {
 
     /**
      * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased,
-     * de-duplicated, leader first. Throws an {@link ApiException} saying what's wrong otherwise.
+     * de-duplicated, leader first (the leader as members stores it). Throws an {@link ApiException}
+     * saying what's wrong otherwise.
      */
     public List<String> check(UUID eventId, String leaderEmail, List<String> groupEmails, JsonNode answers,
             EventRules event) {
-        String leader = leaderEmail.trim().toLowerCase();
+        String leader = leaderEmail.trim().toLowerCase(Locale.ROOT);
 
         Set<String> notCleanedEmails = new LinkedHashSet<>();
         notCleanedEmails.add(leader);
@@ -110,7 +113,7 @@ public class RsvpRules {
                 if (e == null) {
                     continue;
                 }
-                String clean = e.trim().toLowerCase();
+                String clean = e.trim().toLowerCase(Locale.ROOT);
 
                 if (!clean.isEmpty()) {
                     notCleanedEmails.add(clean);
@@ -118,28 +121,17 @@ public class RsvpRules {
             }
         }
 
-        List<String> cleanedEmails = List.copyOf(notCleanedEmails);
-
-        // Only the leader has to be a member; group emails don't.
-        boolean isMember = jdbc.sql("select exists(select 1 from public.members where lower(email) = :email)")
+        // Only the leader has to be a member; group emails don't. Keep the email as members stores
+        // it: events_rsvp.email is a case-sensitive foreign key to it, and older rows have capitals.
+        String storedLeader = jdbc.sql("select email from public.members where lower(email) = :email limit 1")
                 .param("email", leader)
-                .query(Boolean.class)
-                .single();
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first."));
 
-        if (!isMember) {
-            throw ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first.");
-        }
-
-        // checks if they have already RSVP'd
-        boolean hasRSVP = jdbc
-                .sql("select exists(select 1 from public.events_rsvp where event_id = :eventId and email = :email)")
-                .param("eventId", eventId)
-                .param("email", leader)
-                .query(Boolean.class).single();
-
-        if (hasRSVP) {
-            throw ApiException.conflict("already_rsvped", "You've already RSVP'd to this event.");
-        }
+        List<String> emails = new ArrayList<>(notCleanedEmails);
+        emails.set(0, storedLeader);
+        List<String> cleanedEmails = List.copyOf(emails);
 
         int groupSize = cleanedEmails.size();
 
@@ -149,6 +141,27 @@ public class RsvpRules {
 
         if (event.groupRsvpMaxEmails() != null && groupSize > event.groupRsvpMaxEmails()) {
             throw ApiException.badRequest("group_too_large", "You have gone over the max team size.");
+        }
+
+        checkAnswers(event.rsvpQuestions(), answers);
+
+        // Nobody may be on two RSVPs for one event, as leader or in a group: they'd hold two seats.
+        List<String> alreadyIn = jdbc.sql("""
+                select distinct lower(e) from public.events_rsvp r,
+                    jsonb_array_elements_text(r.group_emails || to_jsonb(r.email)) e
+                where r.event_id = :eventId
+                  and lower(e) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
+                """)
+                .param("eventId", eventId)
+                .param("emails", json.write(List.copyOf(notCleanedEmails)))
+                .query(String.class)
+                .list();
+
+        if (alreadyIn.contains(leader)) {
+            throw ApiException.conflict("already_rsvped", "You've already RSVP'd to this event.");
+        }
+        if (!alreadyIn.isEmpty()) {
+            throw ApiException.conflict("already_in_group", alreadyIn.get(0) + " has already RSVP'd to this event.");
         }
 
         if (event.maxAttendees() != null) {
@@ -163,8 +176,6 @@ public class RsvpRules {
             }
 
         }
-
-        checkAnswers(event.rsvpQuestions(), answers);
 
         return cleanedEmails;
     }

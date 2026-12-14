@@ -2,12 +2,14 @@ package com.devsuoa.api.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.devsuoa.api.IntegrationTest;
+import com.devsuoa.api.rsvp.RsvpRules;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,17 +17,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Cases found reviewing PR #21 that its own tests don't cover. Each test makes its own event and
+ * Cases found reviewing PR #21 that its own tests didn't cover. Each test makes its own event and
  * members, so it can't clash with other test classes.
  */
 class RsvpReviewTest extends IntegrationTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean StripeClient stripe;
+    @MockitoSpyBean RsvpRules rules;
 
     private static int n() {
         return ThreadLocalRandom.current().nextInt(100_000, 999_999);
@@ -107,7 +111,37 @@ class RsvpReviewTest extends IntegrationTest {
 
         paid(pending).andExpect(status().isOk());
 
-        assertThat(pendingStatus(pending)).doesNotStartWith("pending");
+        assertThat(pendingStatus(pending)).isEqualTo("completed:");
+        assertThat(sql("select email from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo(stored);
+    }
+
+    /** Same for group members: someone already in one group can't be put in a second one. */
+    @Test
+    void someoneAlreadyInAGroupCannotBeAddedToAnother() throws Exception {
+        UUID event = event(false);
+        String friend = member("shared" + n() + "@example.test");
+
+        send("/api/events/" + event + "/rsvps", "{\"leader_email\": \"" + member("a" + n() + "@example.test")
+                + "\", \"group_emails\": [\"" + friend + "\"]}")
+                .andExpect(status().isCreated());
+
+        send("/api/events/" + event + "/rsvps", "{\"leader_email\": \"" + member("b" + n() + "@example.test")
+                + "\", \"group_emails\": [\"" + friend.toUpperCase() + "\"]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("already_in_group"));
+    }
+
+    /** An unexpected error while saving a paid RSVP keeps the payment for a refund, not stuck pending. */
+    @Test
+    void anUnexpectedErrorKeepsThePaymentAsFailed() throws Exception {
+        UUID event = event(true);
+        UUID pending = startCheckout(event, member("boom" + n() + "@example.test"));
+        doThrow(new IllegalStateException("boom")).when(rules).save(any(), any(), any(), any(), any(), any());
+
+        paid(pending).andExpect(status().isOk());
+
+        assertThat(pendingStatus(pending)).isEqualTo("failed:error");
     }
 
     /** An event unpublished while someone pays keeps the payment as failed, for a refund. */

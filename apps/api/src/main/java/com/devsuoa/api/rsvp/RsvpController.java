@@ -85,25 +85,39 @@ public class RsvpController {
 
     @PostMapping(path = "/api/events/{eventId}/rsvps/bank-transfer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     void bankTransfer(@PathVariable UUID eventId,
             @Valid @RequestPart("rsvp") RsvpForm form,
             @RequestPart("proof") MultipartFile proof) {
-        actor.bind();
-
-        EventRules event = rules.load(eventId);
-
-        if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
-            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
-        }
-
-        List<String> cleanedEmails = check(eventId, form, event);
+        // Check before uploading, so a refused RSVP stores nothing. The upload runs outside any
+        // transaction, so it doesn't hold the event's lock; the save then checks again, as the
+        // event may have filled up meanwhile.
+        tx.executeWithoutResult(s -> checkBankTransfer(eventId, form));
 
         ImageFile image = ImageFile.from(proof);
         String path = "events/payments/" + eventId + "/" + image.randomName();
         store.put(BlobStore.PAYMENT_PROOFS, path, image.bytes(), image.contentType());
 
-        rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), "bank_transfer", path);
+        try {
+            tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form),
+                    form.dietaryRequirements(), form.answers(), "bank_transfer", path));
+        } catch (RuntimeException e) {
+            try {
+                store.delete(BlobStore.PAYMENT_PROOFS, path); // no RSVP, so don't keep their screenshot
+            } catch (RuntimeException deleteFailed) {
+                e.addSuppressed(deleteFailed);
+            }
+            throw e;
+        }
+    }
+
+    /** Runs inside a transaction. Returns the cleaned emails. */
+    private List<String> checkBankTransfer(UUID eventId, RsvpForm form) {
+        actor.bind();
+        EventRules event = rules.load(eventId);
+        if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
+            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
+        }
+        return check(eventId, form, event);
     }
 
     /**
