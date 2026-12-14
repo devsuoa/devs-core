@@ -27,8 +27,8 @@ const prefetchEventImages = (events: PublicEvent[]) =>
   ]);
 
 const Events = () => {
-  const { upcomingEvents, pastEvents, loading, error } = useEvents();
-  pastEvents.reverse().slice();
+  const { upcomingEvents, pastEvents: pastOldestFirst, loading, error } = useEvents();
+  const pastEvents = useMemo(() => [...pastOldestFirst].reverse(), [pastOldestFirst]);
 
   // Screen size helpers
   const getScreenSize = () => {

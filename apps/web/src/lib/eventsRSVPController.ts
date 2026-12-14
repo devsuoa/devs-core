@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { api, ApiError, jsonPart } from "./api";
 
 export class NotMemberError extends Error {
   constructor() {
@@ -44,15 +44,7 @@ export interface RSVPSubmissionPayload {
   dietaryRequirements: string | null;
   groupEmails: string[];
   answers: RSVPAnswers;
-  paymentMethod?: "bank_transfer";
-  bankPaymentProofPath?: string | null;
 }
-
-type EventRSVPConfig = {
-  max_attendees: number | null;
-  group_rsvp_enabled: boolean;
-  group_rsvp_max_emails: number | null;
-};
 
 function normalizeEmails(leaderEmail: string, groupEmails: string[]): string[] {
   const cleaned = [leaderEmail, ...groupEmails]
@@ -73,11 +65,6 @@ export function attendeeSeatCount(
   return normalizeEmails(leaderEmail, groupEmails).length;
 }
 
-function seatCountForGroup(raw: unknown): number {
-  if (!Array.isArray(raw)) return 1;
-  return Math.max(1, raw.length);
-}
-
 /**
  * All attendee emails for a stored RSVP row (leader + group, deduped as persisted).
  * Use this when expanding RSVPs to per-person rows in dashboards.
@@ -92,169 +79,78 @@ export function emailsFromStoredRsvp(leaderEmail: string, groupEmails: unknown):
   return [leaderEmail.trim().toLowerCase()];
 }
 
-async function fetchEventRSVPConfig(eventId: string): Promise<EventRSVPConfig> {
-  const { data, error } = await supabase
-    .from("events")
-    .select("max_attendees, group_rsvp_enabled, group_rsvp_max_emails")
-    .eq("id", eventId)
-    .single();
-
-  if (error || !data) {
-    throw error ?? new Error("Could not load event RSVP settings.");
-  }
-
-  return data;
-}
-
-async function isEventAtCapacity(
-  eventId: string,
-  requestedSeats: number,
-  maxAttendees: number | null,
-) {
-  if (maxAttendees == null) return false;
-
-  const { data, error } = await supabase
-    .from("events_rsvp")
-    .select("group_emails")
-    .eq("event_id", eventId);
-
-  if (error) {
-    throw error;
-  }
-
-  const currentSeats = (data ?? []).reduce(
-    (total, row) => total + seatCountForGroup(row.group_emails),
-    0,
-  );
-  return currentSeats + requestedSeats > maxAttendees;
-}
-
-async function assertLeaderIsMember(leaderEmail: string) {
-  const normalizedEmail = leaderEmail.trim().toLowerCase();
-  const { data, error: memberError } = await supabase.functions.invoke("member-exists", {
-    body: { email: normalizedEmail },
-  });
-
-  if (memberError) {
-    throw memberError;
-  }
-
-  if (!data.exists) {
-    throw new NotMemberError();
-  }
-}
-
-async function assertLeaderHasNotRSVPed(eventId: string, leaderEmail: string) {
-  const normalizedLeaderEmail = leaderEmail.trim().toLowerCase();
-  const { data, error } = await supabase
-    .from("events_rsvp")
-    .select("id")
-    .eq("event_id", eventId)
-    .eq("email", normalizedLeaderEmail)
-    .maybeSingle();
-
-  if (error) {
-    throw error;
-  }
-
-  if (data) {
-    throw new AlreadyRSVPedError();
-  }
-}
-
-async function validateRsvpRules(payload: RSVPSubmissionPayload, config: EventRSVPConfig) {
-  const normalizedGroupEmails = normalizeEmails(payload.leaderEmail, payload.groupEmails);
-  const requestedSeats = normalizedGroupEmails.length;
-
-  if (!config.group_rsvp_enabled && requestedSeats > 1) {
-    throw new GroupRSVPDisabledError();
-  }
-
-  if (
-    config.group_rsvp_enabled &&
-    config.group_rsvp_max_emails != null &&
-    requestedSeats > config.group_rsvp_max_emails
-  ) {
-    throw new GroupRSVPSizeExceededError();
-  }
-
-  await assertLeaderIsMember(payload.leaderEmail);
-  await assertLeaderHasNotRSVPed(payload.eventId, payload.leaderEmail);
-
-  if (await isEventAtCapacity(payload.eventId, requestedSeats, config.max_attendees)) {
-    throw new EventFullError();
-  }
-}
-
-export async function assertCanSubmitRSVP(payload: RSVPSubmissionPayload) {
-  const config = await fetchEventRSVPConfig(payload.eventId);
-  await validateRsvpRules(payload, config);
-}
-
-export async function startPaidEventCheckout(payload: RSVPSubmissionPayload) {
-  await assertCanSubmitRSVP(payload);
-
-  const normalizedPayload: RSVPSubmissionPayload = {
-    ...payload,
-    leaderEmail: payload.leaderEmail.trim().toLowerCase(),
-    groupEmails: normalizeEmails(payload.leaderEmail, payload.groupEmails),
-    dietaryRequirements: payload.dietaryRequirements || null,
+/** The RSVP as the API expects it: snake_case keys, trimmed emails. */
+function toRequestBody(payload: RSVPSubmissionPayload) {
+  return {
+    leader_email: payload.leaderEmail.trim(),
+    group_emails: payload.groupEmails.map((email) => email.trim()).filter(Boolean),
+    dietary_requirements: payload.dietaryRequirements || null,
     answers: payload.answers ?? {},
   };
+}
 
-  const successUrl = `${window.location.origin}/events?rsvp_paid=1#${payload.eventId}`;
-  const cancelUrl = `${window.location.origin}/events#${payload.eventId}`;
-  const { data, error } = await supabase.functions.invoke("create-event-checkout-session", {
-    body: {
-      ...normalizedPayload,
-      successUrl,
-      cancelUrl,
-    },
-  });
-
-  if (error) {
-    throw error;
+/** Turns the API's error codes into the errors GenericRSVPDialog shows messages for. */
+function toRSVPError(err: unknown): unknown {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case "not_a_member":
+        return new NotMemberError();
+      case "already_rsvped":
+        return new AlreadyRSVPedError();
+      case "not_enough_spots":
+        return new EventFullError();
+      case "group_rsvp_disabled":
+        return new GroupRSVPDisabledError();
+      case "group_too_large":
+        return new GroupRSVPSizeExceededError();
+    }
   }
+  // Anything else (e.g. invalid_answers) keeps the API's readable message.
+  return err;
+}
 
-  const checkoutUrl = data?.checkoutUrl as string | undefined;
-  if (!checkoutUrl) {
-    throw new Error("Could not create checkout session.");
+/** Free events. */
+export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
+  try {
+    await api(`/api/events/${payload.eventId}/rsvps`, {
+      method: "POST",
+      body: toRequestBody(payload),
+    });
+  } catch (err) {
+    throw toRSVPError(err);
+  }
+}
+
+/** Paid events, paid by bank transfer: the RSVP and the payment screenshot in one request. */
+export async function rsvpWithBankTransfer(payload: RSVPSubmissionPayload, proof: File) {
+  const form = new FormData();
+  form.append("rsvp", jsonPart(toRequestBody(payload)));
+  form.append("proof", proof);
+
+  try {
+    await api(`/api/events/${payload.eventId}/rsvps/bank-transfer`, {
+      method: "POST",
+      form,
+    });
+  } catch (err) {
+    throw toRSVPError(err);
+  }
+}
+
+/**
+ * Paid events, paid by card: sends the person to Stripe. The RSVP is saved once Stripe tells the
+ * API the payment went through, and Stripe sends them back to /events?rsvp_paid=1.
+ */
+export async function startPaidEventCheckout(payload: RSVPSubmissionPayload) {
+  let checkoutUrl: string;
+  try {
+    ({ checkout_url: checkoutUrl } = await api<{ checkout_url: string }>(
+      `/api/events/${payload.eventId}/rsvps/checkout`,
+      { method: "POST", body: toRequestBody(payload) },
+    ));
+  } catch (err) {
+    throw toRSVPError(err);
   }
 
   window.location.assign(checkoutUrl);
-}
-
-export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
-  await assertCanSubmitRSVP(payload);
-  const normalizedGroupEmails = normalizeEmails(payload.leaderEmail, payload.groupEmails);
-
-  const { error } = await supabase.from("events_rsvp").insert({
-    event_id: payload.eventId,
-    email: payload.leaderEmail.trim().toLowerCase(),
-    dietary_requirements: payload.dietaryRequirements || null,
-    group_emails: normalizedGroupEmails,
-    rsvp_answers: payload.answers ?? {},
-    payment_method: payload.paymentMethod ?? null,
-    bank_payment_proof_path: payload.bankPaymentProofPath ?? null,
-  });
-
-  if (error) {
-    // Prevent duplicate RSVPs
-    if (error.code === "23505") {
-      throw new AlreadyRSVPedError();
-    }
-
-    const message = error.message?.toLowerCase() ?? "";
-    if (message.includes("event is full")) {
-      throw new EventFullError();
-    }
-    if (message.includes("group rsvp is not enabled")) {
-      throw new GroupRSVPDisabledError();
-    }
-    if (message.includes("group rsvp size exceeds configured max")) {
-      throw new GroupRSVPSizeExceededError();
-    }
-
-    throw error;
-  }
 }

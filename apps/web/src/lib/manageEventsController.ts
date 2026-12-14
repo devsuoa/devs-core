@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { supabase } from "./supabase";
 import { api } from "./api";
 import { RSVPQuestion } from "./eventRsvpTypes";
 import { prepareImageForUpload } from "./imageProcessing";
@@ -44,52 +43,6 @@ export interface EventFormData {
   charge_amount: number | null;
   bank_transfer_enabled: boolean;
   rsvp_questions: RSVPQuestion[];
-}
-
-// The bank-transfer upload below is the public RSVP flow's (/events pod); it moves to the API with it.
-
-/** Slug for storage path: events/payments/{slug}/... */
-export function sanitizeEventTitleForStoragePath(title: string): string {
-  const s = title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return s.slice(0, 80) || "event";
-}
-
-/**
- * Safe object key segment derived from email (e.g. `user_at_example.com.png`).
- * `@` and other reserved URL/path characters break Storage API requests if left in keys.
- */
-export function sanitizeEmailForFilename(email: string): string {
-  const s = email
-    .trim()
-    .toLowerCase()
-    .replace(/@/g, "_at_")
-    .replace(/[/\\?#%]/g, "_")
-    .replace(/[^a-z0-9._-]+/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "")
-    .slice(0, 180);
-  return s || "payer";
-}
-
-/** Upload bank payment screenshot to bucket `event-payments` at events/payments/{slug}/{safe-email}.png */
-export async function uploadBankPaymentProofScreenshot(
-  eventTitle: string,
-  file: File,
-  payerEmail: string,
-): Promise<string> {
-  const slug = sanitizeEventTitleForStoragePath(eventTitle);
-  const filename = `${sanitizeEmailForFilename(payerEmail)}.png`;
-  const path = `events/payments/${slug}/${filename}`;
-  const { error } = await supabase.storage.from("event-payments").upload(path, file, {
-    upsert: true,
-    contentType: file.type || "image/png",
-  });
-  if (error) throw error;
-  return path;
 }
 
 /** Admin events, newest first. Loads once `enabled` (the admin check has passed). */

@@ -1,0 +1,213 @@
+package com.devsuoa.api.rsvp;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.devsuoa.api.auth.ActorContext;
+import com.devsuoa.api.common.ApiException;
+import com.devsuoa.api.common.Json;
+import com.devsuoa.api.config.DevsProperties;
+import com.devsuoa.api.payments.StripeClient;
+import com.devsuoa.api.rsvp.RsvpRules.EventRules;
+import com.devsuoa.api.storage.BlobStore;
+import com.devsuoa.api.storage.ImageFile;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import tools.jackson.databind.JsonNode;
+
+@RestController
+public class RsvpController {
+    private final JdbcClient jdbc;
+    private final Json json;
+    private final ActorContext actor;
+    private final BlobStore store;
+    private final RsvpRules rules;
+    private final StripeClient stripe;
+    private final DevsProperties props;
+    private final TransactionTemplate tx;
+
+    public RsvpController(JdbcClient jdbc, Json json, ActorContext actor, BlobStore store, RsvpRules rules,
+            StripeClient stripe, DevsProperties props, TransactionTemplate tx) {
+        this.jdbc = jdbc;
+        this.json = json;
+        this.actor = actor;
+        this.store = store;
+        this.rules = rules;
+        this.stripe = stripe;
+        this.props = props;
+        this.tx = tx;
+    }
+
+    public record RsvpForm(
+            @NotBlank @Email @Size(max = 320) String leaderEmail,
+            @Size(max = 500) String dietaryRequirements,
+            @Size(max = 50) List<@Email String> groupEmails,
+            JsonNode answers) {
+    }
+
+    /** Where to send the person to pay. */
+    public record Checkout(String checkoutUrl) {
+    }
+
+    @PostMapping("/api/events/{eventId}/rsvps")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    void create(@PathVariable UUID eventId, @Valid @RequestBody RsvpForm form) {
+        actor.bind();
+
+        EventRules event = rules.load(eventId);
+
+        if (RsvpRules.isPaid(event)) {
+            throw ApiException.badRequest("payment_required", "This event requires a payment.");
+        }
+
+        List<String> cleanedEmails = check(eventId, form, event);
+        rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null);
+    }
+
+    @PostMapping(path = "/api/events/{eventId}/rsvps/bank-transfer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    void bankTransfer(@PathVariable UUID eventId,
+            @Valid @RequestPart("rsvp") RsvpForm form,
+            @RequestPart("proof") MultipartFile proof) {
+        // Check before uploading, so a refused RSVP stores nothing. The upload runs outside any
+        // transaction, so it doesn't hold the event's lock; the save then checks again, as the
+        // event may have filled up meanwhile.
+        tx.executeWithoutResult(s -> checkBankTransfer(eventId, form));
+
+        ImageFile image = ImageFile.from(proof);
+        String path = "events/payments/" + eventId + "/" + image.randomName();
+        store.put(BlobStore.PAYMENT_PROOFS, path, image.bytes(), image.contentType());
+
+        try {
+            tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form),
+                    form.dietaryRequirements(), form.answers(), "bank_transfer", path));
+        } catch (RuntimeException e) {
+            try {
+                store.delete(BlobStore.PAYMENT_PROOFS, path); // no RSVP, so don't keep their screenshot
+            } catch (RuntimeException deleteFailed) {
+                e.addSuppressed(deleteFailed);
+            }
+            throw e;
+        }
+    }
+
+    /** Runs inside a transaction. Returns the cleaned emails. */
+    private List<String> checkBankTransfer(UUID eventId, RsvpForm form) {
+        actor.bind();
+        EventRules event = rules.load(eventId);
+        if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
+            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
+        }
+        return check(eventId, form, event);
+    }
+
+    /**
+     * Card payments. Nothing is saved as an RSVP yet: the details wait in
+     * event_rsvp_pending_payments until Stripe's webhook says the payment went through
+     * (see StripeWebhookController), which then re-checks them and saves the RSVP.
+     */
+    @PostMapping("/api/events/{eventId}/rsvps/checkout")
+    Checkout checkout(@PathVariable UUID eventId, @Valid @RequestBody RsvpForm form) {
+        record Pending(UUID id, long amountCents, String leader, String title) {
+        }
+
+        // Check and save the pending row in one short transaction, so the Stripe call below
+        // doesn't hold a database connection open.
+        Pending pending = tx.execute(s -> {
+            actor.bind();
+            EventRules event = rules.load(eventId);
+            if (!RsvpRules.isPaid(event)) {
+                throw ApiException.badRequest("payment_not_required", "This event is free.");
+            }
+
+            List<String> cleanedEmails = check(eventId, form, event);
+
+            UUID id = jdbc.sql("""
+                    insert into public.event_rsvp_pending_payments
+                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers)
+                    values (:eventId, :leader, :dietary,
+                            array(select jsonb_array_elements_text(cast(:groupEmails as jsonb))),
+                            cast(:answers as jsonb))
+                    returning id
+                    """)
+                    .param("eventId", eventId)
+                    .param("leader", cleanedEmails.get(0))
+                    .param("dietary", form.dietaryRequirements())
+                    .param("groupEmails", json.write(cleanedEmails))
+                    .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
+                    .query(UUID.class)
+                    .single();
+
+            return new Pending(id, amountCents(event.chargeAmount(), cleanedEmails.size()), cleanedEmails.get(0),
+                    event.title());
+        });
+
+        StripeClient.Session session;
+        try {
+            session = stripe.createCheckoutSession(new StripeClient.CheckoutRequest(
+                    pending.id(),
+                    eventId,
+                    pending.leader(),
+                    pending.title(),
+                    pending.amountCents(),
+                    props.siteUrl() + "/events?rsvp_paid=1#" + eventId,
+                    props.siteUrl() + "/events#" + eventId));
+        } catch (RuntimeException e) {
+            updatePending(pending.id(), """
+                    update public.event_rsvp_pending_payments
+                    set status = 'failed', failure_reason = 'checkout_not_created', processed_at = now()
+                    where id = :id
+                    """, null);
+            throw e;
+        }
+
+        // Kept so an admin can match the payment to its Stripe session.
+        updatePending(pending.id(), """
+                update public.event_rsvp_pending_payments set stripe_checkout_session_id = :sid where id = :id
+                """, session.id());
+        return new Checkout(session.url());
+    }
+
+    /**
+     * What the card is charged, in cents: price per seat × seats, plus the card fee passed on to
+     * the payer. Same formula as cardProcessingFee.ts, which shows it in the RSVP popup.
+     */
+    private long amountCents(BigDecimal pricePerSeat, int seats) {
+        BigDecimal subtotal = pricePerSeat.multiply(BigDecimal.valueOf(seats)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal total = subtotal.multiply(BigDecimal.ONE.add(props.stripe().cardFeePercent()))
+                .add(props.stripe().cardFeeFixed());
+        return total.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    private void updatePending(UUID id, String sql, String sessionId) {
+        tx.executeWithoutResult(s -> {
+            actor.bind();
+            var statement = jdbc.sql(sql).param("id", id);
+            if (sessionId != null) statement = statement.param("sid", sessionId);
+            statement.update();
+        });
+    }
+
+    private List<String> check(UUID eventId, RsvpForm form, EventRules event) {
+        return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event);
+    }
+}

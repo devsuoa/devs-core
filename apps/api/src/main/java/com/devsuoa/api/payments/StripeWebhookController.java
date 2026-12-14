@@ -4,6 +4,8 @@ import com.devsuoa.api.auth.ActorContext;
 import com.devsuoa.api.common.ApiException;
 import com.devsuoa.api.common.Json;
 import com.devsuoa.api.config.DevsProperties;
+import com.devsuoa.api.rsvp.RsvpRules;
+import com.devsuoa.api.rsvp.RsvpRules.EventRules;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,14 +38,16 @@ public class StripeWebhookController {
     private final TransactionTemplate tx;
     private final ActorContext actor;
     private final Json json;
+    private final RsvpRules rules;
 
     public StripeWebhookController(DevsProperties props, JdbcClient jdbc, TransactionTemplate tx, ActorContext actor,
-            Json json) {
+            Json json, RsvpRules rules) {
         this.props = props;
         this.jdbc = jdbc;
         this.tx = tx;
         this.actor = actor;
         this.json = json;
+        this.rules = rules;
     }
 
     @PostMapping("/api/webhooks/stripe")
@@ -68,17 +72,49 @@ public class StripeWebhookController {
     }
 
     private void complete(UUID pendingId, String sessionId) {
-        Optional<String> problem = tx.execute(s -> {
+        Optional<String> problem;
+        try {
+            problem = save(pendingId, sessionId);
+        } catch (RuntimeException e) {
+            // Something unexpected (not a rule the RSVP broke). Keep the payment as failed for a refund
+            // rather than leave it pending while Stripe retries for days. If even this fails (database
+            // down), the error reaches Stripe and it retries later, which is what we want then.
+            log.error("Paid checkout {} failed unexpectedly", pendingId, e);
+            tx.executeWithoutResult(s -> {
+                actor.bind();
+                if (lockPending(pendingId).isPresent()) mark(pendingId, "failed", "error", sessionId);
+            });
+            problem = Optional.of("error");
+        }
+        problem.ifPresent(code -> log.warn("Paid checkout {} could not become an RSVP ({}); needs a refund", pendingId, code));
+    }
+
+    /** Saves the paid RSVP, or marks the payment failed with the rule it broke (returned). */
+    private Optional<String> save(UUID pendingId, String sessionId) {
+        return tx.execute(s -> {
             actor.bind();
             Optional<Pending> pending = lockPending(pendingId);
             if (pending.isEmpty()) return Optional.<String>empty(); // already handled
 
-            // RSVP pod: re-check the saved answers, save the RSVP, then mark(pendingId, "completed", null, sessionId).
-            // Until that's built, a paid checkout is kept as failed so an admin can refund it.
-            mark(pendingId, "failed", "rsvp_not_built", sessionId);
-            return Optional.of("rsvp_not_built");
+            Pending p = pending.get();
+
+            // Re-check everything: the event may have filled up, been unpublished, or the person may
+            // have RSVP'd another way while they were paying. If so, keep the payment as failed with
+            // the reason so an admin can refund it, instead of throwing (Stripe would retry forever).
+            try {
+                EventRules event = rules.find(p.eventId())
+                        .filter(EventRules::isActive)
+                        .orElseThrow(() -> ApiException.notFound("Event"));
+                List<String> emails = rules.check(p.eventId(), p.leaderEmail(), p.groupEmails(), p.answers(), event);
+                rules.save(p.eventId(), emails, p.dietary(), p.answers(), "stripe", null);
+            } catch (ApiException e) {
+                mark(pendingId, "failed", e.code(), sessionId);
+                return Optional.of(e.code());
+            }
+
+            mark(pendingId, "completed", null, sessionId);
+            return Optional.<String>empty();
         });
-        problem.ifPresent(code -> log.warn("Paid checkout {} could not become an RSVP ({}); needs a refund", pendingId, code));
     }
 
     private void fail(UUID pendingId, String reason) {

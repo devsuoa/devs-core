@@ -34,7 +34,7 @@ The **EventsCard** is a **flip card** for a single event: the **front** shows th
 If there is no `registerUrl`, the register button opens **`GenericRSVPDialog`** and keeps the card flipped. **`onConfirm`** does the work:
 
 - **Not a member yet:** **`rsvpToEvent`** throws **`NotMemberError`**. The dialog catches it and shows its inline signup step. On the next submit the payload has **`signupInfo`**, so the card first calls **`submitSignupForm`** (`POST /api/members`). If the API answers **409 `already_member`**, the card carries on with the RSVP. Any other error becomes "Could not register. Please try again."
-- **Paid events:** bank transfer checks the RSVP (**`assertCanSubmitRSVP`**), uploads the proof screenshot, then calls **`rsvpToEvent`**. Card payment goes to **`startPaidEventCheckout`** (Stripe). Free events just call **`rsvpToEvent`**.
+- **Paid events:** bank transfer sends the RSVP and the proof screenshot together with **`rsvpWithBankTransfer`**. Card payment goes to **`startPaidEventCheckout`**, which sends the person to Stripe. Free events call **`rsvpToEvent`**. All three go through the Java API (see [Events & RSVP](events_and_rsvp.md)).
 - **Back from `/join`:** when **`postJoinRsvpEmail`** is set, the card flips and opens the dialog with that email filled in.
 
 ## Related
