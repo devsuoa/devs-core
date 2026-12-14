@@ -5,10 +5,15 @@ import {
   AlreadyRSVPedError,
   attendeeSeatCount,
   EventFullError,
+  GroupNotRegisteredError,
   GroupRSVPSizeExceededError,
   NotMemberError,
   RSVPAnswers,
 } from "../lib/eventsRSVPController";
+import { ApiError } from "../lib/api";
+
+/** The API refuses longer group lists, code or not. */
+const MAX_GROUP_EMAILS = 50;
 import { RSVPQuestion } from "../lib/eventRsvpTypes";
 import { showSiteToast } from "./SiteToast";
 import { cardCheckoutTotalFromBaseAmount, formatNzd } from "../lib/cardProcessingFee";
@@ -271,6 +276,7 @@ type GenericRSVPDialogProps = {
     paymentMethod?: "stripe" | "bank_transfer";
     bankPaymentProofFile?: File | null;
     signupInfo?: RSVPSignupValues;
+    groupCode?: string;
   }) => Promise<void> | void;
 };
 
@@ -296,6 +302,10 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
   const [paymentChoice, setPaymentChoice] = useState<"stripe" | "bank_transfer">("stripe");
   const [bankProofFile, setBankProofFile] = useState<File | null>(null);
   const [needsSignup, setNeedsSignup] = useState(false);
+  const [groupCode, setGroupCode] = useState("");
+  /** Group members the API says aren't registered yet. */
+  const [notRegistered, setNotRegistered] = useState<string[]>([]);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [signupValues, setSignupValues] = useState<RSVPSignupValues>(EMPTY_SIGNUP_VALUES);
   const [allDegrees, setAllDegrees] = useState<DegreeOrMajor[]>([]);
   const [majorsMap, setMajorsMap] = useState<Record<string, DegreeOrMajor[]>>({});
@@ -323,6 +333,9 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     setBankProofFile(null);
     setNeedsSignup(false);
     setSignupValues(EMPTY_SIGNUP_VALUES);
+    setGroupCode("");
+    setNotRegistered([]);
+    setInviteCopied(false);
   }, [open]);
 
   // Load degree list on demand the first time the signup step is revealed.
@@ -394,6 +407,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     if (loading) return;
 
     setError(null);
+    setNotRegistered([]);
     setLoading(true);
 
     try {
@@ -424,7 +438,8 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         .map((email) => email.trim().toLowerCase())
         .filter(Boolean);
 
-      if (groupRSVPEnabled) {
+      // A group code lifts the group size limit; the API checks the code.
+      if (groupRSVPEnabled && !groupCode.trim()) {
         if (groupRSVPMaxEmails !== null && normalizedGroupEmails.length > groupRSVPMaxEmails) {
           setError(`Maximum ${groupRSVPMaxEmails} emails allowed for this event.`);
           setLoading(false);
@@ -476,6 +491,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         paymentMethod: resolvedPaymentMethod,
         bankPaymentProofFile: showCost && paymentChoice === "bank_transfer" ? bankProofFile : null,
         signupInfo,
+        groupCode: groupCode.trim() || undefined,
       });
 
       setLoading(false);
@@ -489,6 +505,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         setAnswers({});
         setNeedsSignup(false);
         setSignupValues(EMPTY_SIGNUP_VALUES);
+        setGroupCode("");
         onClose();
       }, 3000);
     } catch (err) {
@@ -497,6 +514,14 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       // Non-member: reveal signup fields inline and keep all RSVP data in place.
       if (err instanceof NotMemberError) {
         setNeedsSignup(true);
+        setError(null);
+        return;
+      }
+
+      // Group members who aren't registered: list them, with a sign-up link to share.
+      if (err instanceof GroupNotRegisteredError) {
+        setNotRegistered(err.emails);
+        setInviteCopied(false);
         setError(null);
         return;
       }
@@ -529,9 +554,23 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         setError("This event is full.");
       } else if (reason === "group_size_exceeded") {
         setError("Your group exceeds the maximum allowed for this event.");
+      } else if (err instanceof ApiError) {
+        // The API's messages are written to be shown, e.g. "Each person can only be listed once."
+        setError(err.emails?.length ? `${err.message} (${err.emails.join(", ")})` : err.message);
       } else {
         setError("Something went wrong. Please try again.");
       }
+    }
+  };
+
+  const inviteLink = `${window.location.origin}/join`;
+  const copyInviteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+    } catch {
+      setInviteCopied(false);
+      setError(`Couldn't copy. The sign-up link is ${inviteLink}`);
     }
   };
 
@@ -565,11 +604,17 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     dietaryRequirements,
     groupEmails,
     answers,
+    paymentChoice,
+    bankProofFile,
+    needsSignup,
+    signupValues,
+    groupCode,
   ]);
 
   if (!open) return null;
 
-  const visibleGroupFields = groupRSVPEnabled ? (groupRSVPMaxEmails ?? groupEmails.length) : 0;
+  const groupEmailLimit = groupCode.trim() ? MAX_GROUP_EMAILS : groupRSVPMaxEmails;
+  const visibleGroupFields = groupRSVPEnabled ? (groupEmailLimit ?? groupEmails.length) : 0;
 
   const showCost =
     paymentEnabled &&
@@ -678,8 +723,8 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                 <div className="mt-4">
                   <label className="font-rethink block mb-3">
                     Group emails
-                    {groupRSVPMaxEmails !== null && (
-                      <span className="text-white/60"> (up to {groupRSVPMaxEmails})</span>
+                    {groupEmailLimit !== null && (
+                      <span className="text-white/60"> (up to {groupEmailLimit})</span>
                     )}
                   </label>
                   <div className="flex flex-col gap-2">
@@ -706,8 +751,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                       type="button"
                       className="pixel-button text-xs px-3 py-2"
                       disabled={
-                        loading ||
-                        (groupRSVPMaxEmails !== null && groupEmails.length >= groupRSVPMaxEmails)
+                        loading || groupEmails.length >= (groupEmailLimit ?? MAX_GROUP_EMAILS)
                       }
                       onClick={() => setGroupEmails((prev) => [...prev, ""])}
                     >
@@ -724,6 +768,25 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
                   </div>
                 </div>
               )}
+
+              <label htmlFor="groupCode" className="font-rethink block mt-4 mb-2">
+                Group code <span className="text-white/60">(optional)</span>
+              </label>
+              <p id="groupCodeHelp" className="font-rethink text-xs text-white/60 mb-2">
+                Only if the DEVS team gave you one.
+              </p>
+              <input
+                id="groupCode"
+                className="pixel-input font-rethink w-full uppercase tracking-widest"
+                value={groupCode}
+                onChange={(e) => setGroupCode(e.target.value)}
+                maxLength={16}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                aria-describedby="groupCodeHelp"
+                disabled={loading}
+              />
 
               <label htmlFor="dietaryRequirements" className="font-rethink block my-4">
                 Dietary requirements
@@ -1328,8 +1391,34 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
               </div>
             )}
 
+            {notRegistered.length > 0 && (
+              <div role="alert" className="font-rethink text-sm mb-4 text-left">
+                <p className="text-red-400 mb-2">
+                  These people in your group aren't registered with DEVS yet:
+                </p>
+                <ul className="list-disc pl-5 mb-3 text-white/90 break-all">
+                  {notRegistered.map((email) => (
+                    <li key={email}>{email}</li>
+                  ))}
+                </ul>
+                <p className="text-white/75 mb-3">
+                  Send them the sign-up link, then submit again once they've joined.
+                </p>
+                <button
+                  type="button"
+                  className="pixel-button text-xs px-3 py-2"
+                  onClick={copyInviteLink}
+                >
+                  {inviteCopied ? "Link copied!" : "Copy invite link"}
+                </button>
+              </div>
+            )}
+
             {error && (
-              <p className="text-red-400 font-rethink text-sm mb-4 text-center sm:text-left">
+              <p
+                role="alert"
+                className="text-red-400 font-rethink text-sm mb-4 text-center sm:text-left"
+              >
                 {error}
               </p>
             )}

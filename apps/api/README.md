@@ -120,6 +120,8 @@ the event's questions. They answer 400/409 with a `code` the website switches on
 - Members: `GET /api/admin/members`, every member with their degrees and majors
 - Events: `GET`, `POST`, `PUT /{id}`, `DELETE /{id}` under `/api/admin/events`. Deleting an event
   also deletes its RSVPs and to-dos, and its image.
+- Group codes: `GET`/`POST /api/admin/events/{eventId}/group-codes`, `POST /api/admin/group-codes/{id}/expire`,
+  `DELETE /api/admin/events/{eventId}/group-code-lockout` (unlocks code entry after too many wrong codes)
 - Attendees: `GET /api/admin/rsvps` (optional `?event_id=`), `PATCH /api/admin/rsvps/{id}/present`,
   `GET /api/admin/rsvps/{id}/payment-proof` (the bank transfer screenshot, never cached)
 - Event to-dos: `GET`/`POST /api/admin/events/{eventId}/todos` (the default items are added the

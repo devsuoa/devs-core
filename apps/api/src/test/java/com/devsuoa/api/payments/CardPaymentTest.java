@@ -98,9 +98,10 @@ class CardPaymentTest extends IntegrationTest {
     void checkoutChargesEverySeatPlusTheCardFeeAndWaitsForPayment() throws Exception {
         UUID event = newPaidEvent(true, null);
         String leader = newMember();
+        String friend = newMember();
         when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session("cs_123", "https://stripe.test/pay"));
 
-        checkout(event, "{\"leader_email\": \"" + leader + "\", \"group_emails\": [\"friend@example.test\"]}")
+        checkout(event, "{\"leader_email\": \"" + leader + "\", \"group_emails\": [\"" + friend + "\"]}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.checkout_url").value("https://stripe.test/pay"));
 
@@ -113,6 +114,13 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(sql("select status || ' ' || stripe_checkout_session_id from public.event_rsvp_pending_payments"
                 + " where event_id = '" + event + "'", String.class)).isEqualTo("pending cs_123");
         assertThat(rsvps(event, leader)).isZero();
+
+        // Once paid, the group's RSVP is saved (the saved list starts with the leader: not a duplicate).
+        UUID pending = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
+        paid(pending).andExpect(status().isOk());
+        assertThat(pendingStatus(pending)).isEqualTo("completed:");
+        assertThat(sql("select group_emails::text from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo("[\"" + leader + "\", \"" + friend + "\"]");
     }
 
     @Test

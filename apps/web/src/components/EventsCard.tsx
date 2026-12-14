@@ -449,6 +449,7 @@ const EventsCard = ({
           paymentMethod,
           bankPaymentProofFile,
           signupInfo,
+          groupCode,
         }) => {
           if (signupInfo) {
             try {
@@ -478,6 +479,7 @@ const EventsCard = ({
             groupEmails,
             dietaryRequirements: dietaryRequirements || null,
             answers,
+            groupCode,
           };
 
           if (paymentEnabled && chargeAmount !== null && chargeAmount > 0) {

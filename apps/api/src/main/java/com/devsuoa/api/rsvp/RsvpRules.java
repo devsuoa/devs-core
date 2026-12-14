@@ -97,15 +97,19 @@ public class RsvpRules {
     }
 
     /**
-     * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased,
-     * de-duplicated, leader first (the leader as members stores it). Throws an {@link ApiException}
-     * saying what's wrong otherwise.
+     * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased, leader
+     * first (as members stores it, if they're a member). Throws an {@link ApiException} saying
+     * what's wrong otherwise.
+     *
+     * @param groupCodeId a code {@link GroupCodeGuard#verify} accepted for this event, or null. With
+     *     one, nobody has to be a member and the group size limit and event capacity don't apply.
      */
     public List<String> check(UUID eventId, String leaderEmail, List<String> groupEmails, JsonNode answers,
-            EventRules event) {
+            EventRules event, UUID groupCodeId) {
         String leader = leaderEmail.trim().toLowerCase(Locale.ROOT);
 
         Set<String> notCleanedEmails = new LinkedHashSet<>();
+        Set<String> duplicates = new LinkedHashSet<>();
         notCleanedEmails.add(leader);
 
         if (groupEmails != null) {
@@ -115,22 +119,34 @@ public class RsvpRules {
                 }
                 String clean = e.trim().toLowerCase(Locale.ROOT);
 
-                if (!clean.isEmpty()) {
-                    notCleanedEmails.add(clean);
+                if (!clean.isEmpty() && !notCleanedEmails.add(clean)) {
+                    duplicates.add(clean);
                 }
             }
         }
 
-        // Only the leader has to be a member; group emails don't. Keep the email as members stores
-        // it: events_rsvp.email is a case-sensitive foreign key to it, and older rows have capitals.
-        String storedLeader = jdbc.sql("select email from public.members where lower(email) = :email limit 1")
+        if (!duplicates.isEmpty()) {
+            throw ApiException.badRequest("duplicate_emails", "Each person can only be listed once.")
+                    .with("emails", List.copyOf(duplicates));
+        }
+
+        // Still valid? A card payment's code may have expired or run out while they were paying.
+        if (groupCodeId != null && !codeUsable(eventId, groupCodeId)) {
+            throw GroupCodeGuard.invalid();
+        }
+
+        // Keep the leader's email as members stores it: older rows have capitals, and the database
+        // checks membership by exact email.
+        Optional<String> storedLeader = jdbc.sql("select email from public.members where lower(email) = :email limit 1")
                 .param("email", leader)
                 .query(String.class)
-                .optional()
-                .orElseThrow(() -> ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first."));
+                .optional();
+        if (storedLeader.isEmpty() && groupCodeId == null) {
+            throw ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first.");
+        }
 
         List<String> emails = new ArrayList<>(notCleanedEmails);
-        emails.set(0, storedLeader);
+        emails.set(0, storedLeader.orElse(leader));
         List<String> cleanedEmails = List.copyOf(emails);
 
         int groupSize = cleanedEmails.size();
@@ -139,8 +155,26 @@ public class RsvpRules {
             throw ApiException.badRequest("group_rsvp_disabled", "This event doesn't have group registration.");
         }
 
-        if (event.groupRsvpMaxEmails() != null && groupSize > event.groupRsvpMaxEmails()) {
+        if (groupCodeId == null && event.groupRsvpMaxEmails() != null && groupSize > event.groupRsvpMaxEmails()) {
             throw ApiException.badRequest("group_too_large", "You have gone over the max team size.");
+        }
+
+        // Everyone in the group has to be a member too. Checked after the size limit, so one request
+        // can only ask about as many emails as a group may have.
+        List<String> group = cleanedEmails.subList(1, groupSize);
+        if (groupCodeId == null && !group.isEmpty()) {
+            List<String> registered = jdbc.sql("""
+                    select lower(email) from public.members
+                    where lower(email) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
+                    """)
+                    .param("emails", json.write(group))
+                    .query(String.class)
+                    .list();
+            List<String> notRegistered = group.stream().filter(e -> !registered.contains(e)).toList();
+            if (!notRegistered.isEmpty()) {
+                throw ApiException.badRequest("not_members", "Some people in your group aren't registered with DEVS yet.")
+                        .with("emails", notRegistered);
+            }
         }
 
         checkAnswers(event.rsvpQuestions(), answers);
@@ -164,7 +198,7 @@ public class RsvpRules {
             throw ApiException.conflict("already_in_group", alreadyIn.get(0) + " has already RSVP'd to this event.");
         }
 
-        if (event.maxAttendees() != null) {
+        if (groupCodeId == null && event.maxAttendees() != null) {
             int seatsTaken = jdbc.sql(
                     "select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp where event_id = :eventId")
                     .param("eventId", eventId)
@@ -180,17 +214,27 @@ public class RsvpRules {
         return cleanedEmails;
     }
 
+    private boolean codeUsable(UUID eventId, UUID groupCodeId) {
+        return jdbc.sql("""
+                select exists(select 1 from public.event_group_codes
+                              where id = :id and event_id = :eventId and expires_at > now() and use_count < use_limit)
+                """)
+                .param("id", groupCodeId).param("eventId", eventId)
+                .query(Boolean.class).single();
+    }
+
     /**
      * Saves an RSVP that has passed {@link #check}. {@code emails} is what check returned, so the
-     * leader is first. Call {@code ActorContext.bind()} first, in the same transaction.
+     * leader is first. Call {@code ActorContext.bind()} first, in the same transaction. With a group
+     * code, the database uses one of its uses as it saves the RSVP (and refuses if none are left).
      */
     public void save(UUID eventId, List<String> emails, String dietary, JsonNode answers, String paymentMethod,
-            String proofPath) {
+            String proofPath, UUID groupCodeId) {
         jdbc.sql("""
                 insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers,
-                                                payment_method, bank_payment_proof_path)
+                                                payment_method, bank_payment_proof_path, group_code_id)
                 values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb),
-                        :paymentMethod, :proofPath)
+                        :paymentMethod, :proofPath, :groupCodeId)
                 """)
                 .param("eventId", eventId)
                 .param("email", emails.get(0))
@@ -199,6 +243,7 @@ public class RsvpRules {
                 .param("answers", answers == null || answers.isNull() ? "{}" : json.write(answers))
                 .param("paymentMethod", paymentMethod)
                 .param("proofPath", proofPath)
+                .param("groupCodeId", groupCodeId)
                 .update();
     }
 

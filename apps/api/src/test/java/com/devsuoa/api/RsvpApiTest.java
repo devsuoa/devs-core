@@ -46,7 +46,7 @@ class RsvpApiTest extends IntegrationTest {
         member("rsvp-free@example.test", 930000001L);
         String body = """
                 {"leader_email": "RSVP-Free@Example.test",
-                 "group_emails": ["tane@example.test", "rsvp-FREE@example.test", ""],
+                 "group_emails": ["Tane@example.test", ""],
                  "answers": {"level": "Some"}}
                 """;
 

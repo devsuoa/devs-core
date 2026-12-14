@@ -79,7 +79,7 @@ test("says so when events can't load", async () => {
 
 test("shows the API's message when a save is rejected, and keeps the form", async () => {
   renderPage();
-  await screen.findByText("End of Year Party");
+  fireEvent.click(await screen.findByText("End of Year Party"));
   fireEvent.click(screen.getByText("Edit"));
 
   vi.mocked(api).mockRejectedValueOnce(
@@ -93,4 +93,87 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
     }),
   );
   expect(screen.getByText("Edit Event")).toBeTruthy();
+});
+
+test("an event's buttons stay hidden until its row is opened", async () => {
+  renderPage();
+  const row = (await screen.findByText("End of Year Party")).closest("button")!;
+  expect(row.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByText("Edit")).toBeNull();
+
+  fireEvent.click(row);
+  expect(row.getAttribute("aria-expanded")).toBe("true");
+  for (const label of ["Group Codes", "Attendees", "Edit", "Delete"]) {
+    expect(screen.getByText(label)).toBeTruthy();
+  }
+});
+
+test("search filters the events by title, tag or location", async () => {
+  vi.mocked(api).mockResolvedValue([
+    event,
+    { ...event, id: "e2", title: "Hackathon", tag: "Competitions", location: "OGGB" },
+  ]);
+  renderPage();
+  await screen.findByText("Hackathon");
+
+  const search = screen.getByLabelText("Search events");
+  fireEvent.change(search, { target: { value: "oggb" } });
+  expect(screen.getByText("Hackathon")).toBeTruthy();
+  expect(screen.queryByText("End of Year Party")).toBeNull();
+
+  fireEvent.change(search, { target: { value: "nothing like this" } });
+  expect(screen.getByText("No events match your search.")).toBeTruthy();
+});
+
+test("the Group Codes panel lists codes and can unlock code entry", async () => {
+  const code = (id: string, value: string, active: boolean) => ({
+    id,
+    code: value,
+    use_count: 1,
+    use_limit: 5,
+    author: "Joseph",
+    created_at: "2026-12-01T00:00:00Z",
+    expires_at: "2026-12-31T00:00:00Z",
+    active,
+  });
+  vi.mocked(api).mockImplementation(async (path: string) => {
+    if (path === "/api/admin/events") return [event];
+    if (path === "/api/admin/events/e1/group-codes")
+      return {
+        codes: [code("c1", "ABC234", true), code("c2", "XYZ789", false)],
+        lockout: { failed_attempts: 10, locked: true, locked_until: "2026-12-15T01:00:00Z" },
+      };
+    return undefined;
+  });
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Group Codes"));
+
+  expect(await screen.findByText("ABC234")).toBeTruthy();
+  expect(screen.getByText("XYZ789")).toBeTruthy();
+  for (const column of ["Code", "Use Count", "Use Limit", "Author", "Created", "Expires"]) {
+    expect(screen.getAllByText(column).length).toBe(2); // active and expired tables
+  }
+  expect(screen.getByRole("status").textContent).toMatch(/locked/i);
+
+  fireEvent.click(screen.getByText("Unlock"));
+  await vi.waitFor(() =>
+    expect(api).toHaveBeenCalledWith("/api/admin/events/e1/group-code-lockout", {
+      method: "DELETE",
+    }),
+  );
+});
+
+test("the Group Codes panel says when there are no active codes", async () => {
+  vi.mocked(api).mockImplementation(async (path: string) =>
+    path === "/api/admin/events"
+      ? [event]
+      : { codes: [], lockout: { failed_attempts: 0, locked: false, locked_until: null } },
+  );
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Group Codes"));
+
+  expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
+  expect((screen.getByText("Unlock") as HTMLButtonElement).disabled).toBe(true);
 });

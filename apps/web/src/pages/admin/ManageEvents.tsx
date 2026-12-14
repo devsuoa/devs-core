@@ -13,6 +13,7 @@ import {
 import { createLink } from "../../lib/linksController";
 import { showSiteToast } from "../../components/SiteToast";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
+import GroupCodesPanel from "../../components/GroupCodesPanel";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
 
 const buildEmptyEventFormData = (): EventFormData => ({
@@ -141,6 +142,11 @@ const ManageEvents: React.FC = () => {
   const [formData, setFormData] = useState<EventFormData>(buildEmptyEventFormData());
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Event | null>(null);
+  /** The event row that's open, showing its buttons. */
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** The event whose group codes are shown where the editor goes. */
+  const [groupCodesEvent, setGroupCodesEvent] = useState<Event | null>(null);
+  const [search, setSearch] = useState("");
 
   if (!authLoading && !authorized) return null;
 
@@ -156,6 +162,15 @@ const ManageEvents: React.FC = () => {
       </>
     );
   }
+
+  const query = search.trim().toLowerCase();
+  const shownEvents = query
+    ? events.filter((event) =>
+        [event.title, event.tag, event.location].some((field) =>
+          (field ?? "").toLowerCase().includes(query),
+        ),
+      )
+    : events;
 
   const resetForm = () => {
     setFormData(buildEmptyEventFormData());
@@ -273,16 +288,35 @@ const ManageEvents: React.FC = () => {
             </div>
           )}
 
-          {!showForm && (
-            <button
-              onClick={() => {
-                setLinkWarning(null);
-                setShowForm(true);
-              }}
-              className="pixel-button font-silkscreen text-base sm:text-lg mb-6 min-h-[44px] touch-manipulation"
-            >
-              Add New Event
-            </button>
+          <div className="flex flex-col sm:flex-row gap-3 mb-6 w-full">
+            {!showForm && (
+              <button
+                onClick={() => {
+                  setLinkWarning(null);
+                  setGroupCodesEvent(null);
+                  setShowForm(true);
+                }}
+                className="pixel-button font-silkscreen text-base sm:text-lg min-h-[44px] touch-manipulation shrink-0"
+              >
+                Add New Event
+              </button>
+            )}
+            <input
+              type="search"
+              aria-label="Search events"
+              placeholder="Search events"
+              className="pixel-input font-sans flex-1 min-w-0 min-h-[44px]"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          {groupCodesEvent && !showForm && (
+            <GroupCodesPanel
+              eventId={groupCodesEvent.id}
+              eventTitle={groupCodesEvent.title}
+              onClose={() => setGroupCodesEvent(null)}
+            />
           )}
 
           {showForm && (
@@ -747,7 +781,7 @@ const ManageEvents: React.FC = () => {
 
           <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0">
             <h2 className="font-pixelify text-white text-xs sm:text-sm mb-6">
-              All Events ({events.length})
+              All Events ({events.length}){query && ` · ${shownEvents.length} matching`}
             </h2>
 
             <div className="flex flex-col gap-4">
@@ -756,71 +790,100 @@ const ManageEvents: React.FC = () => {
                   No events yet. Use Add New Event to create one.
                 </p>
               )}
-              {events.map((event) => (
-                <div
-                  key={event.id}
-                  className="pixel-panel p-4 sm:p-6 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 min-w-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-sans text-white wrap-break-word">
-                      {event.title}
-                      {!event.is_active && (
-                        <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">
-                          Inactive
-                        </span>
-                      )}
-                    </p>
-                    <p className="font-sans text-gray-400 text-xs mt-1">
-                      {new Date(event.event_date).toDateString()}
-                    </p>
-                  </div>
+              {events.length > 0 && shownEvents.length === 0 && (
+                <p className="font-sans text-white/70 text-sm">No events match your search.</p>
+              )}
+              {shownEvents.map((event) => {
+                const expanded = expandedId === event.id;
+                return (
+                  <div key={event.id} className="pixel-panel min-w-0">
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={`event-actions-${event.id}`}
+                      onClick={() => setExpandedId(expanded ? null : event.id)}
+                      className="w-full p-4 sm:p-6 flex justify-between items-start gap-3 text-left touch-manipulation"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-sans text-white wrap-break-word">
+                          {event.title}
+                          {!event.is_active && (
+                            <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">
+                              Inactive
+                            </span>
+                          )}
+                        </p>
+                        <p className="font-sans text-gray-400 text-xs mt-1">
+                          {new Date(event.event_date).toDateString()}
+                        </p>
+                      </div>
+                      <span aria-hidden="true" className="font-sans text-white/70 text-xs shrink-0">
+                        {expanded ? "▲" : "▼"}
+                      </span>
+                    </button>
 
-                  <div className="flex gap-2 shrink-0">
-                    <Link
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation flex items-center"
-                      to={`/admin/event-attendees?eventId=${event.id}`}
-                    >
-                      Attendees
-                    </Link>
-                    <button
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
-                      onClick={() => {
-                        setLinkWarning(null);
-                        setEditingEvent(event);
-                        setFormData({
-                          title: event.title,
-                          description: event.description || "",
-                          image_url: event.image_url || "",
-                          tag: event.tag || "",
-                          event_date: event.event_date,
-                          event_time: event.event_time || "",
-                          location: event.location || "",
-                          register_url: event.register_url || "",
-                          is_active: event.is_active,
-                          max_attendees: event.max_attendees,
-                          group_rsvp_enabled: event.group_rsvp_enabled,
-                          group_rsvp_max_emails: event.group_rsvp_max_emails,
-                          payment_enabled: event.payment_enabled,
-                          charge_amount: event.charge_amount,
-                          bank_transfer_enabled: event.bank_transfer_enabled,
-                          rsvp_questions: Array.isArray(event.rsvp_questions)
-                            ? event.rsvp_questions
-                            : [],
-                        });
-                        setShowForm(true);
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
-                      onClick={() => setDeleting(event)}
-                    >
-                      Delete
-                    </button>
+                    {expanded && (
+                      <div
+                        id={`event-actions-${event.id}`}
+                        className="flex flex-wrap gap-2 px-4 sm:px-6 pb-4 sm:pb-6"
+                      >
+                        <button
+                          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
+                          onClick={() => {
+                            resetForm();
+                            setGroupCodesEvent(event);
+                          }}
+                        >
+                          Group Codes
+                        </button>
+                        <Link
+                          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation flex items-center"
+                          to={`/admin/event-attendees?eventId=${event.id}`}
+                        >
+                          Attendees
+                        </Link>
+                        <button
+                          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
+                          onClick={() => {
+                            setLinkWarning(null);
+                            setGroupCodesEvent(null);
+                            setEditingEvent(event);
+                            setFormData({
+                              title: event.title,
+                              description: event.description || "",
+                              image_url: event.image_url || "",
+                              tag: event.tag || "",
+                              event_date: event.event_date,
+                              event_time: event.event_time || "",
+                              location: event.location || "",
+                              register_url: event.register_url || "",
+                              is_active: event.is_active,
+                              max_attendees: event.max_attendees,
+                              group_rsvp_enabled: event.group_rsvp_enabled,
+                              group_rsvp_max_emails: event.group_rsvp_max_emails,
+                              payment_enabled: event.payment_enabled,
+                              charge_amount: event.charge_amount,
+                              bank_transfer_enabled: event.bank_transfer_enabled,
+                              rsvp_questions: Array.isArray(event.rsvp_questions)
+                                ? event.rsvp_questions
+                                : [],
+                            });
+                            setShowForm(true);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
+                          onClick={() => setDeleting(event)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

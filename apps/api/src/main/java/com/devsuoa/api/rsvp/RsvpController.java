@@ -8,7 +8,6 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,9 +42,10 @@ public class RsvpController {
     private final StripeClient stripe;
     private final DevsProperties props;
     private final TransactionTemplate tx;
+    private final GroupCodeGuard codes;
 
     public RsvpController(JdbcClient jdbc, Json json, ActorContext actor, BlobStore store, RsvpRules rules,
-            StripeClient stripe, DevsProperties props, TransactionTemplate tx) {
+            StripeClient stripe, DevsProperties props, TransactionTemplate tx, GroupCodeGuard codes) {
         this.jdbc = jdbc;
         this.json = json;
         this.actor = actor;
@@ -54,13 +54,15 @@ public class RsvpController {
         this.stripe = stripe;
         this.props = props;
         this.tx = tx;
+        this.codes = codes;
     }
 
     public record RsvpForm(
             @NotBlank @Email @Size(max = 320) String leaderEmail,
             @Size(max = 500) String dietaryRequirements,
             @Size(max = 50) List<@Email String> groupEmails,
-            JsonNode answers) {
+            JsonNode answers,
+            @Size(max = 16) String groupCode) {
     }
 
     /** Where to send the person to pay. */
@@ -69,18 +71,20 @@ public class RsvpController {
 
     @PostMapping("/api/events/{eventId}/rsvps")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     void create(@PathVariable UUID eventId, @Valid @RequestBody RsvpForm form) {
-        actor.bind();
+        UUID code = groupCode(eventId, form);
+        tx.executeWithoutResult(s -> {
+            actor.bind();
 
-        EventRules event = rules.load(eventId);
+            EventRules event = rules.load(eventId);
 
-        if (RsvpRules.isPaid(event)) {
-            throw ApiException.badRequest("payment_required", "This event requires a payment.");
-        }
+            if (RsvpRules.isPaid(event)) {
+                throw ApiException.badRequest("payment_required", "This event requires a payment.");
+            }
 
-        List<String> cleanedEmails = check(eventId, form, event);
-        rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null);
+            List<String> cleanedEmails = check(eventId, form, event, code);
+            rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, code);
+        });
     }
 
     @PostMapping(path = "/api/events/{eventId}/rsvps/bank-transfer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -91,15 +95,16 @@ public class RsvpController {
         // Check before uploading, so a refused RSVP stores nothing. The upload runs outside any
         // transaction, so it doesn't hold the event's lock; the save then checks again, as the
         // event may have filled up meanwhile.
-        tx.executeWithoutResult(s -> checkBankTransfer(eventId, form));
+        UUID code = groupCode(eventId, form);
+        tx.executeWithoutResult(s -> checkBankTransfer(eventId, form, code));
 
         ImageFile image = ImageFile.from(proof);
         String path = "events/payments/" + eventId + "/" + image.randomName();
         store.put(BlobStore.PAYMENT_PROOFS, path, image.bytes(), image.contentType());
 
         try {
-            tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form),
-                    form.dietaryRequirements(), form.answers(), "bank_transfer", path));
+            tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form, code),
+                    form.dietaryRequirements(), form.answers(), "bank_transfer", path, code));
         } catch (RuntimeException e) {
             try {
                 store.delete(BlobStore.PAYMENT_PROOFS, path); // no RSVP, so don't keep their screenshot
@@ -111,13 +116,13 @@ public class RsvpController {
     }
 
     /** Runs inside a transaction. Returns the cleaned emails. */
-    private List<String> checkBankTransfer(UUID eventId, RsvpForm form) {
+    private List<String> checkBankTransfer(UUID eventId, RsvpForm form, UUID code) {
         actor.bind();
         EventRules event = rules.load(eventId);
         if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
             throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
         }
-        return check(eventId, form, event);
+        return check(eventId, form, event, code);
     }
 
     /**
@@ -130,6 +135,8 @@ public class RsvpController {
         record Pending(UUID id, long amountCents, String leader, String title) {
         }
 
+        UUID code = groupCode(eventId, form);
+
         // Check and save the pending row in one short transaction, so the Stripe call below
         // doesn't hold a database connection open.
         Pending pending = tx.execute(s -> {
@@ -139,14 +146,15 @@ public class RsvpController {
                 throw ApiException.badRequest("payment_not_required", "This event is free.");
             }
 
-            List<String> cleanedEmails = check(eventId, form, event);
+            List<String> cleanedEmails = check(eventId, form, event, code);
 
+            // The code's use is taken when the webhook saves the RSVP, after it checks the code again.
             UUID id = jdbc.sql("""
                     insert into public.event_rsvp_pending_payments
-                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers)
+                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers, group_code_id)
                     values (:eventId, :leader, :dietary,
                             array(select jsonb_array_elements_text(cast(:groupEmails as jsonb))),
-                            cast(:answers as jsonb))
+                            cast(:answers as jsonb), :groupCodeId)
                     returning id
                     """)
                     .param("eventId", eventId)
@@ -154,6 +162,7 @@ public class RsvpController {
                     .param("dietary", form.dietaryRequirements())
                     .param("groupEmails", json.write(cleanedEmails))
                     .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
+                    .param("groupCodeId", code)
                     .query(UUID.class)
                     .single();
 
@@ -207,7 +216,13 @@ public class RsvpController {
         });
     }
 
-    private List<String> check(UUID eventId, RsvpForm form, EventRules event) {
-        return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event);
+    private List<String> check(UUID eventId, RsvpForm form, EventRules event, UUID code) {
+        return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event, code);
+    }
+
+    /** The group code's id if one was typed in (checked and counted against guessing), else null. */
+    private UUID groupCode(UUID eventId, RsvpForm form) {
+        String typed = form.groupCode();
+        return typed == null || typed.isBlank() ? null : codes.verify(eventId, typed);
     }
 }

@@ -1,0 +1,359 @@
+package com.devsuoa.api.payments;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import static com.devsuoa.api.rsvp.GroupCodeGuard.MAX_WRONG_CODES;
+
+import com.devsuoa.api.IntegrationTest;
+import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Group codes: the admin panel, what a code lets a group past, the wrong-code lockout, and the
+ * database refusing RSVPs that skip the rules. Every test makes its own events and members.
+ */
+class GroupCodesTest extends IntegrationTest {
+
+    @Autowired MockMvc mvc;
+    @MockitoBean StripeClient stripe;
+
+    // ---- helpers ----
+
+    private static int n() {
+        return ThreadLocalRandom.current().nextInt(100_000, 999_999);
+    }
+
+    private static String member() {
+        int n = n();
+        return sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
+                values ('gc%d@example.test', 'Group', 'Code', 'female', %d, 2, 'UOA') returning email
+                """.formatted(n, 600_000_000 + n), String.class);
+    }
+
+    private static String stranger() {
+        return "stranger" + n() + "@example.test";
+    }
+
+    private static UUID event(boolean paid, boolean groups, Integer groupMax, Integer capacity) {
+        return sql("""
+                insert into public.events (title, description, event_date, is_active, max_attendees, group_rsvp_enabled,
+                                           group_rsvp_max_emails, rsvp_questions, payment_enabled, charge_amount)
+                values ('Code Test', 'x', current_date + 10, true, %s, %s, %s, '[]', %s, %s) returning id
+                """.formatted(capacity, groups, groupMax, paid, paid ? "10.00" : "null"), UUID.class);
+    }
+
+    private ResultActions createCode(UUID event, int limit, OffsetDateTime expires) throws Exception {
+        return mvc.perform(post("/api/admin/events/" + event + "/group-codes")
+                .header("Authorization", bearer(ADMIN))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"use_limit\": " + limit + ", \"expires_at\": \"" + expires + "\"}"));
+    }
+
+    /** Creates a code and returns {id, code}. */
+    private String[] code(UUID event, int limit) throws Exception {
+        String body = createCode(event, limit, OffsetDateTime.now().plusDays(1))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return new String[] {JsonPath.read(body, "$.id"), JsonPath.read(body, "$.code")};
+    }
+
+    private ResultActions rsvp(UUID event, String leader, String code, String... group) throws Exception {
+        return mvc.perform(post("/api/events/" + event + "/rsvps")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(leader, code, group)));
+    }
+
+    private static String body(String leader, String code, String... group) {
+        StringBuilder emails = new StringBuilder();
+        for (String g : group) emails.append(emails.isEmpty() ? "" : ",").append('"').append(g).append('"');
+        return "{\"leader_email\": \"" + leader + "\", \"group_emails\": [" + emails + "]"
+                + (code == null ? "" : ", \"group_code\": \"" + code + "\"") + "}";
+    }
+
+    private ResultActions panel(UUID event) throws Exception {
+        return mvc.perform(get("/api/admin/events/" + event + "/group-codes").header("Authorization", bearer(ADMIN)));
+    }
+
+    private static int uses(String codeId) {
+        return sql("select use_count from public.event_group_codes where id = '" + codeId + "'", Integer.class);
+    }
+
+    // ---- admin panel ----
+
+    @Test
+    void adminsCreateRandomCodesUpToTenActive() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String first = null;
+        for (int i = 0; i < 10; i++) {
+            String body = createCode(event, 5, OffsetDateTime.now().plusDays(1))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.code").value(Matchers.matchesPattern("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")))
+                    .andExpect(jsonPath("$.use_count").value(0))
+                    .andExpect(jsonPath("$.use_limit").value(5))
+                    .andExpect(jsonPath("$.active").value(true))
+                    .andExpect(jsonPath("$.author").isNotEmpty())
+                    .andReturn().getResponse().getContentAsString();
+            if (first == null) first = JsonPath.read(body, "$.id");
+        }
+
+        createCode(event, 5, OffsetDateTime.now().plusDays(1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("too_many_codes"));
+
+        // Expiring one frees a slot; the expired one stays listed, inactive.
+        mvc.perform(post("/api/admin/group-codes/" + first + "/expire").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+        createCode(event, 5, OffsetDateTime.now().plusDays(1)).andExpect(status().isCreated());
+        panel(event)
+                .andExpect(jsonPath("$.codes.length()").value(11))
+                .andExpect(jsonPath("$.codes[?(@.active == false)].id").value(Matchers.contains(first)));
+    }
+
+    @Test
+    void codesMustExpireWithinAYear() throws Exception {
+        UUID event = event(false, true, 4, null);
+        createCode(event, 5, OffsetDateTime.now().minusMinutes(1))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("expiry_in_past"));
+        createCode(event, 5, OffsetDateTime.now().plusDays(366))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("expiry_too_far"));
+        createCode(event, 0, OffsetDateTime.now().plusDays(1)).andExpect(status().isBadRequest());
+        createCode(event, 501, OffsetDateTime.now().plusDays(1)).andExpect(status().isBadRequest());
+    }
+
+    // ---- without a code ----
+
+    @Test
+    void everyoneInTheGroupMustBeRegistered() throws Exception {
+        UUID event = event(false, true, 5, null);
+        String leader = member();
+        String friend = member();
+        String a = stranger();
+        String b = stranger();
+
+        rsvp(event, leader, null, friend, a, b)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("not_members"))
+                .andExpect(jsonPath("$.emails").value(Matchers.contains(a, b)));
+
+        // The leader is checked first, with the existing sign-up flow.
+        rsvp(event, stranger(), null, a)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("not_a_member"));
+
+        rsvp(event, leader, null, friend).andExpect(status().isCreated());
+    }
+
+    @Test
+    void duplicateAttendeesAreRefusedAndListed() throws Exception {
+        UUID event = event(false, true, 6, null);
+        String leader = member();
+        String friend = member();
+
+        rsvp(event, leader, null, friend, friend.toUpperCase(), leader.toUpperCase())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("duplicate_emails"))
+                .andExpect(jsonPath("$.emails").value(Matchers.contains(friend, leader)));
+    }
+
+    // ---- with a code ----
+
+    @Test
+    void aCodeLetsAnUnregisteredGroupPastTheSizeLimitAndCapacity() throws Exception {
+        UUID event = event(false, true, 2, 1);
+        String[] code = code(event, 1);
+        String leader = stranger();
+
+        // Typed in lowercase with spaces: still accepted.
+        rsvp(event, leader, "  " + code[1].toLowerCase() + " ", stranger(), stranger(), stranger())
+                .andExpect(status().isCreated());
+
+        assertThat(uses(code[0])).isEqualTo(1);
+        assertThat(sql("select group_code_id::text from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo(code[0]);
+
+        // Its one use is gone.
+        rsvp(event, stranger(), code[1])
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_group_code"));
+    }
+
+    @Test
+    void aCodeStillNeedsGroupRsvpTurnedOn() throws Exception {
+        UUID event = event(false, false, null, null);
+        String[] code = code(event, 5);
+        rsvp(event, stranger(), code[1], stranger())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("group_rsvp_disabled"));
+        assertThat(uses(code[0])).isZero();
+    }
+
+    @Test
+    void aCodeOnlyWorksForItsOwnEventAndUntilExpired() throws Exception {
+        UUID event = event(false, true, 4, null);
+        UUID other = event(false, true, 4, null);
+        String[] code = code(event, 5);
+
+        rsvp(other, stranger(), code[1])
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_group_code"));
+
+        mvc.perform(post("/api/admin/group-codes/" + code[0] + "/expire").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+        rsvp(event, stranger(), code[1])
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_group_code"));
+    }
+
+    // ---- lockout ----
+
+    @Test
+    void tenWrongCodesLockEntryUntilAnAdminUnlocks() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String[] code = code(event, 5);
+        String wrong = code[1].equals("AAAAAA") ? "BBBBBB" : "AAAAAA";
+
+        for (int i = 0; i < 9; i++) rsvp(event, stranger(), wrong).andExpect(jsonPath("$.code").value("invalid_group_code"));
+        // A right code doesn't count against the limit.
+        rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
+        panel(event).andExpect(jsonPath("$.lockout.failed_attempts").value(9))
+                .andExpect(jsonPath("$.lockout.locked").value(false));
+
+        rsvp(event, stranger(), wrong).andExpect(jsonPath("$.code").value("invalid_group_code"));
+        // Locked now: even the right code is refused, without being looked up.
+        rsvp(event, stranger(), code[1])
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("code_locked"));
+        panel(event).andExpect(jsonPath("$.lockout.locked").value(true))
+                .andExpect(jsonPath("$.lockout.locked_until").isNotEmpty());
+
+        // Other events aren't affected.
+        UUID other = event(false, true, 4, null);
+        rsvp(other, stranger(), code(other, 1)[1]).andExpect(status().isCreated());
+
+        mvc.perform(delete("/api/admin/events/" + event + "/group-code-lockout").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+        panel(event).andExpect(jsonPath("$.lockout.locked").value(false));
+        rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
+    }
+
+    @Test
+    void parallelGuessesCantSlipPastTheLimit() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String wrong = "ZZZZZZ";
+        List<Integer> statuses = parallel(30, () -> rsvp(event, stranger(), wrong).andReturn().getResponse().getStatus());
+        assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(MAX_WRONG_CODES);
+        assertThat(statuses.stream().filter(s -> s == 429).count()).isEqualTo(30 - MAX_WRONG_CODES);
+    }
+
+    @Test
+    void parallelRsvpsCantUseACodeMoreThanItsLimit() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String[] code = code(event, 2);
+        List<Integer> statuses = parallel(8, () -> rsvp(event, stranger(), code[1]).andReturn().getResponse().getStatus());
+        assertThat(statuses.stream().filter(s -> s == 201).count()).isEqualTo(2);
+        assertThat(uses(code[0])).isEqualTo(2);
+        assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "'", Long.class)).isEqualTo(2);
+    }
+
+    private static List<Integer> parallel(int times, Callable<Integer> call) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(times);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < times; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return call.call();
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> f : results) statuses.add(f.get(60, TimeUnit.SECONDS));
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    // ---- card payments ----
+
+    @Test
+    void aCardPaymentUsesTheCodeWhenStripeConfirmsIt() throws Exception {
+        UUID event = event(true, true, 2, null);
+        String[] code = code(event, 1);
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session("cs_" + UUID.randomUUID(), "https://stripe.test/pay"));
+
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(stranger(), code[1], stranger(), stranger())))
+                .andExpect(status().isOk());
+        assertThat(uses(code[0])).isZero();
+
+        UUID pending = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
+        String webhook = """
+                {"type": "checkout.session.completed",
+                 "data": {"object": {"id": "cs_test", "payment_status": "paid",
+                                     "metadata": {"pending_payment_id": "%s"}}}}
+                """.formatted(pending);
+        mvc.perform(post("/api/webhooks/stripe")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), webhook, "whsec_test"))
+                        .content(webhook))
+                .andExpect(status().isOk());
+
+        assertThat(sql("select status from public.event_rsvp_pending_payments where id = '" + pending + "'", String.class))
+                .isEqualTo("completed");
+        assertThat(uses(code[0])).isEqualTo(1);
+    }
+
+    // ---- the database's own rules ----
+
+    @Test
+    void theDatabaseRefusesRsvpsThatSkipTheRules() throws Exception {
+        UUID event = event(false, true, 4, null);
+        UUID other = event(false, true, 4, null);
+        String[] otherCode = code(other, 5);
+        String[] expired = code(event, 5);
+        sql("update public.event_group_codes set expires_at = now() where id = '" + expired[0] + "' returning id", UUID.class);
+
+        // Not a member, no code.
+        assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email) values ('" + event + "', '"
+                + stranger() + "') returning id", UUID.class)).hasMessageContaining("not a member");
+        // Another event's code (the trigger refuses it; the (code, event) foreign key would too).
+        assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event
+                + "', '" + stranger() + "', '" + otherCode[0] + "') returning id", UUID.class))
+                .hasMessageContaining("Group code is not valid");
+        // An expired code.
+        assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event
+                + "', '" + stranger() + "', '" + expired[0] + "') returning id", UUID.class))
+                .hasMessageContaining("Group code is not valid");
+        assertThat(uses(otherCode[0])).isZero();
+    }
+}
