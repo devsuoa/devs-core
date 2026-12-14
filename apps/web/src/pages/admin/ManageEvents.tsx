@@ -316,6 +316,8 @@ const ManageEvents: React.FC = () => {
 
           {groupCodesEvent && !showForm && (
             <GroupCodesPanel
+              // A fresh panel per event, so a slow reply for the last event can't show here.
+              key={groupCodesEvent.id}
               eventId={groupCodesEvent.id}
               eventTitle={groupCodesEvent.title}
               onClose={() => setGroupCodesEvent(null)}

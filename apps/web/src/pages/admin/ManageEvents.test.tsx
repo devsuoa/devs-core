@@ -199,3 +199,38 @@ test("deleting an event closes its Group Codes panel", async () => {
   );
   await vi.waitFor(() => expect(screen.queryByText("No Active Group Codes")).toBeNull());
 });
+
+test("a slow reply for the last event's group codes never shows under another event", async () => {
+  let finishFirst: (value: unknown) => void = () => {};
+  const second = { ...event, id: "e2", title: "Hackathon" };
+  vi.mocked(api).mockImplementation(async (path: string) => {
+    if (path === "/api/admin/events") return [event, second];
+    const lockout = { failed_attempts: 0, locked: false, locked_until: null };
+    const code = (value: string) => ({
+      id: value,
+      code: value,
+      use_count: 0,
+      use_limit: 5,
+      author: "Joseph",
+      created_at: "2026-12-01T00:00:00Z",
+      expires_at: "2026-12-31T00:00:00Z",
+      active: true,
+    });
+    if (path === "/api/admin/events/e1/group-codes")
+      return new Promise(
+        (resolve) => (finishFirst = () => resolve({ codes: [code("AAAAAA")], lockout })),
+      );
+    return { codes: [code("BBBBBB")], lockout };
+  });
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByText("Hackathon"));
+  fireEvent.click(screen.getByText("Group Codes"));
+  expect(await screen.findByText("BBBBBB")).toBeTruthy();
+
+  finishFirst(undefined);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByText("AAAAAA")).toBeNull();
+  expect(screen.getByText("BBBBBB")).toBeTruthy();
+});
