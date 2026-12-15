@@ -365,7 +365,7 @@ const ManageEvents: React.FC = () => {
                     setOpenedAs(snapshot(formData, startTime, endTime));
                     setShowForm(true);
                   }}
-                  className="pixel-button font-silkscreen text-base sm:text-lg min-h-[44px] touch-manipulation shrink-0"
+                  className="pixel-button font-sans font-semibold text-base sm:text-lg min-h-[44px] touch-manipulation shrink-0"
                 >
                   Add New Event
                 </button>
@@ -910,7 +910,7 @@ const ManageEvents: React.FC = () => {
           </div>
 
           <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0 lg:col-start-1">
-            <h2 className="font-pixelify text-white text-lg sm:text-xl mb-4">
+            <h2 className="font-sans font-semibold text-white text-lg sm:text-xl mb-4">
               All Events ({events.length}){query && ` · ${shownEvents.length} matching`}
             </h2>
 
