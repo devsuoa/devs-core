@@ -1125,7 +1125,8 @@ const ManageEvents: React.FC = () => {
           className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4"
           onClick={(e) => e.target === e.currentTarget && setPreviewOpen(false)}
         >
-          <div className="w-[min(90vw,380px)]">
+          {/* The same widths as the card on the Events page (EventsCard), so the preview is true to size. */}
+          <div className="w-[75vw] sm:w-[44vw] md:w-[40vw] lg:w-[28vw] xl:w-[26vw] 2xl:w-[22vw]">
             <div className="flex items-center justify-between gap-3 mb-3">
               <p className="font-sans text-sm text-white/70">
                 How the public sees it. Click the card to flip it.
