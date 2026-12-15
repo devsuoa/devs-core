@@ -267,11 +267,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
             {WRONG_CODE_LIMIT} wrong codes from one IP within 12 hours block it from group codes for
             12 hours, on every event.
           </li>
-          <li>
-            Skipped for an RSVP with a code: membership, group size and capacity checks. Group RSVP
-            must still be on to bring a group.
-          </li>
-          <li>1 use is held by each open card checkout, for up to 31 minutes.</li>
+          <li>Codes skip membership, group size and capacity checks.</li>
           <li>Expiring a code stops it straight away and can't be undone.</li>
         </ul>
       )}
