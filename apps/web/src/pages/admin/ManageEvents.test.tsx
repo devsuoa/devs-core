@@ -335,6 +335,10 @@ test("Preview shows the public card, and its Register button does nothing", asyn
 
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Event preview" })).toBeNull();
+  // Clicking outside the card closes it too.
+  fireEvent.click(screen.getByText("Preview"));
+  fireEvent.click(screen.getByRole("dialog", { name: "Event preview" }));
+  expect(screen.queryByRole("dialog", { name: "Event preview" })).toBeNull();
   open.mockRestore();
   vi.unstubAllGlobals();
 });
