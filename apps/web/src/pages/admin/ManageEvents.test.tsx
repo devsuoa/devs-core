@@ -393,7 +393,7 @@ test("Group Codes shows its rules, and Create stops at 99 codes ever", async () 
   expect(create.title).toMatch(/all 99/);
 
   expect(screen.queryByText(/99 codes per event in total/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Group code rules" }));
+  fireEvent.click(screen.getByRole("button", { name: "Info" }));
   expect(screen.getByText(/99 codes per event in total/)).toBeTruthy();
   expect(screen.getByText(/10 active codes per event at most/)).toBeTruthy();
 });

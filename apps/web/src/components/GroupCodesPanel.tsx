@@ -219,15 +219,12 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
-            aria-label="Group code rules"
             aria-expanded={showRules}
             aria-controls="group-code-rules"
             onClick={() => setShowRules(!showRules)}
-            className={`h-8 w-8 rounded-full border-2 font-sans text-sm transition-colors cursor-pointer ${
-              showRules ? "border-white bg-white/10" : "border-white/40 hover:border-white"
-            }`}
+            className={`pixel-button text-xs px-3 py-2 ${showRules ? "bg-white/10!" : ""}`}
           >
-            i
+            Info
           </button>
           {panel && !creating && (
             <button
