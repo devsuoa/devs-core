@@ -411,7 +411,11 @@ const ManageEvents: React.FC = () => {
             </div>
           )}
 
-          <div role="tablist" aria-label="Manage events" className="flex flex-wrap gap-2 mb-6">
+          <div
+            role="tablist"
+            aria-label="Manage events"
+            className="flex justify-center divide-x divide-white/20 mb-6"
+          >
             {TABS.map(([id, label]) => (
               <button
                 key={id}
@@ -419,8 +423,8 @@ const ManageEvents: React.FC = () => {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => switchTab(id)}
-                className={`pixel-button font-silkscreen text-sm sm:text-base min-h-[44px] touch-manipulation ${
-                  tab === id ? "bg-white! text-black!" : ""
+                className={`px-4 sm:px-6 min-h-[44px] font-sans text-sm sm:text-base tracking-wide transition-colors touch-manipulation cursor-pointer ${
+                  tab === id ? "text-white" : "text-white/40 hover:text-white/70"
                 }`}
               >
                 {label}
