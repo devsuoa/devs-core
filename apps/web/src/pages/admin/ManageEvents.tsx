@@ -631,7 +631,7 @@ const ManageEvents: React.FC = () => {
                     </label>
                     <select
                       id="eventTag"
-                      className="pixel-input w-full cursor-pointer"
+                      className="pixel-input pixel-select w-full cursor-pointer"
                       value={formData.tag || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, tag: e.target.value });
