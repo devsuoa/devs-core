@@ -85,7 +85,7 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
   expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("18:00");
   expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("21:30");
   // A live event isn't hidden.
-  expect((screen.getByLabelText("Hidden") as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByLabelText("Hidden from Public") as HTMLInputElement).checked).toBe(false);
 
   vi.mocked(api).mockRejectedValueOnce(
     new ApiError(400, "charge_required", "Set the price for a paid event."),

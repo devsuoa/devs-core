@@ -708,7 +708,7 @@ const ManageEvents: React.FC = () => {
                     htmlFor="is-hidden-toggle"
                     className="font-sans text-xs sm:text-sm text-white/90"
                   >
-                    Hidden
+                    Hidden from Public
                   </label>
                 </div>
 
