@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.devsuoa.api.common.ApiException;
 import com.devsuoa.api.common.Json;
+import com.devsuoa.api.common.Text;
 import com.devsuoa.api.payments.StripeClient;
 
 import tools.jackson.databind.JsonNode;
@@ -266,7 +267,7 @@ public class RsvpRules {
                 """)
                 .param("eventId", eventId)
                 .param("email", emails.get(0))
-                .param("dietary", dietary)
+                .param("dietary", Text.multiLine(dietary))
                 .param("groupEmails", json.write(emails))
                 .param("answers", answers == null || answers.isNull() ? "{}" : json.write(answers))
                 .param("paymentMethod", paymentMethod)
