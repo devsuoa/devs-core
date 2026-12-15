@@ -339,7 +339,7 @@ const ManageEvents: React.FC = () => {
       />
 
       <div className="flex justify-center px-4 sm:px-6 py-8 sm:py-12 mb-8 sm:mb-[10vh]">
-        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[90vw] lg:max-w-[1500px] min-w-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[90vw] lg:max-w-[1500px] min-w-0 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:items-start">
           <div className="min-w-0 lg:col-start-1">
             {(error || uploadError) && (
               <div className="pixel-panel mb-6 p-4 sm:p-5">
