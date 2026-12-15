@@ -365,7 +365,7 @@ const ManageEvents: React.FC = () => {
                     setOpenedAs(snapshot(formData, startTime, endTime));
                     setShowForm(true);
                   }}
-                  className="pixel-button font-sans font-semibold text-base sm:text-lg min-h-[44px] touch-manipulation shrink-0"
+                  className="pixel-button font-silkscreen text-base sm:text-lg min-h-[44px] touch-manipulation shrink-0"
                 >
                   Add New Event
                 </button>
