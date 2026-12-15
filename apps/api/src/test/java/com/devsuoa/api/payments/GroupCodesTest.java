@@ -156,6 +156,22 @@ class GroupCodesTest extends IntegrationTest {
     }
 
     @Test
+    void anEventCanHave99CodesEverExpiredOnesIncluded() throws Exception {
+        UUID event = event(false, true, 4, null);
+        // 98 old, expired codes (digits mapped onto the code alphabet keep them valid and unique).
+        assertThat(sql("with made as (insert into public.event_group_codes (event_id, code, use_limit, author_name, expires_at)"
+                + " select '" + event + "', translate(lpad(i::text, 6, '0'), '0123456789', 'ABCDEFGHJK'), 5, 'Old',"
+                + " now() - interval '1 day' from generate_series(1, 98) i returning 1) select count(*) from made",
+                Long.class)).isEqualTo(98L);
+
+        code(event, 5); // the 99th
+        createCode(event, 5, OffsetDateTime.now().plusDays(1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("code_limit_reached"));
+        panel(event).andExpect(jsonPath("$.codes.length()").value(99));
+    }
+
+    @Test
     void codesMustExpireWithinAYear() throws Exception {
         UUID event = event(false, true, 4, null);
         createCode(event, 5, OffsetDateTime.now().minusMinutes(1))

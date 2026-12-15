@@ -15,6 +15,8 @@ import {
 const PAGE_SIZE = 10;
 /** Same limits the API enforces. */
 const MAX_ACTIVE_CODES = 10;
+/** Codes an event can ever have, expired ones included (GroupCodesController.MAX_CODES_EVER). */
+const MAX_CODES_EVER = 99;
 const MAX_USE_LIMIT = 500;
 const WRONG_CODE_LIMIT = 3;
 
@@ -134,6 +136,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
   const [panel, setPanel] = useState<GroupCodePanel | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const [creating, setCreating] = useState(false);
   const [useLimit, setUseLimit] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -179,7 +182,8 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
   const active = panel?.codes.filter((c) => c.active) ?? [];
   const expired = panel?.codes.filter((c) => !c.active) ?? [];
   const lockout = panel?.lockout;
-  const atLimit = active.length >= MAX_ACTIVE_CODES;
+  const atEverLimit = (panel?.codes.length ?? 0) >= MAX_CODES_EVER;
+  const atLimit = active.length >= MAX_ACTIVE_CODES || atEverLimit;
 
   const submitCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,13 +217,29 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
           Group Codes: {eventTitle}
         </h2>
         <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            aria-label="Group code rules"
+            aria-expanded={showRules}
+            aria-controls="group-code-rules"
+            onClick={() => setShowRules(!showRules)}
+            className={`h-8 w-8 rounded-full border-2 font-sans text-sm transition-colors cursor-pointer ${
+              showRules ? "border-white bg-white/10" : "border-white/40 hover:border-white"
+            }`}
+          >
+            i
+          </button>
           {panel && !creating && (
             <button
               type="button"
               className="pixel-button text-xs px-3 py-2"
               disabled={busy || atLimit}
               title={
-                atLimit ? `At most ${MAX_ACTIVE_CODES} active codes. Expire one first.` : undefined
+                atEverLimit
+                  ? `This event has used all ${MAX_CODES_EVER} of its group codes.`
+                  : atLimit
+                    ? `At most ${MAX_ACTIVE_CODES} active codes. Expire one first.`
+                    : undefined
               }
               onClick={() => {
                 setCreating(true);
@@ -232,6 +252,29 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
           <SlideOutCloseButton onClick={onClose} label="Close" />
         </div>
       </div>
+
+      {showRules && (
+        <ul
+          id="group-code-rules"
+          className="pixel-panel p-4! mb-4 list-disc pl-8! flex flex-col gap-1 font-sans text-xs sm:text-sm text-white/80"
+        >
+          <li>{MAX_ACTIVE_CODES} active codes per event at most.</li>
+          <li>{MAX_CODES_EVER} codes per event in total, expired ones included.</li>
+          <li>1 to {MAX_USE_LIMIT} uses per code.</li>
+          <li>1 year is the longest a code can last.</li>
+          <li>6 characters per code, made for you (no 0, O, 1, I or L).</li>
+          <li>
+            {WRONG_CODE_LIMIT} wrong codes from one IP within 12 hours block it from group codes for
+            12 hours, on every event.
+          </li>
+          <li>
+            Skipped for an RSVP with a code: membership, group size and capacity checks. Group RSVP
+            must still be on to bring a group.
+          </li>
+          <li>1 use is held by each open card checkout, for up to 31 minutes.</li>
+          <li>Expiring a code stops it straight away and can't be undone.</li>
+        </ul>
+      )}
 
       {loadError && (
         <p role="alert" className="font-sans text-red-400 text-xs mb-4">

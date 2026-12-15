@@ -367,3 +367,33 @@ test("editing another event while one has unsaved changes says so", async () => 
   fireEvent.click(screen.getByText("Discard & edit"));
   expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Hackathon");
 });
+
+test("Group Codes shows its rules, and Create stops at 99 codes ever", async () => {
+  const old = Array.from({ length: 99 }, (_, i) => ({
+    id: `c${i}`,
+    code: `OLD${String(i).padStart(3, "0")}`,
+    use_count: 0,
+    use_limit: 5,
+    author: "Joseph",
+    created_at: "2026-12-01T00:00:00Z",
+    expires_at: "2026-12-02T00:00:00Z",
+    active: false,
+  }));
+  vi.mocked(api).mockImplementation(async (path: string) =>
+    path === "/api/admin/events"
+      ? [event]
+      : { codes: old, lockout: { blocked: 0, blocked_until: null } },
+  );
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
+
+  const create = (await screen.findByText("Create group code")) as HTMLButtonElement;
+  expect(create.disabled).toBe(true);
+  expect(create.title).toMatch(/all 99/);
+
+  expect(screen.queryByText(/99 codes per event in total/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Group code rules" }));
+  expect(screen.getByText(/99 codes per event in total/)).toBeTruthy();
+  expect(screen.getByText(/10 active codes per event at most/)).toBeTruthy();
+});

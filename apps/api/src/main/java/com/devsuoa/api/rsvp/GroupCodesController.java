@@ -34,6 +34,8 @@ public class GroupCodesController {
 
     /** Most codes an event can have usable at once. Expired and used-up codes don't count. */
     static final int MAX_ACTIVE_CODES = 10;
+    /** Codes an event can ever have, expired ones included (the API can't delete codes). */
+    static final int MAX_CODES_EVER = 99;
     static final Duration MAX_LIFETIME = Duration.ofDays(365);
     /** No 0/O, 1/I/L, so codes are easy to read out. Must match the check on event_group_codes.code. */
     static final String ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -99,6 +101,12 @@ public class GroupCodesController {
 
         // Locks the event, so two admins creating codes at once can't go past the limit.
         events.findForUpdate(eventId).orElseThrow(() -> ApiException.notFound("Event"));
+        int total = jdbc.sql("select count(*) from public.event_group_codes where event_id = :eventId")
+                .param("eventId", eventId).query(Integer.class).single();
+        if (total >= MAX_CODES_EVER) {
+            throw ApiException.conflict("code_limit_reached",
+                    "An event can have at most " + MAX_CODES_EVER + " group codes in total, expired ones included.");
+        }
         int active = jdbc.sql("""
                 select count(*) from public.event_group_codes
                 where event_id = :eventId and expires_at > now() and use_count < use_limit
