@@ -63,11 +63,21 @@ body {
     "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color: #ffffff;
+}
+
+/* The background fills the screen, not the page, so it doesn't re-scale when the page's height
+   changes. A fixed layer rather than background-attachment: fixed, which iOS Safari ignores. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image: url("/theme/background.png");
   background-size: cover;
   background-repeat: no-repeat;
   background-position: bottom;
-  color: #ffffff;
 }
 
 html {
