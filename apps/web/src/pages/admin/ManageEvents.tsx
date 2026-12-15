@@ -344,9 +344,27 @@ const ManageEvents: React.FC = () => {
 
           {showForm && (
             <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8">
-              <h2 className="font-sans font-semibold text-white text-base sm:text-lg mb-6">
-                {editingEvent ? "Edit Event" : "Add Event"}
-              </h2>
+              <div className="flex items-center gap-3 mb-6">
+                {/* An X that slides open to "Cancel" on hover or keyboard focus. */}
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  disabled={saving}
+                  aria-label="Cancel"
+                  className="group inline-flex h-8 shrink-0 items-center overflow-hidden rounded border-2 border-white/40 px-2 font-sans text-sm text-white transition-colors hover:border-white focus-visible:border-white disabled:opacity-60 cursor-pointer"
+                >
+                  <span aria-hidden="true">✕</span>
+                  <span
+                    aria-hidden="true"
+                    className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2 group-hover:max-w-[5rem] group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-[5rem] group-focus-visible:opacity-100 motion-reduce:transition-none"
+                  >
+                    Cancel
+                  </span>
+                </button>
+                <h2 className="font-sans font-semibold text-white text-base sm:text-lg">
+                  {editingEvent ? "Edit Event" : "Add Event"}
+                </h2>
+              </div>
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-6 font-sans">
                 <input
