@@ -326,7 +326,7 @@ const ManageEvents: React.FC = () => {
 
           {showForm && (
             <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8">
-              <h2 className="font-silkscreen text-white text-sm sm:text-base mb-6">
+              <h2 className="font-sans font-semibold text-white text-base sm:text-lg mb-6">
                 {editingEvent ? "Edit Event" : "Add Event"}
               </h2>
 
@@ -446,7 +446,9 @@ const ManageEvents: React.FC = () => {
                 )}
 
                 <div className="pixel-panel p-4 sm:p-5 flex flex-col gap-4">
-                  <h3 className="font-silkscreen text-white text-xs sm:text-sm">RSVP Settings</h3>
+                  <h3 className="font-sans font-semibold text-white text-sm sm:text-base">
+                    RSVP Settings
+                  </h3>
 
                   <div>
                     <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
