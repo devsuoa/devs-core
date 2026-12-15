@@ -887,11 +887,7 @@ const ManageEvents: React.FC = () => {
                       </button>
                     </div>
 
-                    {formData.rsvp_questions.length === 0 ? (
-                      <p className="font-sans text-xs text-white/60">
-                        No additional questions configured.
-                      </p>
-                    ) : (
+                    {formData.rsvp_questions.length > 0 && (
                       <div className="flex flex-col gap-4">
                         {formData.rsvp_questions.map((question) => (
                           <div key={question.id} className="rounded border border-white/20 p-3">
