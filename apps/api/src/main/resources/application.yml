@@ -45,7 +45,7 @@ devs:
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   schema:
     # The API refuses to start against a database older than this migration.
-    required-version: "20261215.1000"
+    required-version: "20261216.1000"
     check-on-startup: ${SCHEMA_CHECK:true}
   supabase:
     url: ${SUPABASE_URL:}

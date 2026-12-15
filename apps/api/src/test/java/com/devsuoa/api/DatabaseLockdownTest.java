@@ -57,6 +57,24 @@ class DatabaseLockdownTest extends IntegrationTest {
     }
 
     /** Like a PostgREST request: switch to the role and set the JWT claims Supabase would set. */
+    @ParameterizedTest
+    @ValueSource(strings = {"anon", "authenticated"})
+    void newFunctionsAreNotCallableByTheBrowserRoles(String role) throws SQLException {
+        // Supabase serves every function at /rest/v1/rpc, so a callable one is a public endpoint.
+        try (Connection c = DriverManager.getConnection(jdbcUrl(), "postgres", "postgres")) {
+            c.setAutoCommit(false);
+            try (Statement s = c.createStatement()) {
+                s.execute("create function public.lockdown_probe() returns int language sql as 'select 1'");
+                s.execute("set local role " + role);
+                assertThatThrownBy(() -> s.execute("select public.lockdown_probe()"))
+                        .isInstanceOf(SQLException.class)
+                        .hasMessageContaining("permission denied");
+            } finally {
+                c.rollback();
+            }
+        }
+    }
+
     private static void asRole(String role, String sub, String query) throws SQLException {
         try (Connection c = DriverManager.getConnection(jdbcUrl(), "postgres", "postgres")) {
             c.setAutoCommit(false);
