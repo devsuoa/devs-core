@@ -190,6 +190,7 @@ const ManageEvents: React.FC = () => {
   /** The event whose group codes are shown where the editor goes. */
   const [groupCodesEvent, setGroupCodesEvent] = useState<Event | null>(null);
   const [search, setSearch] = useState("");
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   if (!authLoading && !authorized) return null;
 
@@ -241,7 +242,14 @@ const ManageEvents: React.FC = () => {
   const formTab: FormTab | null =
     tab === "add" ? "add" : tab === "edit" && editingEvent ? "edit" : null;
 
+  /** Opening a tab from far down the list: bring the tabs back into view. */
+  const showTabs = () => {
+    const tabs = tabsRef.current;
+    if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: "start" });
+  };
+
   const switchTab = (next: Tab) => {
+    showTabs();
     if (next === tab) return;
     const kept = formTab ? { ...drafts, [formTab]: currentDraft() } : drafts;
     setDrafts(kept);
@@ -295,6 +303,7 @@ const ManageEvents: React.FC = () => {
     showDraft(draftOf(data, parseTime(start), parseTime(end)));
     setLinkWarning(null);
     setTab("edit");
+    showTabs();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -393,7 +402,7 @@ const ManageEvents: React.FC = () => {
       <PageTitle title="Manage Events" className="mt-[5vh]" />
 
       <div className="flex justify-center px-4 sm:px-6 pb-8 sm:pb-12 mb-8 sm:mb-[10vh]">
-        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0">
+        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0 min-h-screen">
           {(error || uploadError) && (
             <div className="pixel-panel mb-6 p-4 sm:p-5">
               <p role="alert" className="font-sans text-red-400 text-xs">
@@ -409,6 +418,7 @@ const ManageEvents: React.FC = () => {
           )}
 
           <div
+            ref={tabsRef}
             role="tablist"
             aria-label="Manage events"
             className="flex justify-center divide-x divide-white/20 mb-6"
