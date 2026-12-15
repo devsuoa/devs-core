@@ -631,7 +631,8 @@ const ManageEvents: React.FC = () => {
                     </label>
                     <select
                       id="eventTag"
-                      className="pixel-input pixel-select w-full cursor-pointer"
+                      // Faded like a text box placeholder until a tag is picked (.pixel-input sets the colour, hence !).
+                      className={`pixel-input pixel-select w-full cursor-pointer ${formData.tag ? "" : "text-white/50!"}`}
                       value={formData.tag || ""}
                       onChange={(e) => {
                         setFormData({ ...formData, tag: e.target.value });
@@ -641,7 +642,7 @@ const ManageEvents: React.FC = () => {
                         Select a tag...
                       </option>
                       {["Industry", "Social", "Tech", "Competitions", "Workshop"].map((t) => (
-                        <option key={t} value={t}>
+                        <option key={t} value={t} className="text-white">
                           {t}
                         </option>
                       ))}
