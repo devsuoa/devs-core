@@ -237,3 +237,23 @@ test("a slow reply for the last event's group codes never shows under another ev
   expect(screen.queryByText("AAAAAA")).toBeNull();
   expect(screen.getByText("BBBBBB")).toBeTruthy();
 });
+
+test("closing the form asks first only when there are unsaved changes", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Edit"));
+  // Nothing changed: closes straight away.
+  fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+  expect(screen.queryByText("Edit Event")).toBeNull();
+
+  fireEvent.click(screen.getByText("Edit"));
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Renamed" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+  expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  fireEvent.click(screen.getByText("Keep Editing"));
+  expect(screen.getByText("Edit Event")).toBeTruthy();
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+  fireEvent.click(screen.getByText("Discard"));
+  expect(screen.queryByText("Edit Event")).toBeNull();
+});
