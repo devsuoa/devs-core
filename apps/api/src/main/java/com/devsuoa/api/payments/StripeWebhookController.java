@@ -76,6 +76,10 @@ public class StripeWebhookController {
         JsonNode event = json.parse(payload);
         String type = event.path("type").asString();
         JsonNode session = event.path("data").path("object");
+        if ("charge.refunded".equals(type)) {
+            refunded(session);
+            return Map.of("received", true);
+        }
         String pendingId = session.path("metadata").path("pending_payment_id").asString();
         if (pendingId.isBlank()) return Map.of("received", true);
 
@@ -137,7 +141,8 @@ public class StripeWebhookController {
                 // The saved group list starts with the leader; pass the rest, or the leader looks duplicated.
                 List<String> group = p.groupEmails().stream().filter(e -> !e.equalsIgnoreCase(p.leaderEmail())).toList();
                 List<String> emails = rules.check(p.eventId(), p.leaderEmail(), group, p.answers(), event, p.groupCodeId(), p.id());
-                rules.save(p.eventId(), emails, p.dietary(), p.answers(), "stripe", null, p.groupCodeId());
+                rules.save(p.eventId(), emails, p.dietary(), p.answers(), "stripe", null, p.groupCodeId(),
+                        session.path("payment_intent").asString(null));
             } catch (ApiException e) {
                 mark(pendingId, "failed", e.code(), sessionId);
                 return Optional.of(e.code());
@@ -145,6 +150,24 @@ public class StripeWebhookController {
 
             mark(pendingId, "completed", null, sessionId);
             return Optional.<String>empty();
+        });
+    }
+
+    /**
+     * A full refund cancels the RSVP it paid for, freeing its seats; the row stays for the records.
+     * Partial refunds (e.g. the card fee) keep the RSVP. Needs charge.refunded sent to this endpoint.
+     */
+    private void refunded(JsonNode charge) {
+        String paymentIntent = charge.path("payment_intent").asString("");
+        if (!charge.path("refunded").asBoolean(false) || paymentIntent.isBlank()) return;
+        tx.executeWithoutResult(s -> {
+            actor.bind();
+            int n = jdbc.sql("""
+                    update public.events_rsvp set cancelled_at = now(), cancel_reason = 'refunded'
+                    where stripe_payment_intent_id = :pi and cancelled_at is null
+                    """)
+                    .param("pi", paymentIntent).update();
+            if (n > 0) log.info("Refund of {} cancelled its RSVP", paymentIntent);
         });
     }
 

@@ -85,7 +85,7 @@ public class RsvpController {
             }
 
             List<String> cleanedEmails = check(eventId, form, event, code);
-            rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, code);
+            rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, code, null);
         });
     }
 
@@ -106,7 +106,7 @@ public class RsvpController {
 
         try {
             tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form, code),
-                    form.dietaryRequirements(), form.answers(), "bank_transfer", path, code));
+                    form.dietaryRequirements(), form.answers(), "bank_transfer", path, code, null));
         } catch (RuntimeException e) {
             try {
                 store.delete(BlobStore.PAYMENT_PROOFS, path); // no RSVP, so don't keep their screenshot

@@ -110,6 +110,13 @@ public class AuditController {
         switch (e.action().toUpperCase()) {
             case "INSERT", "CREATE" -> {
                 requireUnchanged(current, e.targetNew());
+                // Deleting a paid RSVP would lose the payment's record. Refund it instead (a card
+                // refund in Stripe cancels the RSVP) or cancel it.
+                if (e.targetTable().equals("events_rsvp") && current.isPresent()
+                        && !current.get().path("payment_method").isNull() && !current.get().path("payment_method").isMissingNode()) {
+                    throw ApiException.conflict("paid_rsvp",
+                            "This RSVP was paid for, so it can't be removed here. Refund it in Stripe, or cancel it.");
+                }
                 jdbc.sql("delete from " + table + " where " + quote(pk) + "::text = :pk").param("pk", e.targetId()).update();
             }
             case "DELETE" -> {

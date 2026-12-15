@@ -1,8 +1,10 @@
 package com.devsuoa.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,6 +55,42 @@ class AdminRsvpApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.rsvps[?(@.email == 'tane@example.test')]").isEmpty())
                 .andExpect(jsonPath("$.members[?(@.email == 'kiri@example.test')].student_id").value(900000001))
                 .andExpect(jsonPath("$.rsvps[?(@.id == '" + id + "')].has_payment_proof").value(false));
+    }
+
+    @Test
+    void aCancelledRsvpLeavesTheListAndCantComeBack() throws Exception {
+        String id = rsvp(PAID_EVENT, "cancelled@example.test", "proofs/cancelled.png");
+
+        mvc.perform(post("/api/admin/rsvps/" + id + "/cancel").header("Authorization", bearer(PLAIN_USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/rsvps/" + id + "/cancel").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+
+        assertThat(sql("select cancel_reason from public.events_rsvp where id = '" + id + "'", String.class)).isEqualTo("cancelled");
+        mvc.perform(get("/api/admin/rsvps").param("event_id", PAID_EVENT.toString()).header("Authorization", bearer(ADMIN)))
+                .andExpect(jsonPath("$.rsvps[?(@.id == '" + id + "')]").isEmpty());
+        mvc.perform(post("/api/admin/rsvps/" + id + "/cancel").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNotFound());
+
+        // Not even an audit undo can bring its seat back.
+        String entry = sql("select id::text from public.admin_audit_log where target_table = 'events_rsvp' and target_id = '" + id
+                + "' and action = 'UPDATE' order by created_at desc limit 1", String.class);
+        mvc.perform(post("/api/admin/audit-log/" + entry + "/restore").header("Authorization", bearer(SUPERUSER)))
+                .andExpect(status().isConflict());
+        assertThatThrownBy(() -> sql("update public.events_rsvp set cancelled_at = null, cancel_reason = null where id = '" + id
+                + "' returning 1", Integer.class)).hasMessageContaining("can't be restored");
+    }
+
+    @Test
+    void anAuditUndoWontDeleteAPaidRsvp() throws Exception {
+        String id = rsvp(PAID_EVENT, "paid-undo@example.test", "proofs/paid-undo.png");
+        String entry = sql("select id::text from public.admin_audit_log where target_table = 'events_rsvp' and target_id = '" + id
+                + "' and action = 'INSERT'", String.class);
+
+        mvc.perform(post("/api/admin/audit-log/" + entry + "/restore").header("Authorization", bearer(SUPERUSER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("paid_rsvp"));
+        assertThat(sql("select count(*) from public.events_rsvp where id = '" + id + "'", Long.class)).isEqualTo(1L);
     }
 
     @Test

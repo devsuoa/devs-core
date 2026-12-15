@@ -198,7 +198,7 @@ public class RsvpRules {
         List<String> alreadyIn = jdbc.sql("""
                 select distinct lower(e) from public.events_rsvp r,
                     jsonb_array_elements_text(r.group_emails || to_jsonb(r.email)) e
-                where r.event_id = :eventId
+                where r.event_id = :eventId and r.cancelled_at is null
                   and lower(e) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
                 """)
                 .param("eventId", eventId)
@@ -215,7 +215,8 @@ public class RsvpRules {
 
         if (groupCodeId == null && event.maxAttendees() != null) {
             int seatsTaken = jdbc.sql(
-                    "select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp where event_id = :eventId")
+                    "select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp"
+                            + " where event_id = :eventId and cancelled_at is null")
                     .param("eventId", eventId)
                     .query(Integer.class).single();
 
@@ -258,12 +259,12 @@ public class RsvpRules {
      * code, the database uses one of its uses as it saves the RSVP (and refuses if none are left).
      */
     public void save(UUID eventId, List<String> emails, String dietary, JsonNode answers, String paymentMethod,
-            String proofPath, UUID groupCodeId) {
+            String proofPath, UUID groupCodeId, String paymentIntentId) {
         jdbc.sql("""
                 insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers,
-                                                payment_method, bank_payment_proof_path, group_code_id)
+                                                payment_method, bank_payment_proof_path, group_code_id, stripe_payment_intent_id)
                 values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb),
-                        :paymentMethod, :proofPath, :groupCodeId)
+                        :paymentMethod, :proofPath, :groupCodeId, :paymentIntentId)
                 """)
                 .param("eventId", eventId)
                 .param("email", emails.get(0))
@@ -273,6 +274,7 @@ public class RsvpRules {
                 .param("paymentMethod", paymentMethod)
                 .param("proofPath", proofPath)
                 .param("groupCodeId", groupCodeId)
+                .param("paymentIntentId", paymentIntentId)
                 .update();
     }
 

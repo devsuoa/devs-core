@@ -256,4 +256,41 @@ class CardPaymentTest extends IntegrationTest {
 
         assertThat(pendingStatus(pending)).isEqualTo("failed:amount_mismatch");
     }
+
+    // ---- refunds ----
+
+    @Test
+    void aFullRefundCancelsTheRsvpAndFreesItsSeat() throws Exception {
+        UUID event = newPaidEvent(false, 1);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+        paid(pending).andExpect(status().isOk());
+
+        StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(pending), true).andExpect(status().isOk());
+
+        assertThat(sql("select cancel_reason from public.events_rsvp where event_id = '" + event + "' and email = '" + leader
+                + "'", String.class)).isEqualTo("refunded");
+        // The seat is free again: someone else can pay for it, and the refunded person can come back.
+        String next = newMember();
+        UUID second = startCheckout(event, next);
+        paid(second).andExpect(status().isOk());
+        assertThat(pendingStatus(second)).isEqualTo("completed:");
+        // A repeat delivery changes nothing.
+        StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(pending), true).andExpect(status().isOk());
+        assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
+                Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void aPartialRefundKeepsTheRsvp() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+        paid(pending).andExpect(status().isOk());
+
+        StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(pending), false).andExpect(status().isOk());
+
+        assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
+                Long.class)).isEqualTo(1L);
+    }
 }

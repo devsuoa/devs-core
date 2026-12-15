@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -76,7 +77,7 @@ public class AdminRsvpController {
                        e.title, e.event_date
                 from public.events_rsvp r
                 left join public.events e on e.id = r.event_id
-                where cast(:eventId as uuid) is null or r.event_id = :eventId
+                where (cast(:eventId as uuid) is null or r.event_id = :eventId) and r.cancelled_at is null
                 order by r.created_at desc
                 """)
                 .param("eventId", eventId)
@@ -122,6 +123,24 @@ public class AdminRsvpController {
                 where id = :id
                 """)
                 .param("present", body.present()).param("id", id)
+                .update();
+        if (n == 0) throw ApiException.notFound("RSVP");
+    }
+
+    /**
+     * Cancels an RSVP, freeing its seats; the row stays for the records. Refund a card payment in
+     * Stripe instead: the refund cancels it. A cancelled RSVP can't be restored.
+     */
+    @PostMapping("/api/admin/rsvps/{id}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void cancel(@PathVariable UUID id) {
+        actor.bind();
+        int n = jdbc.sql("""
+                update public.events_rsvp set cancelled_at = now(), cancel_reason = 'cancelled'
+                where id = :id and cancelled_at is null
+                """)
+                .param("id", id)
                 .update();
         if (n == 0) throw ApiException.notFound("RSVP");
     }
