@@ -253,7 +253,7 @@ class GroupCodesTest extends IntegrationTest {
     // ---- lockout ----
 
     @Test
-    void threeWrongCodesBlockTheNetworkFor12HoursWithAWarningFirst() throws Exception {
+    void threeWrongCodesBlockTheNetworkFor12HoursAndEachSaysTheTriesLeft() throws Exception {
         UUID event = event(false, true, 4, null);
         String[] code = code(event, 5);
         String wrong = code[1].equals("AAAAAA") ? "BBBBBB" : "AAAAAA";
@@ -261,23 +261,26 @@ class GroupCodesTest extends IntegrationTest {
 
         rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(jsonPath("$.code").value("invalid_group_code"))
-                .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("One more"))));
-        // The last try before the block warns.
+                .andExpect(jsonPath("$.detail").value("Wrong group code - 2 tries remaining"));
         rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(jsonPath("$.code").value("invalid_group_code"))
-                .andExpect(jsonPath("$.detail").value(Matchers.containsString("One more wrong code will block")));
+                .andExpect(jsonPath("$.detail").value("Wrong group code - 1 try remaining"));
         // A right code doesn't count against the limit.
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
         panel(event).andExpect(jsonPath("$.lockout.blocked").value(0));
 
         rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("code_locked"));
+                .andExpect(jsonPath("$.code").value("code_locked"))
+                .andExpect(jsonPath("$.detail").value("Group RSVP's restricted - 12h remaining"));
         assertThat(sql("select blocked_until > now() + interval '11 hours 59 minutes' from public.group_code_blocks where network = '"
                 + ip + "'", Boolean.class)).isTrue();
 
-        // Blocked now: even the right code is refused, on every event.
-        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isTooManyRequests());
+        // Blocked now: even the right code is refused, on every event, with the whole hours left.
+        sql("update public.group_code_blocks set blocked_until = now() + interval '90 minutes' where network = '"
+                + ip + "' returning 1", Integer.class);
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Group RSVP's restricted - 2h remaining"));
         UUID other = event(false, true, 4, null);
         String otherCode = code(other, 5)[1];
         rsvpFrom(ip, other, stranger(), otherCode).andExpect(status().isTooManyRequests());
@@ -309,9 +312,9 @@ class GroupCodesTest extends IntegrationTest {
                 + " blocked_until = now() - interval '1 minute' where network = '" + ip + "' returning 1", Integer.class);
 
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
-        // The old count went with it: a wrong code is the first again, with no warning.
+        // The old count went with it: a wrong code is the first again.
         rsvpFrom(ip, event, stranger(), "ZZZZZZ")
-                .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("One more"))));
+                .andExpect(jsonPath("$.detail").value("Wrong group code - 2 tries remaining"));
     }
 
     @Test

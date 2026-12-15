@@ -528,6 +528,13 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         return;
       }
 
+      // Too many wrong group codes: a toast, with the API's message and the hours left.
+      if (err instanceof ApiError && err.code === "code_locked") {
+        showSiteToast(err.message, { variant: "error" });
+        setError(null);
+        return;
+      }
+
       let reason = "unknown";
       if (err instanceof AlreadyRSVPedError) {
         reason = "already_rsvped";
