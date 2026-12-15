@@ -46,8 +46,9 @@ const createNewQuestion = (): RSVPQuestion => ({
 const ImageDropZone: React.FC<{
   imageUrl: string | null;
   onUpload: (url: string) => void;
+  onRemove: () => void;
   onError: (msg: string) => void;
-}> = ({ imageUrl, onUpload, onError }) => {
+}> = ({ imageUrl, onUpload, onRemove, onError }) => {
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -88,35 +89,45 @@ const ImageDropZone: React.FC<{
   };
 
   return (
-    <div>
-      <div
-        className={`pixel-input w-full min-h-[120px] border-dashed p-4 flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
+    // The whole row still takes a dropped file.
+    <div
+      className={`flex flex-wrap items-center gap-3 rounded border-2 border-dashed p-1 transition-colors ${
+        dragOver ? "border-white/60 bg-white/5" : "border-transparent"
+      }`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={onDrop}
+    >
+      {imageUrl && !uploading && (
+        <img
+          src={imageUrl}
+          alt="Event thumbnail"
+          className="h-16 w-auto max-w-[8rem] rounded border border-white/40 object-cover [image-rendering:auto]"
+        />
+      )}
+      <button
+        type="button"
+        className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation disabled:opacity-60"
+        disabled={uploading}
         onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={onDrop}
       >
-        {uploading ? (
-          <p className="font-sans text-xs text-white/70">Uploading...</p>
-        ) : imageUrl ? (
-          <>
-            <img
-              src={imageUrl}
-              alt="Event preview"
-              className="max-h-32 max-w-full object-contain [image-rendering:auto]"
-            />
-            <p className="font-sans text-xs text-white/50">Click or drop to replace</p>
-          </>
-        ) : (
-          <>
-            <p className="font-sans text-xs text-white/70">Drag & drop or click to upload</p>
-            <p className="font-sans text-xs text-white/40">PNG, JPG, GIF, WEBP</p>
-          </>
-        )}
-      </div>
+        {uploading ? "Uploading..." : imageUrl ? "Replace" : "Upload Thumbnail Image"}
+      </button>
+      {imageUrl && !uploading && (
+        <button
+          type="button"
+          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
+          onClick={onRemove}
+        >
+          Remove
+        </button>
+      )}
+      {!imageUrl && !uploading && (
+        <span className="font-sans text-xs text-white/40">PNG, JPG, GIF or WEBP</span>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -352,6 +363,7 @@ const ManageEvents: React.FC = () => {
                     setUploadError(null);
                     setFormData({ ...formData, image_url: url });
                   }}
+                  onRemove={() => setFormData({ ...formData, image_url: "" })}
                   onError={(msg) => setUploadError(msg)}
                 />
 
