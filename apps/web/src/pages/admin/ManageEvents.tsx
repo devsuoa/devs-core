@@ -482,7 +482,7 @@ const ManageEvents: React.FC = () => {
                               {event.title}
                               {!event.is_active && (
                                 <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">
-                                  Inactive
+                                  Hidden
                                 </span>
                               )}
                             </p>
@@ -693,21 +693,22 @@ const ManageEvents: React.FC = () => {
 
                 <div className="flex items-center gap-2">
                   <input
-                    id="is-active-toggle"
+                    id="is-hidden-toggle"
                     type="checkbox"
-                    checked={formData.is_active}
+                    // Hidden is the opposite of the event's is_active.
+                    checked={!formData.is_active}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        is_active: e.target.checked,
+                        is_active: !e.target.checked,
                       })
                     }
                   />
                   <label
-                    htmlFor="is-active-toggle"
-                    className="font-sans text-s sm:text-sm text-white/90"
+                    htmlFor="is-hidden-toggle"
+                    className="font-sans text-xs sm:text-sm text-white/90"
                   >
-                    Active (IF THIS IS NOT ACTIVE, THE EVENT WILL BE HIDDEN FROM THE PUBLIC)
+                    Hidden
                   </label>
                 </div>
 
