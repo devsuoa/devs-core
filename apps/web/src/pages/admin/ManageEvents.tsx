@@ -869,7 +869,7 @@ const ManageEvents: React.FC = () => {
                   )}
 
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center justify-between gap-2">
                       <p className="font-sans text-white text-xs sm:text-sm">
                         Additional RSVP questions
                       </p>
@@ -888,7 +888,7 @@ const ManageEvents: React.FC = () => {
                     </div>
 
                     {formData.rsvp_questions.length > 0 && (
-                      <div className="flex flex-col gap-4">
+                      <div className="flex flex-col gap-4 mt-3">
                         {formData.rsvp_questions.map((question) => (
                           <div key={question.id} className="rounded border border-white/20 p-3">
                             <div className="flex flex-col sm:flex-row gap-3 mb-3">
