@@ -40,6 +40,7 @@ public class RsvpRules {
     public record EventRules(
             String title,
             boolean isActive,
+            boolean isPast,
             boolean paymentEnabled,
             BigDecimal chargeAmount,
             boolean bankTransferEnabled,
@@ -51,6 +52,7 @@ public class RsvpRules {
 
     private static final String SELECT = """
             select title, coalesce(is_active, false) as is_active, payment_enabled, charge_amount,
+                   event_date < (now() at time zone 'utc')::date as is_past,
                    bank_transfer_enabled, group_rsvp_enabled, group_rsvp_max_emails, max_attendees,
                    rsvp_questions::text as rsvp_questions
             from public.events
@@ -71,6 +73,7 @@ public class RsvpRules {
                 .query((rs, row) -> new EventRules(
                         rs.getString("title"),
                         rs.getBoolean("is_active"),
+                        rs.getBoolean("is_past"),
                         rs.getBoolean("payment_enabled"),
                         rs.getBigDecimal("charge_amount"),
                         rs.getBoolean("bank_transfer_enabled"),
@@ -81,11 +84,16 @@ public class RsvpRules {
                 .optional();
     }
 
-    /** A published event people can RSVP to, or 404. */
+    /** A published, not yet over event people can RSVP to; 404 or 400 otherwise. */
     public EventRules load(UUID eventId) {
         EventRules event = find(eventId).orElseThrow(() -> ApiException.notFound("Event"));
         if (!event.isActive()) {
             throw ApiException.notFound("Event");
+        }
+        // Same cutoff as the site's RSVP button: the end of the event's day in UTC. The webhook
+        // uses find(), so a payment started that day still completes after midnight.
+        if (event.isPast()) {
+            throw ApiException.badRequest("event_over", "This event has already happened.");
         }
         return event;
     }

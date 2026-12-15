@@ -91,6 +91,25 @@ class RsvpApiTest extends IntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    /** A published free event {@code daysFromToday} days from today in UTC, the day the site uses. */
+    private static UUID datedEvent(int daysFromToday) {
+        return sql("""
+                insert into public.events (title, description, event_date, is_active, rsvp_questions)
+                values ('Dated', 'x', (now() at time zone 'utc')::date + %d, true, '[]') returning id
+                """.formatted(daysFromToday), UUID.class);
+    }
+
+    @Test
+    void refusesRsvpsOnceTheEventDayIsOver() throws Exception {
+        String body = "{\"leader_email\": \"" + member("rsvp-dated@example.test", 930000071L) + "\"}";
+
+        rsvp(datedEvent(-1), body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("event_over"));
+        // Still open on the day itself, like the site's RSVP button.
+        rsvp(datedEvent(0), body).andExpect(status().isCreated());
+    }
+
     @Test
     void refusesGroupsWhenGroupRsvpIsOff() throws Exception {
         rsvp(TINY_EVENT, """
