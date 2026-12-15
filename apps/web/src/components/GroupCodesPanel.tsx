@@ -263,10 +263,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
           <li>1 to {MAX_USE_LIMIT} uses per code.</li>
           <li>1 year is the longest a code can last.</li>
           <li>6 characters per code, made for you (no 0, O, 1, I or L).</li>
-          <li>
-            {WRONG_CODE_LIMIT} wrong codes from one IP within 12 hours block it from group codes for
-            12 hours, on every event.
-          </li>
+          <li>{WRONG_CODE_LIMIT} wrong codes block an IP for 12 hours.</li>
           <li>Codes skip membership, group size and capacity checks.</li>
           <li>Expiring a code stops it straight away and can't be undone.</li>
         </ul>
