@@ -97,8 +97,8 @@ type EventsCardProps = {
   onFlipChange?: (flipped: boolean) => void;
 
   /**
-   * Render card in compact embedded preview mode.
-   * Uses container width and disables flip scale-up.
+   * Render card as an admin's preview: uses its container's width, and its Register and
+   * Share buttons do nothing. Flipping still grows it, as on the Events page.
    */
   previewMode?: boolean;
 
@@ -206,7 +206,7 @@ const EventsCard = ({
       id={`event-card-${id}`}
       className={`relative transition-transform duration-300 ease-out ${
         previewMode ? "cursor-default" : "cursor-pointer"
-      } ${flipped && !previewMode ? "lg:scale-115 z-50" : ""} ${className || ""}`}
+      } ${flipped ? "lg:scale-115 z-50" : ""} ${className || ""}`}
       onClick={handleCardClick}
     >
       <div
