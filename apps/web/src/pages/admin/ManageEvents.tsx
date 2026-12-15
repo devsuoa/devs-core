@@ -1090,18 +1090,18 @@ const ManageEvents: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
                   <button
-                    className="pixel-button font-sans min-h-[44px] touch-manipulation disabled:opacity-60"
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving ? "Saving..." : "Submit"}
-                  </button>
-                  <button
                     type="button"
                     onClick={() => setPreviewOpen(true)}
                     className="pixel-button font-sans min-h-[44px] touch-manipulation"
                   >
                     Preview
+                  </button>
+                  <button
+                    className="pixel-button font-sans min-h-[44px] touch-manipulation disabled:opacity-60"
+                    type="submit"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "Submit"}
                   </button>
                   <button
                     type="button"
