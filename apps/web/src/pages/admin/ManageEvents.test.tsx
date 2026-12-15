@@ -95,7 +95,7 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
       variant: "error",
     }),
   );
-  expect(screen.getByText("Edit Event")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Edit Event" })).toBeTruthy();
 });
 
 test("an event's buttons stay hidden until its row is opened", async () => {
@@ -244,16 +244,48 @@ test("closing the form asks first only when there are unsaved changes", async ()
   fireEvent.click(screen.getByText("Edit"));
   // Nothing changed: closes straight away.
   fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
-  expect(screen.queryByText("Edit Event")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Edit Event" })).toBeNull();
 
   fireEvent.click(screen.getByText("Edit"));
   fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Renamed" } });
   fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
   fireEvent.click(screen.getByText("Keep Editing"));
-  expect(screen.getByText("Edit Event")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Edit Event" })).toBeTruthy();
 
   fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
   fireEvent.click(screen.getByText("Discard"));
-  expect(screen.queryByText("Edit Event")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Edit Event" })).toBeNull();
+});
+
+test("Edit opens the Edit Event tab, and each tab keeps its changes until Cancel", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Edit"));
+  expect(screen.getByRole("tab", { name: "Edit Event" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Renamed" } });
+
+  // A new event in the Add tab doesn't touch the edit in progress.
+  fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("");
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "New one" } });
+
+  fireEvent.click(screen.getByRole("tab", { name: "View Events" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Edit Event" }));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Renamed");
+  fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("New one");
+
+  // Cancel drops only this tab's form.
+  fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+  fireEvent.click(screen.getByText("Discard"));
+  expect(screen.getByRole("tab", { name: "View Events" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("");
+  fireEvent.click(screen.getByRole("tab", { name: "Edit Event" }));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Renamed");
 });
