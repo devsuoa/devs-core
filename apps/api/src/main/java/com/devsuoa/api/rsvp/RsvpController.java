@@ -150,13 +150,14 @@ public class RsvpController {
 
             List<String> cleanedEmails = check(eventId, form, event, code);
 
+            long amount = amountCents(event.chargeAmount(), cleanedEmails.size());
             // The code's use is taken when the webhook saves the RSVP, after it checks the code again.
             UUID id = jdbc.sql("""
                     insert into public.event_rsvp_pending_payments
-                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers, group_code_id)
+                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers, group_code_id, amount_cents)
                     values (:eventId, :leader, :dietary,
                             array(select jsonb_array_elements_text(cast(:groupEmails as jsonb))),
-                            cast(:answers as jsonb), :groupCodeId)
+                            cast(:answers as jsonb), :groupCodeId, :amount)
                     returning id
                     """)
                     .param("eventId", eventId)
@@ -165,10 +166,11 @@ public class RsvpController {
                     .param("groupEmails", json.write(cleanedEmails))
                     .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
                     .param("groupCodeId", code)
+                    .param("amount", amount)
                     .query(UUID.class)
                     .single();
 
-            return new Pending(id, amountCents(event.chargeAmount(), cleanedEmails.size()), cleanedEmails.get(0),
+            return new Pending(id, amount, cleanedEmails.get(0),
                     event.title());
         });
 

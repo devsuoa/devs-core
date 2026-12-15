@@ -71,15 +71,7 @@ class CardPaymentTest extends IntegrationTest {
     }
 
     private ResultActions paid(UUID pendingId) throws Exception {
-        String body = """
-                {"type": "checkout.session.completed",
-                 "data": {"object": {"id": "cs_test", "payment_status": "paid",
-                                     "metadata": {"pending_payment_id": "%s"}}}}
-                """.formatted(pendingId);
-        return mvc.perform(post("/api/webhooks/stripe")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), body, "whsec_test"))
-                .content(body));
+        return StripeWebhooks.paid(mvc, pendingId);
     }
 
     private static String pendingStatus(UUID pendingId) {
@@ -209,5 +201,59 @@ class CardPaymentTest extends IntegrationTest {
 
         assertThat(rsvps(event, leader)).isEqualTo(1);
         assertThat(pendingStatus(pending)).isEqualTo("completed:");
+    }
+
+    // ---- the webhook only trusts the checkout's own session ----
+
+    private static long storedAmount(UUID pending) {
+        return sql("select amount_cents from public.event_rsvp_pending_payments where id = '" + pending + "'", Long.class);
+    }
+
+    @Test
+    void anotherSessionNamingTheCheckoutIsIgnored() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+
+        // Signed by Stripe, but not the session this checkout made (e.g. another app on the account).
+        StripeWebhooks.send(mvc, "checkout.session.completed", pending, sessionId(), storedAmount(pending), "nzd")
+                .andExpect(status().isOk());
+        StripeWebhooks.send(mvc, "checkout.session.expired", pending, sessionId(), storedAmount(pending), "nzd")
+                .andExpect(status().isOk());
+        assertThat(rsvps(event, leader)).isZero();
+        assertThat(pendingStatus(pending)).isEqualTo("pending:");
+
+        // Its own session still completes it.
+        paid(pending).andExpect(status().isOk());
+        assertThat(rsvps(event, leader)).isEqualTo(1);
+    }
+
+    @Test
+    void aPaymentForTheWrongAmountIsKeptForReviewNotSaved() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+        String session = sql("select stripe_checkout_session_id from public.event_rsvp_pending_payments where id = '"
+                + pending + "'", String.class);
+
+        StripeWebhooks.send(mvc, "checkout.session.completed", pending, session, storedAmount(pending) - 1, "nzd")
+                .andExpect(status().isOk());
+
+        assertThat(rsvps(event, leader)).isZero();
+        assertThat(pendingStatus(pending)).isEqualTo("failed:amount_mismatch");
+    }
+
+    @Test
+    void aPaymentInAnotherCurrencyIsKeptForReviewNotSaved() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+        String session = sql("select stripe_checkout_session_id from public.event_rsvp_pending_payments where id = '"
+                + pending + "'", String.class);
+
+        StripeWebhooks.send(mvc, "checkout.session.completed", pending, session, storedAmount(pending), "usd")
+                .andExpect(status().isOk());
+
+        assertThat(pendingStatus(pending)).isEqualTo("failed:amount_mismatch");
     }
 }

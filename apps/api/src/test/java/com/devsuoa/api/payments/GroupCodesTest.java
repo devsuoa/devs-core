@@ -378,15 +378,7 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(uses(code[0])).isZero();
 
         UUID pending = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
-        String webhook = """
-                {"type": "checkout.session.completed",
-                 "data": {"object": {"id": "cs_test", "payment_status": "paid",
-                                     "metadata": {"pending_payment_id": "%s"}}}}
-                """.formatted(pending);
-        mvc.perform(post("/api/webhooks/stripe")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), webhook, "whsec_test"))
-                        .content(webhook))
+        StripeWebhooks.paid(mvc, pending)
                 .andExpect(status().isOk());
 
         assertThat(sql("select status from public.event_rsvp_pending_payments where id = '" + pending + "'", String.class))
@@ -422,15 +414,7 @@ class GroupCodesTest extends IntegrationTest {
         // The newest checkout's payment still goes through: its own hold doesn't count against it.
         UUID second = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event
                 + "' and id <> '" + first + "'", UUID.class);
-        String webhook = """
-                {"type": "checkout.session.completed",
-                 "data": {"object": {"id": "cs_test2", "payment_status": "paid",
-                                     "metadata": {"pending_payment_id": "%s"}}}}
-                """.formatted(second);
-        mvc.perform(post("/api/webhooks/stripe")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), webhook, "whsec_test"))
-                        .content(webhook))
+        StripeWebhooks.paid(mvc, second)
                 .andExpect(status().isOk());
         assertThat(sql("select status from public.event_rsvp_pending_payments where id = '" + second + "'", String.class))
                 .isEqualTo("completed");
