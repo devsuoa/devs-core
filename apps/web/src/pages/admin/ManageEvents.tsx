@@ -1127,7 +1127,8 @@ const ManageEvents: React.FC = () => {
         >
           {/* The same widths as the card on the Events page (EventsCard), so the preview is true to size. */}
           <div className="w-[75vw] sm:w-[44vw] md:w-[40vw] lg:w-[28vw] xl:w-[26vw] 2xl:w-[22vw]">
-            <div className="flex items-center justify-between gap-3 mb-3">
+            {/* Room for the card to grow 15% when flipped without covering the close button. */}
+            <div className="flex items-center justify-between gap-3 mb-12">
               <p className="font-sans text-sm text-white/70">
                 How the public sees it. Click the card to flip it.
               </p>
