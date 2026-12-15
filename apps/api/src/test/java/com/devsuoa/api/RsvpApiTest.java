@@ -157,6 +157,26 @@ class RsvpApiTest extends IntegrationTest {
     }
 
     @Test
+    void hiddenCharactersAreStrippedFromTextAnswers() throws Exception {
+        UUID event = sql("""
+                insert into public.events (title, description, event_date, is_active, rsvp_questions)
+                values ('Text Q', 'x', current_date + 5, true,
+                        '[{"id":"why","prompt":"Why?","type":"text","required":true}]') returning id
+                """, UUID.class);
+        String leader = member("rsvp-text@example.test", 930000091L);
+
+        // Only invisible characters: as good as blank.
+        rsvp(event, "{\"leader_email\": \"" + leader + "\", \"answers\": {\"why\": \"\\u200b\\u202e\"}}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_answers"));
+
+        rsvp(event, "{\"leader_email\": \"" + leader + "\", \"answers\": {\"why\": \"Fun\\u202e!\"}}")
+                .andExpect(status().isCreated());
+        assertThat(sql("select rsvp_answers ->> 'why' from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo("Fun!");
+    }
+
+    @Test
     void refusesBadInput() throws Exception {
         rsvp(FREE_EVENT, """
                 {"leader_email": "not an email"}

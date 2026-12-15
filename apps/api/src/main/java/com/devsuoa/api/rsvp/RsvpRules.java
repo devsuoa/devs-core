@@ -20,6 +20,7 @@ import com.devsuoa.api.payments.StripeClient;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The rules every RSVP has to pass, and the insert that saves one. Shared by the RSVP endpoints
@@ -300,6 +301,11 @@ public class RsvpRules {
             asked.add(id);
 
             JsonNode answer = answers.path(id);
+            // Free text is shown to admins: strip hidden characters (see Text), in the answers that get saved.
+            if ("text".equals(q.path("type").asString()) && answer.isString()) {
+                ((ObjectNode) answers).put(id, Text.multiLine(answer.asString()));
+                answer = answers.path(id);
+            }
             boolean blank = answer.isMissingNode() || answer.isNull()
                     || (answer.isString() && answer.asString().isBlank())
                     || (answer.isArray() && answer.isEmpty());
