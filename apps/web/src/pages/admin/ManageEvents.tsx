@@ -777,10 +777,9 @@ const ManageEvents: React.FC = () => {
                     />
                     <label
                       htmlFor="auto-create-link-toggle"
-                      className="font-pixelify text-s sm:text-sm text-white/90"
+                      className="font-sans text-xs sm:text-sm text-white/90"
                     >
-                      Also add this event to the Links page (creates a link automatically — no need
-                      to add it manually in Manage Links)
+                      Add to Links Page?
                     </label>
                   </div>
                 )}
