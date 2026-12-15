@@ -342,3 +342,22 @@ test("Preview shows the public card, and its Register button does nothing", asyn
   open.mockRestore();
   vi.unstubAllGlobals();
 });
+
+test("editing another event while one has unsaved changes says so", async () => {
+  const second = { ...event, id: "e2", title: "Hackathon" };
+  vi.mocked(api).mockImplementation(async (path: string) =>
+    path === "/api/admin/events" ? [event, second] : undefined,
+  );
+  renderPage();
+  fireEvent.click(await screen.findByText("End of Year Party"));
+  fireEvent.click(screen.getByText("Edit"));
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Renamed" } });
+
+  fireEvent.click(screen.getByRole("tab", { name: "View Events" }));
+  fireEvent.click(screen.getByText("Hackathon"));
+  fireEvent.click(within(screen.getByText("Hackathon").closest(".pixel-panel")!).getByText("Edit"));
+  expect(screen.getByText("You're already editing an event")).toBeTruthy();
+
+  fireEvent.click(screen.getByText("Discard & edit"));
+  expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Hackathon");
+});

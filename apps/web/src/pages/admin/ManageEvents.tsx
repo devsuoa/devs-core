@@ -183,7 +183,12 @@ const ManageEvents: React.FC = () => {
     JSON.stringify([buildEmptyEventFormData(), "", ""]),
   );
   // What to do once the admin agrees to discard unsaved changes.
-  const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
+  const [pendingDiscard, setPendingDiscard] = useState<{
+    action: () => void;
+    title: string;
+    description: string;
+    confirmLabel: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Event | null>(null);
   /** The event row that's open, showing its buttons. */
@@ -269,8 +274,16 @@ const ManageEvents: React.FC = () => {
   };
 
   /** Runs `action` now, or after the admin agrees to discard unsaved changes. */
-  const unlessUnsaved = (dirty: boolean, action: () => void) => {
-    if (dirty) setPendingDiscard(() => action);
+  const unlessUnsaved = (
+    dirty: boolean,
+    action: () => void,
+    prompt = {
+      title: "Unsaved changes",
+      description: "Discard your changes to this event?",
+      confirmLabel: "Discard",
+    },
+  ) => {
+    if (dirty) setPendingDiscard({ action, ...prompt });
     else action();
   };
 
@@ -543,6 +556,11 @@ const ManageEvents: React.FC = () => {
                                 unlessUnsaved(
                                   editingEvent?.id !== event.id && isDirty(drafts.edit),
                                   () => startEdit(event),
+                                  {
+                                    title: "You're already editing an event",
+                                    description: `Discard your changes to "${editingEvent?.title ?? ""}" and edit "${event.title}" instead?`,
+                                    confirmLabel: "Discard & edit",
+                                  },
                                 )
                               }
                             >
@@ -1154,13 +1172,13 @@ const ManageEvents: React.FC = () => {
         isOpen={pendingDiscard !== null}
         onCancel={() => setPendingDiscard(null)}
         onConfirm={() => {
-          const action = pendingDiscard;
+          const pending = pendingDiscard;
           setPendingDiscard(null);
-          action?.();
+          pending?.action();
         }}
-        title="Unsaved changes"
-        description="Discard your changes to this event?"
-        confirmLabel="Discard"
+        title={pendingDiscard?.title}
+        description={pendingDiscard?.description}
+        confirmLabel={pendingDiscard?.confirmLabel}
       />
 
       <CloseConfirmDialog
