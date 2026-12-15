@@ -801,13 +801,16 @@ const ManageEvents: React.FC = () => {
               {shownEvents.map((event) => {
                 const expanded = expandedId === event.id;
                 return (
-                  <div key={event.id} className="pixel-panel min-w-0">
+                  <div
+                    key={event.id}
+                    className="pixel-panel min-w-0 overflow-hidden p-0! hover:bg-white/10! has-focus-visible:bg-white/10!"
+                  >
                     <button
                       type="button"
                       aria-expanded={expanded}
                       aria-controls={`event-actions-${event.id}`}
                       onClick={() => setExpandedId(expanded ? null : event.id)}
-                      className="w-full px-4 py-1.5 sm:px-5 flex justify-between items-center gap-3 text-left touch-manipulation hover:bg-white/10 focus-visible:bg-white/10 transition-colors"
+                      className="w-full px-12 py-9.5 flex justify-between items-center gap-3 text-left touch-manipulation cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-sans text-white wrap-break-word">
@@ -830,7 +833,7 @@ const ManageEvents: React.FC = () => {
                     {expanded && (
                       <div
                         id={`event-actions-${event.id}`}
-                        className="flex flex-wrap gap-2 px-4 sm:px-5 pb-3"
+                        className="flex flex-wrap gap-2 px-12 pb-9"
                       >
                         <button
                           className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
