@@ -746,43 +746,45 @@ const ManageEvents: React.FC = () => {
                   onChange={(e) => setFormData({ ...formData, register_url: e.target.value })}
                 />
 
-                <div className="flex items-center gap-2">
-                  <input
-                    id="is-hidden-toggle"
-                    type="checkbox"
-                    // Hidden is the opposite of the event's is_active.
-                    checked={!formData.is_active}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        is_active: !e.target.checked,
-                      })
-                    }
-                  />
-                  <label
-                    htmlFor="is-hidden-toggle"
-                    className="font-sans text-xs sm:text-sm text-white/90"
-                  >
-                    Hidden from public
-                  </label>
-                </div>
-
-                {formTab === "add" && (
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
                   <div className="flex items-center gap-2">
                     <input
-                      id="auto-create-link-toggle"
+                      id="is-hidden-toggle"
                       type="checkbox"
-                      checked={autoCreateLink}
-                      onChange={(e) => setAutoCreateLink(e.target.checked)}
+                      // Hidden is the opposite of the event's is_active.
+                      checked={!formData.is_active}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          is_active: !e.target.checked,
+                        })
+                      }
                     />
                     <label
-                      htmlFor="auto-create-link-toggle"
+                      htmlFor="is-hidden-toggle"
                       className="font-sans text-xs sm:text-sm text-white/90"
                     >
-                      Add to Links Page?
+                      Hidden from public
                     </label>
                   </div>
-                )}
+
+                  {formTab === "add" && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="auto-create-link-toggle"
+                        type="checkbox"
+                        checked={autoCreateLink}
+                        onChange={(e) => setAutoCreateLink(e.target.checked)}
+                      />
+                      <label
+                        htmlFor="auto-create-link-toggle"
+                        className="font-sans text-xs sm:text-sm text-white/90"
+                      >
+                        Add to Links Page?
+                      </label>
+                    </div>
+                  )}
+                </div>
 
                 <div className="pixel-panel p-4 sm:p-5 flex flex-col gap-4">
                   <h3 className="font-sans font-semibold text-white text-sm sm:text-base">
