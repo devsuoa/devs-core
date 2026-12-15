@@ -154,7 +154,7 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
   for (const column of ["Code", "Use Count", "Use Limit", "Author", "Created", "Expires"]) {
     expect(screen.getAllByText(column).length).toBe(2); // active and expired tables
   }
-  expect(screen.getByRole("status").textContent).toMatch(/1 network is blocked/i);
+  expect(screen.getByRole("status").textContent).toMatch(/1 IP is blocked/i);
 
   fireEvent.click(screen.getByText("Unlock"));
   await vi.waitFor(() =>
