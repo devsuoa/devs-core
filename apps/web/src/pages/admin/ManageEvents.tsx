@@ -807,7 +807,7 @@ const ManageEvents: React.FC = () => {
                       aria-expanded={expanded}
                       aria-controls={`event-actions-${event.id}`}
                       onClick={() => setExpandedId(expanded ? null : event.id)}
-                      className="w-full px-4 py-2.5 sm:px-5 flex justify-between items-center gap-3 text-left touch-manipulation"
+                      className="w-full px-4 py-1.5 sm:px-5 flex justify-between items-center gap-3 text-left touch-manipulation hover:bg-white/10 focus-visible:bg-white/10 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-sans text-white wrap-break-word">
@@ -818,7 +818,7 @@ const ManageEvents: React.FC = () => {
                             </span>
                           )}
                         </p>
-                        <p className="font-sans text-gray-400 text-xs mt-0.5">
+                        <p className="font-sans text-gray-400 text-xs">
                           {new Date(event.event_date).toDateString()}
                         </p>
                       </div>
