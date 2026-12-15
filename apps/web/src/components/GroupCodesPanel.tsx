@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Pagination from "./Pagination";
 import CloseConfirmDialog from "./CloseConfirmDialog";
+import SlideOutCloseButton from "./SlideOutCloseButton";
 import { showSiteToast } from "./SiteToast";
 import {
   createGroupCode,
@@ -172,13 +173,11 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
 
   return (
     <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8 min-w-0">
-      <div className="flex items-start justify-between gap-3 mb-6">
+      <div className="flex items-center justify-between gap-3 mb-6">
         <h2 className="font-silkscreen text-white text-sm sm:text-base wrap-break-word">
           Group Codes: {eventTitle}
         </h2>
-        <button type="button" className="pixel-button text-xs px-3 py-2 shrink-0" onClick={onClose}>
-          Close
-        </button>
+        <SlideOutCloseButton onClick={onClose} label="Close" />
       </div>
 
       {loadError && (

@@ -14,6 +14,7 @@ import { createLink } from "../../lib/linksController";
 import { showSiteToast } from "../../components/SiteToast";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
 import GroupCodesPanel from "../../components/GroupCodesPanel";
+import SlideOutCloseButton from "../../components/SlideOutCloseButton";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
 import { formatTime, parseTime } from "../../lib/marketingPortalController";
 
@@ -348,22 +349,7 @@ const ManageEvents: React.FC = () => {
                 <h2 className="font-sans font-semibold text-white text-base sm:text-lg">
                   {editingEvent ? "Edit Event" : "Add Event"}
                 </h2>
-                {/* An X that slides open leftwards to "Cancel" on hover or keyboard focus. */}
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  disabled={saving}
-                  aria-label="Cancel"
-                  className="group inline-flex h-8 shrink-0 items-center overflow-hidden rounded border-2 border-white/40 px-2 font-sans text-sm text-white transition-colors hover:border-white focus-visible:border-white disabled:opacity-60 cursor-pointer"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:mr-2 group-hover:max-w-[5rem] group-hover:opacity-100 group-focus-visible:mr-2 group-focus-visible:max-w-[5rem] group-focus-visible:opacity-100 motion-reduce:transition-none"
-                  >
-                    Cancel
-                  </span>
-                  <span aria-hidden="true">✕</span>
-                </button>
+                <SlideOutCloseButton onClick={resetForm} disabled={saving} />
               </div>
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-6 font-sans">
