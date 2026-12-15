@@ -391,7 +391,7 @@ const ManageEvents: React.FC = () => {
       </div>
       <PageTitle title="Manage Events" className="mt-[5vh]" />
 
-      <div className="flex justify-center px-4 sm:px-6 py-8 sm:py-12 mb-8 sm:mb-[10vh]">
+      <div className="flex justify-center px-4 sm:px-6 pb-8 sm:pb-12 mb-8 sm:mb-[10vh]">
         <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0">
           {(error || uploadError) && (
             <div className="pixel-panel mb-6 p-4 sm:p-5">
