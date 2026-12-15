@@ -61,7 +61,8 @@ public class MembersController {
         actor.bind();
         String email = s.email().trim().toLowerCase(Locale.ROOT);
 
-        boolean exists = jdbc.sql("select exists(select 1 from public.members where email = :email or student_id = :sid)")
+        // lower(): older rows kept their capitals; new ones are lowercased above.
+        boolean exists = jdbc.sql("select exists(select 1 from public.members where lower(email) = :email or student_id = :sid)")
                 .param("email", email).param("sid", s.studentId())
                 .query(Boolean.class).single();
         if (exists) throw ApiException.conflict("already_member", "You're already signed up!");

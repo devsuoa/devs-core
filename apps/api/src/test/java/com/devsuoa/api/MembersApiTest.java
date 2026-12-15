@@ -55,6 +55,19 @@ class MembersApiTest extends IntegrationTest {
     }
 
     @Test
+    void anOlderMemberStoredWithCapitalsCannotSignUpAgain() throws Exception {
+        sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
+                values ('Old.Member@Example.test', 'Old', 'Member', 'female', 910000201, 1, 'UOA') returning 1
+                """, Integer.class);
+
+        join("old.member@example.test", 910000202, COMP_SCI)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_member"));
+        assertThat(sql("select count(*) from public.members where lower(email) = 'old.member@example.test'", Long.class))
+                .isEqualTo(1L);
+    }
+
+    @Test
     void joinRejectsBadInputAndLeavesNothingHalfWritten() throws Exception {
         // A major the degree doesn't offer: the member row is rolled back too.
         join("bad.combo@example.test", 910000002, SOFT_ENG).andExpect(status().isConflict());
