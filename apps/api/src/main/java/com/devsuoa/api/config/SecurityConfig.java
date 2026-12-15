@@ -49,7 +49,6 @@ public class SecurityConfig {
             new String[] {"POST", "/api/events/{eventId}/rsvps"},
             new String[] {"POST", "/api/events/{eventId}/rsvps/bank-transfer"},
             new String[] {"POST", "/api/events/{eventId}/rsvps/checkout"},
-            new String[] {"POST", "/api/contact"},
             new String[] {"POST", "/api/webhooks/stripe"},
             new String[] {"GET", "/api/files/public/{bucket}/**"});
 

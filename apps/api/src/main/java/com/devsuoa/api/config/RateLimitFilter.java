@@ -13,10 +13,11 @@ import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Caps how often one IP can call the public write endpoints (sign up, RSVP, contact form),
+ * Caps how often one IP can call the public write endpoints (sign up, RSVP),
  * which is what bots and enumeration scripts hammer. Counts reset every minute.
  *
  * <p>This is per instance and in memory. That is enough for one API instance; run it behind
@@ -37,9 +38,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         if (!"POST".equals(request.getMethod())) return true;
-        String path = request.getRequestURI();
+        // The decoded path Spring routes on: the raw URI would let /api/%6dembers skip the limit.
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         boolean publicWrite = path.equals("/api/members")
-                || path.equals("/api/contact")
                 || (path.startsWith("/api/events/") && path.contains("/rsvps"));
         return !publicWrite;
     }
