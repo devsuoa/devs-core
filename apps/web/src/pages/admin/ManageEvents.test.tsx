@@ -155,6 +155,9 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("ABC234")).toBeTruthy();
+  // Expired codes start closed; blocked IPs start open when something is blocked.
+  expect(screen.queryByText("XYZ789")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Expired codes \(1\)/ }));
   expect(screen.getByText("XYZ789")).toBeTruthy();
   for (const column of ["Code", "Use Count", "Use Limit", "Author", "Created", "Expires"]) {
     expect(screen.getAllByText(column).length).toBe(2); // active and expired tables
@@ -180,6 +183,9 @@ test("the Group Codes panel says when there are no active codes", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
+  // Nothing blocked: that part starts closed, and its Unlock does nothing when opened.
+  expect(screen.queryByText("Unlock")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Blocked IPs \(0\)/ }));
   expect((screen.getByText("Unlock") as HTMLButtonElement).disabled).toBe(true);
 });
 

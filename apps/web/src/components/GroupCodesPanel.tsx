@@ -91,6 +91,41 @@ const CodesTable: React.FC<{
 };
 
 /** Group codes for one event: list, create and expire codes, and unlock code entry. */
+/** A part of the panel that opens and closes, so the admin sees only what they're working on. */
+const Section: React.FC<{ title: string; defaultOpen: boolean; children: React.ReactNode }> = ({
+  title,
+  defaultOpen,
+  children,
+}) => {
+  const [open, setOpen] = useState(defaultOpen);
+  const id = `group-codes-${title.split(" ")[0].toLowerCase()}`;
+  return (
+    <div
+      className={`pixel-panel p-0! overflow-hidden ${
+        open ? "bg-white/5!" : "hover:bg-white/10! has-focus-visible:bg-white/10!"
+      }`}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left font-sans text-white text-xs sm:text-sm cursor-pointer touch-manipulation"
+      >
+        {title}
+        <span aria-hidden="true" className="text-white/70 text-xs">
+          {open ? "▲" : "▼"}
+        </span>
+      </button>
+      {open && (
+        <div id={id} className="px-5 pb-5">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: () => void }> = ({
   eventId,
   eventTitle,
@@ -189,108 +224,107 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
       {!panel && !loadError && <p className="font-sans text-white/70 text-sm">Loading...</p>}
 
       {panel && lockout && (
-        <>
-          <div className="pixel-panel p-4 mb-6 font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
-              {lockout.blocked > 0
-                ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
-                : "No IPs are blocked from group codes."}
-            </p>
-            <button
-              type="button"
-              className="pixel-button text-xs px-3 py-2 shrink-0"
-              disabled={busy || lockout.blocked === 0}
-              onClick={() => run(() => unlockGroupCodes(eventId), "Unblocked.")}
-            >
-              Unlock
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h3 className="font-sans text-white text-xs sm:text-sm">
-              Active codes ({active.length}/{MAX_ACTIVE_CODES})
-            </h3>
-            {!creating && (
+        <div className="flex flex-col gap-3">
+          <Section title={`Blocked IPs (${lockout.blocked})`} defaultOpen={lockout.blocked > 0}>
+            <div className="font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
+                {lockout.blocked > 0
+                  ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
+                  : "No IPs are blocked from group codes."}
+              </p>
               <button
                 type="button"
-                className="pixel-button text-xs px-3 py-2"
-                disabled={busy || atLimit}
-                title={
-                  atLimit
-                    ? `At most ${MAX_ACTIVE_CODES} active codes. Expire one first.`
-                    : undefined
-                }
-                onClick={() => {
-                  setCreating(true);
-                  setExpiresAt("");
-                }}
+                className="pixel-button text-xs px-3 py-2 shrink-0"
+                disabled={busy || lockout.blocked === 0}
+                onClick={() => run(() => unlockGroupCodes(eventId), "Unblocked.")}
               >
-                Create group code
+                Unlock
               </button>
-            )}
-          </div>
+            </div>
+          </Section>
 
-          {creating && (
-            <form
-              onSubmit={submitCreate}
-              className="pixel-panel p-4 mb-4 flex flex-col sm:flex-row sm:items-end gap-3 font-sans text-xs sm:text-sm"
-            >
-              <label className="flex flex-col gap-1 flex-1 min-w-0">
-                Use limit
-                <input
-                  type="number"
-                  min={1}
-                  max={MAX_USE_LIMIT}
-                  step={1}
-                  required
-                  className="pixel-input w-full"
-                  value={useLimit}
-                  onChange={(e) => setUseLimit(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1 flex-1 min-w-0">
-                Expires
-                <input
-                  type="datetime-local"
-                  required
-                  min={toLocalInput(new Date())}
-                  className="pixel-input w-full"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                />
-              </label>
-              <div className="flex gap-2">
-                <button type="submit" className="pixel-button text-xs px-3 py-2" disabled={busy}>
-                  {busy ? "Creating..." : "Create"}
-                </button>
+          <Section title={`Active codes (${active.length}/${MAX_ACTIVE_CODES})`} defaultOpen>
+            <div className="flex justify-end mb-3">
+              {!creating && (
                 <button
                   type="button"
                   className="pixel-button text-xs px-3 py-2"
-                  disabled={busy}
-                  onClick={() => setCreating(false)}
+                  disabled={busy || atLimit}
+                  title={
+                    atLimit
+                      ? `At most ${MAX_ACTIVE_CODES} active codes. Expire one first.`
+                      : undefined
+                  }
+                  onClick={() => {
+                    setCreating(true);
+                    setExpiresAt("");
+                  }}
                 >
-                  Cancel
+                  Create group code
                 </button>
-              </div>
-            </form>
-          )}
-
-          {active.length === 0 ? (
-            <p className="font-sans text-white/70 text-sm mb-6">No Active Group Codes</p>
-          ) : (
-            <div className="mb-6">
-              <CodesTable
-                codes={active}
-                page={activePage}
-                onPageChange={setActivePage}
-                onExpire={setExpiring}
-                busy={busy}
-              />
+              )}
             </div>
-          )}
+            {creating && (
+              <form
+                onSubmit={submitCreate}
+                className="pixel-panel p-4 mb-4 flex flex-col sm:flex-row sm:items-end gap-3 font-sans text-xs sm:text-sm"
+              >
+                <label className="flex flex-col gap-1 flex-1 min-w-0">
+                  Use limit
+                  <input
+                    type="number"
+                    min={1}
+                    max={MAX_USE_LIMIT}
+                    step={1}
+                    required
+                    className="pixel-input w-full"
+                    value={useLimit}
+                    onChange={(e) => setUseLimit(e.target.value)}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 flex-1 min-w-0">
+                  Expires
+                  <input
+                    type="datetime-local"
+                    required
+                    min={toLocalInput(new Date())}
+                    className="pixel-input w-full"
+                    value={expiresAt}
+                    onChange={(e) => setExpiresAt(e.target.value)}
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button type="submit" className="pixel-button text-xs px-3 py-2" disabled={busy}>
+                    {busy ? "Creating..." : "Create"}
+                  </button>
+                  <button
+                    type="button"
+                    className="pixel-button text-xs px-3 py-2"
+                    disabled={busy}
+                    onClick={() => setCreating(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
 
-          <div className="pixel-panel p-4">
-            <h3 className="font-sans text-white text-xs sm:text-sm mb-3">Expired Group Codes</h3>
+            {active.length === 0 ? (
+              <p className="font-sans text-white/70 text-sm">No Active Group Codes</p>
+            ) : (
+              <div>
+                <CodesTable
+                  codes={active}
+                  page={activePage}
+                  onPageChange={setActivePage}
+                  onExpire={setExpiring}
+                  busy={busy}
+                />
+              </div>
+            )}
+          </Section>
+
+          <Section title={`Expired codes (${expired.length})`} defaultOpen={false}>
             {expired.length === 0 ? (
               <p className="font-sans text-white/70 text-sm">No expired group codes.</p>
             ) : (
@@ -301,8 +335,8 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
                 busy={busy}
               />
             )}
-          </div>
-        </>
+          </Section>
+        </div>
       )}
 
       <CloseConfirmDialog
