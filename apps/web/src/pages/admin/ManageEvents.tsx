@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
@@ -15,6 +15,7 @@ import { showSiteToast } from "../../components/SiteToast";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
 import GroupCodesPanel from "../../components/GroupCodesPanel";
 import SlideOutCloseButton from "../../components/SlideOutCloseButton";
+import EventsCard from "../../components/EventsCard";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
 import { formatTime, parseTime } from "../../lib/marketingPortalController";
 
@@ -191,6 +192,14 @@ const ManageEvents: React.FC = () => {
   const [groupCodesEvent, setGroupCodesEvent] = useState<Event | null>(null);
   const [search, setSearch] = useState("");
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPreviewOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewOpen]);
 
   if (!authLoading && !authorized) return null;
 
@@ -612,26 +621,47 @@ const ManageEvents: React.FC = () => {
                   onError={(msg) => setUploadError(msg)}
                 />
 
-                <div>
-                  <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                    Tag
-                  </label>
-                  <select
-                    className="pixel-input w-full cursor-pointer"
-                    value={formData.tag || ""}
-                    onChange={(e) => {
-                      setFormData({ ...formData, tag: e.target.value });
-                    }}
-                  >
-                    <option value="" disabled>
-                      Select a tag...
-                    </option>
-                    {["Industry", "Social", "Tech", "Competitions", "Workshop"].map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                <div className="flex flex-col gap-6 @md:flex-row">
+                  <div className="@md:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventTag"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Tag
+                    </label>
+                    <select
+                      id="eventTag"
+                      className="pixel-input w-full cursor-pointer"
+                      value={formData.tag || ""}
+                      onChange={(e) => {
+                        setFormData({ ...formData, tag: e.target.value });
+                      }}
+                    >
+                      <option value="" disabled>
+                        Select a tag...
                       </option>
-                    ))}
-                  </select>
+                      {["Industry", "Social", "Tech", "Competitions", "Workshop"].map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="@md:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventLocation"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Location
+                    </label>
+                    <input
+                      id="eventLocation"
+                      className="pixel-input w-full"
+                      placeholder="e.g. Engineering Building 401-439"
+                      value={formData.location || ""}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    />
+                  </div>
                 </div>
 
                 {/* Side by side once the form is wide enough for three pickers. */}
@@ -688,13 +718,6 @@ const ManageEvents: React.FC = () => {
                     )}
                   </div>
                 </div>
-
-                <input
-                  className="pixel-input w-full"
-                  placeholder="Location"
-                  value={formData.location || ""}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                />
 
                 <input
                   type="url"
@@ -1070,7 +1093,14 @@ const ManageEvents: React.FC = () => {
                     type="submit"
                     disabled={saving}
                   >
-                    {saving ? "Saving..." : formTab === "edit" ? "Update Event" : "Add Event"}
+                    {saving ? "Saving..." : formTab === "edit" ? "Update Event" : "Submit"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="pixel-button font-sans min-h-[44px] touch-manipulation"
+                  >
+                    Preview
                   </button>
                   <button
                     type="button"
@@ -1085,6 +1115,44 @@ const ManageEvents: React.FC = () => {
           )}
         </div>
       </div>
+
+      {previewOpen && formTab && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Event preview"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => e.target === e.currentTarget && setPreviewOpen(false)}
+        >
+          <div className="w-[min(90vw,380px)]">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <p className="font-sans text-sm text-white/70">
+                How the public sees it. Click the card to flip it.
+              </p>
+              <SlideOutCloseButton label="Close" onClick={() => setPreviewOpen(false)} />
+            </div>
+            <EventsCard
+              previewMode
+              id={editingEvent?.id ?? "preview"}
+              title={formData.title || "Untitled event"}
+              image={formData.image_url || "/events/placeholder_event.png"}
+              imageAlt={formData.title || "Event"}
+              tag={formData.tag || "Event"}
+              date={formData.event_date || new Date().toISOString().slice(0, 10)}
+              time={startTime && endTime ? `${formatTime(startTime)} - ${formatTime(endTime)}` : ""}
+              location={formData.location || ""}
+              description={formData.description || ""}
+              registerUrl={formData.register_url || ""}
+              paymentEnabled={formData.payment_enabled}
+              chargeAmount={formData.charge_amount}
+              bankTransferEnabled={formData.bank_transfer_enabled}
+              groupRSVPEnabled={formData.group_rsvp_enabled}
+              groupRSVPMaxEmails={formData.group_rsvp_max_emails}
+              rsvpQuestions={formData.rsvp_questions}
+            />
+          </div>
+        </div>
+      )}
 
       <CloseConfirmDialog
         isOpen={pendingDiscard !== null}

@@ -298,3 +298,43 @@ test("Edit opens the Edit Event tab, and each tab keeps its changes until Cancel
   fireEvent.click(screen.getByRole("tab", { name: "Edit Event" }));
   expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("Renamed");
 });
+
+test("Preview shows the public card, and its Register button does nothing", async () => {
+  const open = vi.spyOn(window, "open").mockImplementation(() => null);
+  // jsdom has no matchMedia; the card uses it.
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  // Nor ResizeObserver, which the card uses to fit its text.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  renderPage();
+  await screen.findByText("End of Year Party");
+  fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
+  fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Games Night" } });
+  // With a register URL the card's button would open it; with none it would RSVP.
+  fireEvent.change(screen.getByPlaceholderText("Register URL (https://...)"), {
+    target: { value: "https://example.test/register" },
+  });
+  fireEvent.click(screen.getByText("Preview"));
+
+  const preview = screen.getByRole("dialog", { name: "Event preview" });
+  expect(within(preview).getAllByText("Games Night").length).toBeGreaterThan(0);
+  const register = preview.querySelector('img[src*="register_inactive"]')!.parentElement!;
+  fireEvent.click(register);
+  expect(open).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog", { name: /rsvp/i })).toBeNull();
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Event preview" })).toBeNull();
+  open.mockRestore();
+  vi.unstubAllGlobals();
+});

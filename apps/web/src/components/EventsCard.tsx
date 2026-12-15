@@ -371,6 +371,7 @@ const EventsCard = ({
                 className="bg-transparent hover:bg-white/10 transition-colors w-[32px] sm:w-[40px] md:w-[45px] h-[32px] sm:h-[40px] md:h-[45px] shrink-0 flex items-center justify-center"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (previewMode) return; // an admin's preview shares nothing
                   if (navigator.share) {
                     navigator.share({
                       title: title,
@@ -411,6 +412,8 @@ const EventsCard = ({
                   clicked="/buttons/register/register_click.png"
                   className="w-[80px] sm:w-[100px] md:w-[120px] lg:w-[145px]"
                   onClick={() => {
+                    // An admin's preview never RSVPs (it could be a real event) or opens links.
+                    if (previewMode) return;
                     if (registerUrl) {
                       window.open(registerUrl, "_blank", "noopener,noreferrer");
                       return;
