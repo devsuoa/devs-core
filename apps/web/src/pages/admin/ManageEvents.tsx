@@ -1094,7 +1094,7 @@ const ManageEvents: React.FC = () => {
                     type="submit"
                     disabled={saving}
                   >
-                    {saving ? "Saving..." : formTab === "edit" ? "Update Event" : "Submit"}
+                    {saving ? "Saving..." : "Submit"}
                   </button>
                   <button
                     type="button"

@@ -90,7 +90,7 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
   vi.mocked(api).mockRejectedValueOnce(
     new ApiError(400, "charge_required", "Set the price for a paid event."),
   );
-  fireEvent.click(screen.getByText("Update Event"));
+  fireEvent.click(screen.getByText("Submit"));
 
   await vi.waitFor(() =>
     expect(showSiteToast).toHaveBeenCalledWith("Set the price for a paid event.", {
