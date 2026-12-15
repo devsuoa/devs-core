@@ -803,7 +803,9 @@ const ManageEvents: React.FC = () => {
                 return (
                   <div
                     key={event.id}
-                    className="pixel-panel min-w-0 overflow-hidden p-0! hover:bg-white/10! has-focus-visible:bg-white/10!"
+                    className={`pixel-panel min-w-0 overflow-hidden p-0! ${
+                      expanded ? "bg-white/5!" : "hover:bg-white/10! has-focus-visible:bg-white/10!"
+                    }`}
                   >
                     <button
                       type="button"
