@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { posthog } from "../lib/posthog";
 import { createPortal } from "react-dom";
 import {
@@ -327,7 +327,8 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     setLeaderEmail(initialLeaderEmail.trim().toLowerCase());
   }, [open, initialLeaderEmail]);
 
-  useEffect(() => {
+  // Layout effect: reset before the reopened dialog paints, or the last state flashes for a frame.
+  useLayoutEffect(() => {
     if (!open) return;
     setPaymentChoice("stripe");
     setBankProofFile(null);
