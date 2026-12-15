@@ -2,6 +2,8 @@ package com.devsuoa.api.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -292,5 +294,81 @@ class CardPaymentTest extends IntegrationTest {
 
         assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
                 Long.class)).isEqualTo(1L);
+    }
+
+    // ---- open checkouts hold their seats, and nobody pays twice ----
+
+    private static String storedSession(UUID pending) {
+        return sql("select stripe_checkout_session_id from public.event_rsvp_pending_payments where id = '" + pending + "'",
+                String.class);
+    }
+
+    @Test
+    void anOpenCheckoutHoldsItsSeatsUntilStripeWouldExpireIt() throws Exception {
+        UUID event = newPaidEvent(false, 1);
+        UUID first = startCheckout(event, newMember());
+
+        // The last seat is being paid for: nobody else can start paying for it.
+        checkout(event, "{\"leader_email\": \"" + newMember() + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("not_enough_spots"));
+
+        // Once Stripe would have expired that checkout, the seat is free again.
+        sql("update public.event_rsvp_pending_payments set created_at = now() - interval '32 minutes' where id = '" + first
+                + "' returning 1", Integer.class);
+        UUID second = startCheckout(event, newMember());
+        paid(second).andExpect(status().isOk());
+        assertThat(pendingStatus(second)).isEqualTo("completed:");
+    }
+
+    @Test
+    void startingAgainReplacesTheOpenCheckoutSoNobodyPaysTwice() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID first = startCheckout(event, leader);
+        String firstSession = storedSession(first);
+        when(stripe.expireCheckoutSession(firstSession)).thenReturn(true);
+
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
+        checkout(event, "{\"leader_email\": \"" + leader.toUpperCase() + "\"}").andExpect(status().isOk());
+
+        verify(stripe).expireCheckoutSession(firstSession);
+        assertThat(pendingStatus(first)).isEqualTo("failed:replaced");
+        UUID second = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "' and status = 'pending'",
+                UUID.class);
+        paid(second).andExpect(status().isOk());
+        assertThat(rsvps(event, leader)).isEqualTo(1);
+    }
+
+    @Test
+    void anEarlierCheckoutThatWasAlreadyPaidIsNotReplaced() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID first = startCheckout(event, leader);
+        when(stripe.expireCheckoutSession(storedSession(first))).thenReturn(false); // Stripe: already paid
+
+        checkout(event, "{\"leader_email\": \"" + leader + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment_in_progress"));
+
+        assertThat(pendingStatus(first)).isEqualTo("pending:");
+        assertThat(sql("select count(*) from public.event_rsvp_pending_payments where event_id = '" + event + "'", Long.class))
+                .isEqualTo(1L);
+    }
+
+    @Test
+    void someoneInAnotherOpenCheckoutCantBePaidForAgain() throws Exception {
+        UUID event = newPaidEvent(true, null);
+        String leader = newMember();
+        String friend = newMember();
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
+        checkout(event, "{\"leader_email\": \"" + leader + "\", \"group_emails\": [\"" + friend + "\"]}")
+                .andExpect(status().isOk());
+
+        // The friend starts their own checkout while the leader is paying for them.
+        checkout(event, "{\"leader_email\": \"" + friend + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment_in_progress"));
+        verify(stripe, never()).expireCheckoutSession(any());
     }
 }

@@ -214,11 +214,35 @@ public class RsvpRules {
             throw ApiException.conflict("already_in_group", alreadyIn.get(0) + " has already RSVP'd to this event.");
         }
 
+        // Or on a card payment that's still open: paying for them again would charge twice. (Starting
+        // a new checkout replaces the leader's own open one first, see RsvpController.checkout.)
+        List<String> paying = jdbc.sql("""
+                select distinct lower(e) from public.event_rsvp_pending_payments p, unnest(p.group_emails || p.leader_email) e
+                where p.event_id = :eventId and p.status = 'pending' and p.created_at > now() - cast(:hold as interval)
+                  and p.id is distinct from cast(:own as uuid)
+                  and lower(e) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
+                """)
+                .param("eventId", eventId).param("hold", HOLD).param("own", ownPendingId)
+                .param("emails", json.write(List.copyOf(notCleanedEmails)))
+                .query(String.class)
+                .list();
+        if (!paying.isEmpty()) {
+            throw ApiException.conflict("payment_in_progress", (paying.contains(leader) ? "You're" : paying.get(0) + " is")
+                    + " part of a card payment that's still open for this event. Finish it, or try again in "
+                    + StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes.");
+        }
+
         if (groupCodeId == null && event.maxAttendees() != null) {
-            int seatsTaken = jdbc.sql(
-                    "select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp"
-                            + " where event_id = :eventId and cancelled_at is null")
-                    .param("eventId", eventId)
+            // Seats in open card checkouts are held, or several people could pay for the last one.
+            int seatsTaken = jdbc.sql("""
+                    select (select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp
+                            where event_id = :eventId and cancelled_at is null)
+                         + (select coalesce(sum(public.rsvp_seat_count(to_jsonb(group_emails))), 0)
+                            from public.event_rsvp_pending_payments
+                            where event_id = :eventId and status = 'pending' and created_at > now() - cast(:hold as interval)
+                              and id is distinct from cast(:own as uuid))
+                    """)
+                    .param("eventId", eventId).param("hold", HOLD).param("own", ownPendingId)
                     .query(Integer.class).single();
 
             if (seatsTaken + groupSize > event.maxAttendees()) {
@@ -237,6 +261,9 @@ public class RsvpRules {
      * holds, several people could pay for the last use and all but one would need a refund.
      * Callers hold the event's lock, so two checks can't both take the last use.
      */
+    /** How long an open card checkout holds its seats and code use: until Stripe expires it. */
+    private static final String HOLD = StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes";
+
     private boolean codeUsable(UUID eventId, UUID groupCodeId, UUID ownPendingId) {
         return jdbc.sql("""
                 select exists(
@@ -250,7 +277,7 @@ public class RsvpRules {
                       ) < c.use_limit)
                 """)
                 .param("id", groupCodeId).param("eventId", eventId)
-                .param("hold", StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes").param("own", ownPendingId)
+                .param("hold", HOLD).param("own", ownPendingId)
                 .query(Boolean.class).single();
     }
 

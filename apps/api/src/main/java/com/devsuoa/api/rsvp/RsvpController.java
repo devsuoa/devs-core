@@ -127,6 +127,37 @@ public class RsvpController {
         }
     }
 
+    /**
+     * Someone who went back from Stripe and starts again would otherwise have two checkouts open and
+     * could pay twice. Expire their open ones at Stripe first, so they can't be paid; if one already
+     * was, refuse (its RSVP is on the way).
+     */
+    private void replaceOpenCheckouts(UUID eventId, String leaderEmail) {
+        record Open(UUID id, String sessionId) {
+        }
+        List<Open> open = jdbc.sql("""
+                select id, stripe_checkout_session_id from public.event_rsvp_pending_payments
+                where event_id = :eventId and lower(leader_email) = lower(trim(:leader)) and status = 'pending'
+                  and created_at > now() - cast(:hold as interval)
+                """)
+                .param("eventId", eventId).param("leader", leaderEmail)
+                .param("hold", StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes")
+                .query((rs, n) -> new Open(rs.getObject("id", UUID.class), rs.getString("stripe_checkout_session_id")))
+                .list();
+        for (Open o : open) {
+            // No session yet means it's being created this instant: it may still become payable.
+            if (o.sessionId() == null || !stripe.expireCheckoutSession(o.sessionId())) {
+                throw ApiException.conflict("payment_in_progress",
+                        "Your earlier payment for this event is still going through. Check back in a few minutes.");
+            }
+            updatePending(o.id(), """
+                    update public.event_rsvp_pending_payments
+                    set status = 'failed', failure_reason = 'replaced', processed_at = now()
+                    where id = :id and status = 'pending'
+                    """, null);
+        }
+    }
+
     /** One screenshot pays for one RSVP: the same file on a second one is refused. */
     private void requireUnusedProof(String fingerprint) {
         boolean used = jdbc.sql("""
@@ -167,6 +198,7 @@ public class RsvpController {
         }
 
         UUID code = groupCode(eventId, form);
+        replaceOpenCheckouts(eventId, form.leaderEmail());
 
         // Check and save the pending row in one short transaction, so the Stripe call below
         // doesn't hold a database connection open.
