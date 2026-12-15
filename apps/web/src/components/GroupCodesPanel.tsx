@@ -288,24 +288,6 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
 
       {panel && lockout && (
         <div className="flex flex-col gap-3">
-          <Section title={`Blocked IPs (${lockout.blocked})`} defaultOpen={lockout.blocked > 0}>
-            <div className="font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
-                {lockout.blocked > 0
-                  ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
-                  : "No IPs are blocked from group codes."}
-              </p>
-              <button
-                type="button"
-                className="pixel-button text-xs px-3 py-2 shrink-0"
-                disabled={busy || lockout.blocked === 0}
-                onClick={() => run(() => unlockGroupCodes(eventId), "Unblocked.")}
-              >
-                Unlock
-              </button>
-            </div>
-          </Section>
-
           <Section title={`Active codes (${active.length}/${MAX_ACTIVE_CODES})`} defaultOpen>
             {active.length === 0 ? (
               <p className="font-sans text-white/70 text-sm">No Active Group Codes</p>
@@ -333,6 +315,24 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
                 busy={busy}
               />
             )}
+          </Section>
+
+          <Section title={`Blocked IPs (${lockout.blocked})`} defaultOpen={lockout.blocked > 0}>
+            <div className="font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
+                {lockout.blocked > 0
+                  ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
+                  : "No IPs are blocked from group codes."}
+              </p>
+              <button
+                type="button"
+                className="pixel-button text-xs px-3 py-2 shrink-0"
+                disabled={busy || lockout.blocked === 0}
+                onClick={() => run(() => unlockGroupCodes(eventId), "Unblocked.")}
+              >
+                Unlock
+              </button>
+            </div>
           </Section>
         </div>
       )}
