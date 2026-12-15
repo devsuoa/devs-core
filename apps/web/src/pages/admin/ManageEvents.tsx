@@ -15,6 +15,7 @@ import { showSiteToast } from "../../components/SiteToast";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
 import GroupCodesPanel from "../../components/GroupCodesPanel";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
+import { formatTime, parseTime } from "../../lib/marketingPortalController";
 
 const buildEmptyEventFormData = (): EventFormData => ({
   title: "",
@@ -151,6 +152,9 @@ const ManageEvents: React.FC = () => {
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<EventFormData>(buildEmptyEventFormData());
+  // Start and end, as in the marketing form; saved as event_time "6:15pm - 8:00pm".
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Event | null>(null);
   /** The event row that's open, showing its buttons. */
@@ -185,6 +189,8 @@ const ManageEvents: React.FC = () => {
 
   const resetForm = () => {
     setFormData(buildEmptyEventFormData());
+    setStartTime("");
+    setEndTime("");
     setEditingEvent(null);
     setShowForm(false);
     setUploadError(null);
@@ -209,6 +215,7 @@ const ManageEvents: React.FC = () => {
 
       const payload: EventFormData = {
         ...formData,
+        event_time: `${formatTime(startTime)} - ${formatTime(endTime)}`,
         max_attendees: formData.max_attendees ?? null,
         group_rsvp_max_emails: formData.group_rsvp_enabled
           ? (formData.group_rsvp_max_emails ?? null)
@@ -389,20 +396,57 @@ const ManageEvents: React.FC = () => {
                   </select>
                 </div>
 
-                <input
-                  type="date"
-                  className="pixel-input w-full"
-                  required
-                  value={formData.event_date}
-                  onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
-                />
+                <div>
+                  <label
+                    htmlFor="eventDate"
+                    className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                  >
+                    Date of Event<span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    id="eventDate"
+                    type="date"
+                    className="pixel-input w-full"
+                    required
+                    value={formData.event_date}
+                    onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
+                  />
+                </div>
 
-                <input
-                  className="pixel-input w-full"
-                  placeholder="Time (e.g. 6:00 PM)"
-                  value={formData.event_time || ""}
-                  onChange={(e) => setFormData({ ...formData, event_time: e.target.value })}
-                />
+                <div>
+                  <label
+                    htmlFor="eventStartTime"
+                    className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                  >
+                    Time of Event<span className="text-red-400">*</span>
+                  </label>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <input
+                      id="eventStartTime"
+                      type="time"
+                      aria-label="Start time"
+                      className="pixel-input w-full sm:flex-1"
+                      required
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                    />
+                    <span className="text-white/70 text-center">to</span>
+                    <input
+                      id="eventEndTime"
+                      type="time"
+                      aria-label="End time"
+                      className="pixel-input w-full sm:flex-1"
+                      required
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                    />
+                  </div>
+                  {editingEvent?.event_time && (!startTime || !endTime) && (
+                    <p className="font-sans text-xs text-white/50 mt-2">
+                      Saved before as "{editingEvent.event_time}". Pick the times again.
+                    </p>
+                  )}
+                </div>
 
                 <input
                   className="pixel-input w-full"
@@ -876,6 +920,9 @@ const ManageEvents: React.FC = () => {
                             setLinkWarning(null);
                             setGroupCodesEvent(null);
                             setEditingEvent(event);
+                            const [start = "", end = ""] = (event.event_time ?? "").split(" - ");
+                            setStartTime(parseTime(start));
+                            setEndTime(parseTime(end));
                             setFormData({
                               title: event.title,
                               description: event.description || "",

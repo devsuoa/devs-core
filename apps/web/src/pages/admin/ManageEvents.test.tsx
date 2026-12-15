@@ -22,7 +22,7 @@ const event = {
   image_url: null,
   tag: null,
   event_date: "2026-12-01",
-  event_time: null,
+  event_time: "6:00pm - 9:30pm",
   location: null,
   register_url: null,
   is_active: true,
@@ -81,6 +81,9 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
   fireEvent.click(screen.getByText("Edit"));
+  // The saved time is read back into the pickers.
+  expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("18:00");
+  expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("21:30");
 
   vi.mocked(api).mockRejectedValueOnce(
     new ApiError(400, "charge_required", "Set the price for a paid event."),
