@@ -204,6 +204,7 @@ const EventsCard = ({
   return (
     <div
       id={`event-card-${id}`}
+      // The back (with the Register button) is laid out for this 115% size: keep it, preview included.
       className={`relative transition-transform duration-300 ease-out ${
         previewMode ? "cursor-default" : "cursor-pointer"
       } ${flipped ? "lg:scale-115 z-50" : ""} ${className || ""}`}
