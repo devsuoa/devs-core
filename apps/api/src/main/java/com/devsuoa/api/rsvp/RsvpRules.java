@@ -181,7 +181,9 @@ public class RsvpRules {
             }
         }
 
-        checkAnswers(event.rsvpQuestions(), answers);
+        // A card payment's answers were checked when its checkout started; an admin editing the
+        // questions while they pay mustn't fail a payment already taken.
+        if (ownPendingId == null) checkAnswers(event.rsvpQuestions(), answers);
 
         // Nobody may be on two RSVPs for one event, as leader or in a group: they'd hold two seats.
         List<String> alreadyIn = jdbc.sql("""

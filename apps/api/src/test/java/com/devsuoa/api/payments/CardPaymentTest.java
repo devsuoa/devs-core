@@ -194,4 +194,20 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(rsvps(event, leader)).isZero();
         assertThat(pendingStatus(pending)).isEqualTo("failed:not_enough_spots");
     }
+
+    @Test
+    void aQuestionAddedWhileTheyPayDoesNotFailThePayment() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID pending = startCheckout(event, leader);
+
+        // An admin adds a required question while they're on Stripe's page.
+        sql("update public.events set rsvp_questions = '[{\"id\":\"diet\",\"prompt\":\"Diet?\",\"type\":\"single_select\","
+                + "\"required\":true,\"options\":[\"None\",\"Vegan\"]}]' where id = '" + event + "' returning 1", Integer.class);
+
+        paid(pending).andExpect(status().isOk());
+
+        assertThat(rsvps(event, leader)).isEqualTo(1);
+        assertThat(pendingStatus(pending)).isEqualTo("completed:");
+    }
 }
