@@ -576,7 +576,7 @@ const ManageEvents: React.FC = () => {
                 <SlideOutCloseButton onClick={cancelForm} disabled={saving} />
               </div>
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-6 font-sans">
+              <form onSubmit={handleSubmit} className="@container flex flex-col gap-6 font-sans">
                 <input
                   className="pixel-input w-full"
                   placeholder="Title"
@@ -624,56 +624,59 @@ const ManageEvents: React.FC = () => {
                   </select>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="eventDate"
-                    className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
-                  >
-                    Date of Event<span className="text-red-400">*</span>
-                  </label>
-                  <input
-                    id="eventDate"
-                    type="date"
-                    className="pixel-input w-full"
-                    required
-                    value={formData.event_date}
-                    onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="eventStartTime"
-                    className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
-                  >
-                    Time of Event<span className="text-red-400">*</span>
-                  </label>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                {/* Side by side once the form is wide enough for three pickers. */}
+                <div className="flex flex-col gap-6 @xl:flex-row">
+                  <div className="@xl:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventDate"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Date of Event<span className="text-red-400">*</span>
+                    </label>
                     <input
-                      id="eventStartTime"
-                      type="time"
-                      aria-label="Start time"
-                      className="pixel-input w-full sm:flex-1"
+                      id="eventDate"
+                      type="date"
+                      className="pixel-input w-full"
                       required
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                    />
-                    <span className="text-white/70 text-center">to</span>
-                    <input
-                      id="eventEndTime"
-                      type="time"
-                      aria-label="End time"
-                      className="pixel-input w-full sm:flex-1"
-                      required
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
+                      value={formData.event_date}
+                      onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
                     />
                   </div>
-                  {formTab === "edit" && editingEvent?.event_time && (!startTime || !endTime) && (
-                    <p className="font-sans text-xs text-white/50 mt-2">
-                      Saved before as "{editingEvent.event_time}". Pick the times again.
-                    </p>
-                  )}
+
+                  <div className="@xl:flex-[2] min-w-0">
+                    <label
+                      htmlFor="eventStartTime"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Time of Event<span className="text-red-400">*</span>
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        id="eventStartTime"
+                        type="time"
+                        aria-label="Start time"
+                        className="pixel-input w-full sm:flex-1"
+                        required
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                      />
+                      <span className="text-white/70 text-center">to</span>
+                      <input
+                        id="eventEndTime"
+                        type="time"
+                        aria-label="End time"
+                        className="pixel-input w-full sm:flex-1"
+                        required
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                      />
+                    </div>
+                    {formTab === "edit" && editingEvent?.event_time && (!startTime || !endTime) && (
+                      <p className="font-sans text-xs text-white/50 mt-2">
+                        Saved before as "{editingEvent.event_time}". Pick the times again.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <input
