@@ -13,11 +13,10 @@ export interface GroupCode {
   active: boolean;
 }
 
-/** Wrong-code lockout for an event: locked after 10 wrong codes within an hour. */
+/** Networks blocked from group codes after 3 wrong codes on this event, for 12 hours each. */
 export interface GroupCodeLockout {
-  failed_attempts: number;
-  locked: boolean;
-  locked_until: string | null;
+  blocked: number;
+  blocked_until: string | null;
 }
 
 export interface GroupCodePanel {

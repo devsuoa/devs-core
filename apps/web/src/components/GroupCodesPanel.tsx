@@ -15,7 +15,7 @@ const PAGE_SIZE = 10;
 /** Same limits the API enforces. */
 const MAX_ACTIVE_CODES = 10;
 const MAX_USE_LIMIT = 500;
-const WRONG_CODE_LIMIT = 10;
+const WRONG_CODE_LIMIT = 3;
 
 const formatWhen = (iso: string) =>
   new Date(iso).toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "short" });
@@ -192,18 +192,16 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
       {panel && lockout && (
         <>
           <div className="pixel-panel p-4 mb-6 font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <p className={lockout.locked ? "text-red-400" : "text-white/80"} role="status">
-              {lockout.locked
-                ? `Code entry is locked: ${WRONG_CODE_LIMIT} wrong codes in the last hour. It unlocks by itself at ${formatWhen(lockout.locked_until!)}.`
-                : lockout.failed_attempts > 0
-                  ? `${lockout.failed_attempts} wrong code${lockout.failed_attempts === 1 ? "" : "s"} in the last hour. Code entry locks at ${WRONG_CODE_LIMIT}.`
-                  : "No wrong codes in the last hour."}
+            <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
+              {lockout.blocked > 0
+                ? `${lockout.blocked} network${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
+                : "No networks are blocked from group codes."}
             </p>
             <button
               type="button"
               className="pixel-button text-xs px-3 py-2 shrink-0"
-              disabled={busy || lockout.failed_attempts === 0}
-              onClick={() => run(() => unlockGroupCodes(eventId), "Code entry unlocked.")}
+              disabled={busy || lockout.blocked === 0}
+              onClick={() => run(() => unlockGroupCodes(eventId), "Unblocked.")}
             >
               Unlock
             </button>

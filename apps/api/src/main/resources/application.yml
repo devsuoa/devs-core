@@ -23,7 +23,10 @@ spring:
 
 server:
   port: ${PORT:8080}
-  # Behind Fly/Railway/Cloudflare the client IP arrives in X-Forwarded-For.
+  # Behind Fly/Railway/Cloudflare the client IP arrives in X-Forwarded-For. The rate limit and
+  # group code blocks go by IP: left at none behind a proxy, every visitor shares the proxy's IP
+  # and one person's wrong codes block everyone. Set native AND server.tomcat.remoteip's trusted
+  # proxies to the host's ranges, or visitors can fake their IP with the header.
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   error:
     include-stacktrace: never
@@ -45,7 +48,7 @@ devs:
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   schema:
     # The API refuses to start against a database older than this migration.
-    required-version: "20261216.1010"
+    required-version: "20261216.1020"
     check-on-startup: ${SCHEMA_CHECK:true}
   supabase:
     url: ${SUPABASE_URL:}

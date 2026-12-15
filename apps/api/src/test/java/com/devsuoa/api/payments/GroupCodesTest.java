@@ -33,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * Group codes: the admin panel, what a code lets a group past, the wrong-code lockout, and the
@@ -84,8 +85,26 @@ class GroupCodesTest extends IntegrationTest {
         return new String[] {JsonPath.read(body, "$.id"), JsonPath.read(body, "$.code")};
     }
 
+    /** Wrong codes are counted per network, so each request comes from its own unless a test says otherwise. */
+    private static String anyIp() {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        return "10." + r.nextInt(256) + "." + r.nextInt(256) + "." + r.nextInt(1, 255);
+    }
+
+    private static RequestPostProcessor from(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
+    }
+
     private ResultActions rsvp(UUID event, String leader, String code, String... group) throws Exception {
+        return rsvpFrom(anyIp(), event, leader, code, group);
+    }
+
+    private ResultActions rsvpFrom(String ip, UUID event, String leader, String code, String... group) throws Exception {
         return mvc.perform(post("/api/events/" + event + "/rsvps")
+                .with(from(ip))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body(leader, code, group)));
     }
@@ -234,42 +253,84 @@ class GroupCodesTest extends IntegrationTest {
     // ---- lockout ----
 
     @Test
-    void tenWrongCodesLockEntryUntilAnAdminUnlocks() throws Exception {
+    void threeWrongCodesBlockTheNetworkFor12HoursWithAWarningFirst() throws Exception {
         UUID event = event(false, true, 4, null);
         String[] code = code(event, 5);
         String wrong = code[1].equals("AAAAAA") ? "BBBBBB" : "AAAAAA";
+        String ip = anyIp();
 
-        for (int i = 0; i < 9; i++) rsvp(event, stranger(), wrong).andExpect(jsonPath("$.code").value("invalid_group_code"));
+        rsvpFrom(ip, event, stranger(), wrong)
+                .andExpect(jsonPath("$.code").value("invalid_group_code"))
+                .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("One more"))));
+        // The last try before the block warns.
+        rsvpFrom(ip, event, stranger(), wrong)
+                .andExpect(jsonPath("$.code").value("invalid_group_code"))
+                .andExpect(jsonPath("$.detail").value(Matchers.containsString("One more wrong code will block")));
         // A right code doesn't count against the limit.
-        rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
-        panel(event).andExpect(jsonPath("$.lockout.failed_attempts").value(9))
-                .andExpect(jsonPath("$.lockout.locked").value(false));
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
+        panel(event).andExpect(jsonPath("$.lockout.blocked").value(0));
 
-        rsvp(event, stranger(), wrong).andExpect(jsonPath("$.code").value("invalid_group_code"));
-        // Locked now: even the right code is refused, without being looked up.
-        rsvp(event, stranger(), code[1])
+        rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("code_locked"));
-        panel(event).andExpect(jsonPath("$.lockout.locked").value(true))
-                .andExpect(jsonPath("$.lockout.locked_until").isNotEmpty());
+        assertThat(sql("select blocked_until > now() + interval '11 hours 59 minutes' from public.group_code_blocks where network = '"
+                + ip + "'", Boolean.class)).isTrue();
 
-        // Other events aren't affected.
+        // Blocked now: even the right code is refused, on every event.
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isTooManyRequests());
         UUID other = event(false, true, 4, null);
-        rsvp(other, stranger(), code(other, 1)[1]).andExpect(status().isCreated());
+        String otherCode = code(other, 5)[1];
+        rsvpFrom(ip, other, stranger(), otherCode).andExpect(status().isTooManyRequests());
+        // Other networks aren't affected.
+        rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
+
+        panel(event).andExpect(jsonPath("$.lockout.blocked").value(1))
+                .andExpect(jsonPath("$.lockout.blocked_until").isNotEmpty());
+        // The other event's panel doesn't show it: the wrong codes were typed on this one.
+        panel(other).andExpect(jsonPath("$.lockout.blocked").value(0));
 
         mvc.perform(delete("/api/admin/events/" + event + "/group-code-lockout").header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());
-        panel(event).andExpect(jsonPath("$.lockout.locked").value(false));
-        rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
+        panel(event).andExpect(jsonPath("$.lockout.blocked").value(0));
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
+        assertThat(sql("select count(*) from public.admin_audit_log where target_table = 'group_code_blocks' and action = 'DELETE'"
+                + " and target_old ->> 'network' = '" + ip + "'", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void blocksAndCountsRunOutAfter12Hours() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String[] code = code(event, 5);
+        String ip = anyIp();
+        for (int i = 0; i < MAX_WRONG_CODES; i++) rsvpFrom(ip, event, stranger(), "ZZZZZZ");
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isTooManyRequests());
+
+        sql("update public.group_code_blocks set window_start = now() - interval '24 hours 1 minute',"
+                + " blocked_until = now() - interval '1 minute' where network = '" + ip + "' returning 1", Integer.class);
+
+        rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
+        // The old count went with it: a wrong code is the first again, with no warning.
+        rsvpFrom(ip, event, stranger(), "ZZZZZZ")
+                .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("One more"))));
+    }
+
+    @Test
+    void anIpv6ConnectionCountsAsOneNetwork() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String block = "2001:db8:" + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x10000)) + ":7:";
+        rsvpFrom(block + ":1", event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest());
+        rsvpFrom(block + "a:b:c:d", event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest());
+        rsvpFrom(block + "ffff:0:0:2", event, stranger(), "ZZZZZZ").andExpect(status().isTooManyRequests());
     }
 
     @Test
     void parallelGuessesCantSlipPastTheLimit() throws Exception {
         UUID event = event(false, true, 4, null);
-        String wrong = "ZZZZZZ";
-        List<Integer> statuses = parallel(30, () -> rsvp(event, stranger(), wrong).andReturn().getResponse().getStatus());
-        assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(MAX_WRONG_CODES);
-        assertThat(statuses.stream().filter(s -> s == 429).count()).isEqualTo(30 - MAX_WRONG_CODES);
+        String ip = anyIp();
+        List<Integer> statuses = parallel(30, () -> rsvpFrom(ip, event, stranger(), "ZZZZZZ").andReturn().getResponse().getStatus());
+        // Only the first two are looked up and refused; the third blocks, and so is everything after.
+        assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(MAX_WRONG_CODES - 1);
+        assertThat(statuses.stream().filter(s -> s == 429).count()).isEqualTo(30 - (MAX_WRONG_CODES - 1));
     }
 
     @Test
@@ -310,7 +371,7 @@ class GroupCodesTest extends IntegrationTest {
         String[] code = code(event, 1);
         when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session("cs_" + UUID.randomUUID(), "https://stripe.test/pay"));
 
-        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout").with(from(anyIp()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(stranger(), code[1], stranger(), stranger())))
                 .andExpect(status().isOk());
@@ -340,13 +401,13 @@ class GroupCodesTest extends IntegrationTest {
         when(stripe.createCheckoutSession(any()))
                 .thenAnswer(call -> new StripeClient.Session("cs_" + UUID.randomUUID(), "https://stripe.test/pay"));
 
-        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout").with(from(anyIp()))
                         .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
                 .andExpect(status().isOk());
         UUID first = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
 
         // The only use is being paid for: a second person can't start paying for it.
-        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout").with(from(anyIp()))
                         .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("code_in_use"));
@@ -354,7 +415,7 @@ class GroupCodesTest extends IntegrationTest {
         // Once that checkout is older than Stripe keeps it open, the hold is gone.
         sql("update public.event_rsvp_pending_payments set created_at = now() - interval '32 minutes' where id = '" + first
                 + "' returning id", UUID.class);
-        mvc.perform(post("/api/events/" + event + "/rsvps/checkout")
+        mvc.perform(post("/api/events/" + event + "/rsvps/checkout").with(from(anyIp()))
                         .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
                 .andExpect(status().isOk());
 
@@ -458,12 +519,12 @@ class GroupCodesTest extends IntegrationTest {
         // A free RSVP that used a code. No payment: an event with payments can't be deleted at all.
         sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event + "', '" + stranger()
                 + "', '" + code[0] + "') returning id", UUID.class);
-        rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest()); // makes a lockout row
+        rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest()); // makes a block row for the event
 
         mvc.perform(delete("/api/admin/events/" + event).header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());
 
-        for (String table : List.of("events_rsvp", "event_group_codes", "event_group_code_lockouts")) {
+        for (String table : List.of("events_rsvp", "event_group_codes", "group_code_blocks")) {
             assertThat(sql("select count(*) from public." + table + " where event_id = '" + event + "'", Long.class))
                     .as(table).isZero();
         }

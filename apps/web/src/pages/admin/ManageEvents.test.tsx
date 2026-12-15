@@ -141,7 +141,7 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
     if (path === "/api/admin/events/e1/group-codes")
       return {
         codes: [code("c1", "ABC234", true), code("c2", "XYZ789", false)],
-        lockout: { failed_attempts: 10, locked: true, locked_until: "2026-12-15T01:00:00Z" },
+        lockout: { blocked: 1, blocked_until: "2026-12-15T01:00:00Z" },
       };
     return undefined;
   });
@@ -154,7 +154,7 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
   for (const column of ["Code", "Use Count", "Use Limit", "Author", "Created", "Expires"]) {
     expect(screen.getAllByText(column).length).toBe(2); // active and expired tables
   }
-  expect(screen.getByRole("status").textContent).toMatch(/locked/i);
+  expect(screen.getByRole("status").textContent).toMatch(/1 network is blocked/i);
 
   fireEvent.click(screen.getByText("Unlock"));
   await vi.waitFor(() =>
@@ -168,7 +168,7 @@ test("the Group Codes panel says when there are no active codes", async () => {
   vi.mocked(api).mockImplementation(async (path: string) =>
     path === "/api/admin/events"
       ? [event]
-      : { codes: [], lockout: { failed_attempts: 0, locked: false, locked_until: null } },
+      : { codes: [], lockout: { blocked: 0, blocked_until: null } },
   );
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
@@ -182,7 +182,7 @@ test("deleting an event closes its Group Codes panel", async () => {
   vi.mocked(api).mockImplementation(async (path: string, options?: { method?: string }) => {
     if (path === "/api/admin/events" && !options?.method) return [event];
     if (path === "/api/admin/events/e1/group-codes")
-      return { codes: [], lockout: { failed_attempts: 0, locked: false, locked_until: null } };
+      return { codes: [], lockout: { blocked: 0, blocked_until: null } };
     return undefined;
   });
   renderPage();
@@ -205,7 +205,7 @@ test("a slow reply for the last event's group codes never shows under another ev
   const second = { ...event, id: "e2", title: "Hackathon" };
   vi.mocked(api).mockImplementation(async (path: string) => {
     if (path === "/api/admin/events") return [event, second];
-    const lockout = { failed_attempts: 0, locked: false, locked_until: null };
+    const lockout = { blocked: 0, blocked_until: null };
     const code = (value: string) => ({
       id: value,
       code: value,

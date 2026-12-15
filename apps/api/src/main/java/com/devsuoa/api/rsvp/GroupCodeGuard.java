@@ -1,6 +1,10 @@
 package com.devsuoa.api.rsvp;
 
 import com.devsuoa.api.common.ApiException;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,15 +15,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Checks a group code typed into the public RSVP form, and stops guessing: after
- * {@value #MAX_WRONG_CODES} wrong codes for an event within an hour, code entry for that event is
- * locked until the hour is up or an admin unlocks it. The count is per event, not per IP, so
- * VPNs and rotating IPs don't help a guesser.
+ * Checks a group code typed into the public RSVP form, and stops guessing: {@value #MAX_WRONG_CODES}
+ * wrong codes from one network within 12 hours block it from group codes for 12 hours. The second
+ * wrong code warns that the next one blocks. An admin can clear a block from the event's panel.
+ *
+ * <p>A network is one IPv4 address or one IPv6 /64. This relies on the request's address being the
+ * visitor's: behind a proxy, set the forwarded-header settings for it (see application.yml), or
+ * every visitor shares the proxy's address and one person's typos block everyone.
  */
 @Component
 public class GroupCodeGuard {
 
-    public static final int MAX_WRONG_CODES = 10;
+    public static final int MAX_WRONG_CODES = 3;
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -34,33 +41,45 @@ public class GroupCodeGuard {
      * is counted before the code is looked up, and a correct one is taken off again, so parallel
      * guesses can't slip past the limit.
      *
-     * <p>Call it before the RSVP's own transaction: the counter has to be saved even when the
-     * RSVP fails, and the RSVP transaction locks the event row the counter refers to.
+     * <p>Call it before the RSVP's own transaction: the count has to be saved even when the RSVP
+     * fails.
      */
-    public UUID verify(UUID eventId, String typed) {
+    public UUID verify(UUID eventId, String typed, String remoteAddr) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("GroupCodeGuard.verify must run before the RSVP transaction");
         }
+        String network = network(remoteAddr);
 
-        Integer failures = tx.execute(s -> {
+        Integer attempt = tx.execute(s -> {
             boolean published = jdbc.sql("select exists(select 1 from public.events where id = :id and coalesce(is_active, false))")
                     .param("id", eventId).query(Boolean.class).single();
             if (!published) return null;
+
+            // Rows whose window and block are both over are no use; don't keep IP addresses longer than needed.
+            jdbc.sql("""
+                    delete from public.group_code_blocks where id in (
+                        select id from public.group_code_blocks
+                        where window_start <= now() - interval '12 hours' and (blocked_until is null or blocked_until <= now())
+                        for update skip locked)
+                    """).update();
+            jdbc.sql("insert into public.group_code_blocks (network) values (:network) on conflict (network) do nothing")
+                    .param("network", network).update();
+            boolean blocked = jdbc.sql("""
+                    select coalesce(blocked_until > now(), false) from public.group_code_blocks where network = :network for update
+                    """).param("network", network).query(Boolean.class).single();
+            if (blocked) return MAX_WRONG_CODES + 1;
             return jdbc.sql("""
-                    insert into public.event_group_code_lockouts as l (event_id, window_start, failures)
-                    values (:eventId, now(), 1)
-                    on conflict (event_id) do update set
-                        window_start = case when l.window_start <= now() - interval '1 hour' then now() else l.window_start end,
-                        failures = case when l.window_start <= now() - interval '1 hour' then 1 else l.failures + 1 end
+                    update public.group_code_blocks
+                    set failures = failures + 1, event_id = :eventId,
+                        blocked_until = case when failures + 1 >= :max then now() + interval '12 hours' end
+                    where network = :network
                     returning failures
                     """)
-                    .param("eventId", eventId).query(Integer.class).single();
+                    .param("eventId", eventId).param("max", MAX_WRONG_CODES).param("network", network)
+                    .query(Integer.class).single();
         });
-        if (failures == null) throw ApiException.notFound("Event");
-        if (failures > MAX_WRONG_CODES) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "code_locked",
-                    "Too many wrong group codes for this event. Try again later, or ask the DEVS team.");
-        }
+        if (attempt == null) throw ApiException.notFound("Event");
+        if (attempt > MAX_WRONG_CODES) throw blocked();
 
         String code = typed.trim().toUpperCase(Locale.ROOT);
         Optional<UUID> id = jdbc.sql("""
@@ -70,15 +89,45 @@ public class GroupCodeGuard {
                 .param("eventId", eventId).param("code", code)
                 .query(UUID.class).optional();
         // Same answer for wrong, expired and used-up codes: nothing to learn from the difference.
-        if (id.isEmpty()) throw invalid();
+        if (id.isEmpty()) {
+            if (attempt == MAX_WRONG_CODES) throw blocked();
+            if (attempt == MAX_WRONG_CODES - 1) {
+                throw ApiException.badRequest("invalid_group_code", "That group code isn't valid for this event. "
+                        + "One more wrong code will block group codes on your network for 12 hours.");
+            }
+            throw invalid();
+        }
 
-        tx.executeWithoutResult(s -> jdbc.sql(
-                "update public.event_group_code_lockouts set failures = greatest(failures - 1, 0) where event_id = :eventId")
-                .param("eventId", eventId).update());
+        tx.executeWithoutResult(s -> jdbc.sql("""
+                update public.group_code_blocks
+                set failures = greatest(failures - 1, 0),
+                    blocked_until = case when failures - 1 >= :max then blocked_until end
+                where network = :network
+                """)
+                .param("max", MAX_WRONG_CODES).param("network", network).update());
         return id.get();
+    }
+
+    /** One IPv4 address, or the /64 an IPv6 address is in. */
+    static String network(String remoteAddr) {
+        try {
+            InetAddress address = InetAddress.ofLiteral(remoteAddr);
+            if (!(address instanceof Inet6Address)) return address.getHostAddress();
+            byte[] bytes = address.getAddress();
+            Arrays.fill(bytes, 8, 16, (byte) 0);
+            return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
+        } catch (IllegalArgumentException | UnknownHostException e) {
+            return remoteAddr; // never happens for a servlet's remote address, which is always a literal
+        }
     }
 
     public static ApiException invalid() {
         return ApiException.badRequest("invalid_group_code", "That group code isn't valid for this event.");
+    }
+
+    private static ApiException blocked() {
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "code_locked",
+                "Too many wrong group codes, so group codes are blocked on your network for 12 hours. "
+                        + "If this is a mistake, ask the DEVS team.");
     }
 }

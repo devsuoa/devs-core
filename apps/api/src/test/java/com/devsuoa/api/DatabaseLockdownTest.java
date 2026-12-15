@@ -21,7 +21,7 @@ class DatabaseLockdownTest extends IntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"members", "student_major", "student_degree", "profiles", "events_rsvp", "admin_audit_log",
             "member_registry", "event_rsvp_pending_payments", "events", "links", "event_todo_comments",
-            "event_group_codes", "event_group_code_lockouts"})
+            "event_group_codes", "group_code_blocks"})
     void anonCannotReadTables(String table) {
         assertThatThrownBy(() -> asRole("anon", null, "select count(*) from public." + table))
                 .isInstanceOf(SQLException.class)
@@ -30,7 +30,7 @@ class DatabaseLockdownTest extends IntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"members", "student_major", "profiles", "events_rsvp", "admin_audit_log",
-            "event_group_codes", "event_group_code_lockouts"})
+            "event_group_codes", "group_code_blocks"})
     void loggedInUsersCannotReadTablesDirectly(String table) {
         assertThatThrownBy(() -> asRole("authenticated", PLAIN_USER.toString(), "select count(*) from public." + table))
                 .isInstanceOf(SQLException.class)

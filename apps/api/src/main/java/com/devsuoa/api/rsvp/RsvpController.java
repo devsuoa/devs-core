@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.devsuoa.api.auth.ActorContext;
@@ -223,6 +225,8 @@ public class RsvpController {
     /** The group code's id if one was typed in (checked and counted against guessing), else null. */
     private UUID groupCode(UUID eventId, RsvpForm form) {
         String typed = form.groupCode();
-        return typed == null || typed.isBlank() ? null : codes.verify(eventId, typed);
+        if (typed == null || typed.isBlank()) return null;
+        String ip = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest().getRemoteAddr();
+        return codes.verify(eventId, typed, ip);
     }
 }
