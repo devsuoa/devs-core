@@ -254,7 +254,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
               max={MAX_USE_LIMIT}
               step={1}
               required
-              className="pixel-input w-full"
+              className="pixel-input w-full h-11! py-0!"
               value={useLimit}
               onChange={(e) => setUseLimit(e.target.value)}
             />
@@ -265,18 +265,18 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
               type="datetime-local"
               required
               min={toLocalInput(new Date())}
-              className="pixel-input w-full"
+              className="pixel-input w-full h-11! py-0!"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
             />
           </label>
           <div className="flex gap-2">
-            <button type="submit" className="pixel-button text-xs px-3 py-2" disabled={busy}>
+            <button type="submit" className="pixel-button text-xs px-3 h-11! py-0!" disabled={busy}>
               {busy ? "Creating..." : "Create"}
             </button>
             <button
               type="button"
-              className="pixel-button text-xs px-3 py-2"
+              className="pixel-button text-xs px-3 h-11! py-0!"
               disabled={busy}
               onClick={() => setCreating(false)}
             >
