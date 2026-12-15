@@ -88,7 +88,7 @@ const ImageDropZone: React.FC<{
   };
 
   return (
-    <div className="mb-6">
+    <div>
       <div
         className={`pixel-input w-full min-h-[120px] border-dashed p-4 flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
         onClick={() => inputRef.current?.click()}
@@ -330,9 +330,9 @@ const ManageEvents: React.FC = () => {
                 {editingEvent ? "Edit Event" : "Add Event"}
               </h2>
 
-              <form onSubmit={handleSubmit} className="space-y-6 font-sans">
+              <form onSubmit={handleSubmit} className="flex flex-col gap-6 font-sans">
                 <input
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Title"
                   required
                   value={formData.title}
@@ -340,7 +340,7 @@ const ManageEvents: React.FC = () => {
                 />
 
                 <textarea
-                  className="pixel-input w-full min-h-[100px] resize-y mb-6"
+                  className="pixel-input w-full min-h-[100px] resize-y"
                   placeholder="Description"
                   value={formData.description || ""}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -360,7 +360,7 @@ const ManageEvents: React.FC = () => {
                     Tag
                   </label>
                   <select
-                    className="pixel-input w-full cursor-pointer mb-6"
+                    className="pixel-input w-full cursor-pointer"
                     value={formData.tag || ""}
                     onChange={(e) => {
                       setFormData({ ...formData, tag: e.target.value });
@@ -379,21 +379,21 @@ const ManageEvents: React.FC = () => {
 
                 <input
                   type="date"
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   required
                   value={formData.event_date}
                   onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
                 />
 
                 <input
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Time (e.g. 6:00 PM)"
                   value={formData.event_time || ""}
                   onChange={(e) => setFormData({ ...formData, event_time: e.target.value })}
                 />
 
                 <input
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Location"
                   value={formData.location || ""}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
@@ -401,13 +401,13 @@ const ManageEvents: React.FC = () => {
 
                 <input
                   type="url"
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Register URL (https://...)"
                   value={formData.register_url || ""}
                   onChange={(e) => setFormData({ ...formData, register_url: e.target.value })}
                 />
 
-                <div className="flex items-center gap-2 mb-6 p-4 rounded">
+                <div className="flex items-center gap-2">
                   <input
                     id="is-active-toggle"
                     type="checkbox"
@@ -428,7 +428,7 @@ const ManageEvents: React.FC = () => {
                 </div>
 
                 {!editingEvent && (
-                  <div className="flex items-center gap-2 mb-6 p-4 rounded">
+                  <div className="flex items-center gap-2">
                     <input
                       id="auto-create-link-toggle"
                       type="checkbox"
@@ -445,29 +445,29 @@ const ManageEvents: React.FC = () => {
                   </div>
                 )}
 
-                <div className="pixel-panel p-4 sm:p-5 mb-6">
-                  <h3 className="font-silkscreen text-white text-xs sm:text-sm mb-4">
-                    RSVP Settings
-                  </h3>
+                <div className="pixel-panel p-4 sm:p-5 flex flex-col gap-4">
+                  <h3 className="font-silkscreen text-white text-xs sm:text-sm">RSVP Settings</h3>
 
-                  <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                    Max attendees (optional)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    className="pixel-input w-full mb-6"
-                    placeholder="Leave blank for unlimited"
-                    value={formData.max_attendees ?? ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        max_attendees: e.target.value === "" ? null : Number(e.target.value),
-                      })
-                    }
-                  />
+                  <div>
+                    <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                      Max attendees (optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      className="pixel-input w-full"
+                      placeholder="Leave blank for unlimited"
+                      value={formData.max_attendees ?? ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          max_attendees: e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
 
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex items-center gap-2">
                     <input
                       id="group-rsvp-toggle"
                       type="checkbox"
@@ -492,27 +492,29 @@ const ManageEvents: React.FC = () => {
 
                   {formData.group_rsvp_enabled && (
                     <>
-                      <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                        Max people per group (including the leader)
-                      </label>
-                      <input
-                        type="number"
-                        min={2}
-                        className="pixel-input w-full mb-6"
-                        placeholder="e.g. 5"
-                        value={formData.group_rsvp_max_emails ?? ""}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            group_rsvp_max_emails:
-                              e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                      />
+                      <div>
+                        <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                          Max people per group (including the leader)
+                        </label>
+                        <input
+                          type="number"
+                          min={2}
+                          className="pixel-input w-full"
+                          placeholder="e.g. 5"
+                          value={formData.group_rsvp_max_emails ?? ""}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              group_rsvp_max_emails:
+                                e.target.value === "" ? null : Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
                     </>
                   )}
 
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex items-center gap-2">
                     <input
                       id="payment-toggle"
                       type="checkbox"
@@ -538,25 +540,27 @@ const ManageEvents: React.FC = () => {
 
                   {formData.payment_enabled && (
                     <>
-                      <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                        Charge amount per person (NZD)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        className="pixel-input w-full mb-6"
-                        placeholder="e.g. 15.00"
-                        value={formData.charge_amount ?? ""}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            charge_amount: e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                      />
+                      <div>
+                        <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                          Charge amount per person (NZD)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className="pixel-input w-full"
+                          placeholder="e.g. 15.00"
+                          value={formData.charge_amount ?? ""}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              charge_amount: e.target.value === "" ? null : Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
 
-                      <div className="flex items-center gap-2 mb-4">
+                      <div className="flex items-center gap-2">
                         <input
                           id="bank-transfer-toggle"
                           type="checkbox"
@@ -578,7 +582,7 @@ const ManageEvents: React.FC = () => {
                     </>
                   )}
 
-                  <div className="mt-4">
+                  <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <p className="font-sans text-white text-xs sm:text-sm">
                         Additional RSVP questions
