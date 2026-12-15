@@ -785,11 +785,11 @@ const ManageEvents: React.FC = () => {
           )}
 
           <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0">
-            <h2 className="font-pixelify text-white text-xs sm:text-sm mb-6">
+            <h2 className="font-pixelify text-white text-lg sm:text-xl mb-4">
               All Events ({events.length}){query && ` · ${shownEvents.length} matching`}
             </h2>
 
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               {events.length === 0 && !error && (
                 <p className="font-sans text-white/70 text-sm">
                   No events yet. Use Add New Event to create one.
@@ -807,7 +807,7 @@ const ManageEvents: React.FC = () => {
                       aria-expanded={expanded}
                       aria-controls={`event-actions-${event.id}`}
                       onClick={() => setExpandedId(expanded ? null : event.id)}
-                      className="w-full p-4 sm:p-6 flex justify-between items-start gap-3 text-left touch-manipulation"
+                      className="w-full px-4 py-2.5 sm:px-5 flex justify-between items-center gap-3 text-left touch-manipulation"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-sans text-white wrap-break-word">
@@ -818,7 +818,7 @@ const ManageEvents: React.FC = () => {
                             </span>
                           )}
                         </p>
-                        <p className="font-sans text-gray-400 text-xs mt-1">
+                        <p className="font-sans text-gray-400 text-xs mt-0.5">
                           {new Date(event.event_date).toDateString()}
                         </p>
                       </div>
@@ -830,7 +830,7 @@ const ManageEvents: React.FC = () => {
                     {expanded && (
                       <div
                         id={`event-actions-${event.id}`}
-                        className="flex flex-wrap gap-2 px-4 sm:px-6 pb-4 sm:pb-6"
+                        className="flex flex-wrap gap-2 px-4 sm:px-5 pb-3"
                       >
                         <button
                           className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
