@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.devsuoa.api.storage.BlobStore;
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -187,6 +189,27 @@ class RsvpApiTest extends IntegrationTest {
         String path = sql("select bank_payment_proof_path" + where, String.class);
         assertThat(path).startsWith("events/payments/" + PAID_EVENT + "/").endsWith(".png");
         assertThat(storageDir.resolve(BlobStore.PAYMENT_PROOFS).resolve(path)).exists();
+    }
+
+    @Test
+    void oneScreenshotPaysForOneRsvp() throws Exception {
+        // A PNG header, then bytes no other test uses.
+        byte[] screenshot = Arrays.copyOf(PNG, PNG.length + 16);
+        for (int i = PNG.length; i < screenshot.length; i++) screenshot[i] = (byte) ThreadLocalRandom.current().nextInt();
+
+        member("proof-first@example.test", 930000081L);
+        member("proof-second@example.test", 930000082L);
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-first@example.test\"}", screenshot).andExpect(status().isCreated());
+
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-second@example.test\"}", screenshot)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("proof_reused"));
+        assertThat(sql("select count(*) from public.events_rsvp where email = 'proof-second@example.test'", Long.class)).isZero();
+
+        // Once the first RSVP is cancelled (e.g. refunded), the screenshot is free again.
+        sql("update public.events_rsvp set cancelled_at = now(), cancel_reason = 'cancelled' where email = 'proof-first@example.test'"
+                + " returning 1", Integer.class);
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-second@example.test\"}", screenshot).andExpect(status().isCreated());
     }
 
     @Test

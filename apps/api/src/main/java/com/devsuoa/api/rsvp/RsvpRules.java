@@ -259,12 +259,13 @@ public class RsvpRules {
      * code, the database uses one of its uses as it saves the RSVP (and refuses if none are left).
      */
     public void save(UUID eventId, List<String> emails, String dietary, JsonNode answers, String paymentMethod,
-            String proofPath, UUID groupCodeId, String paymentIntentId) {
+            String proofPath, String proofSha256, UUID groupCodeId, String paymentIntentId) {
         jdbc.sql("""
                 insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers,
-                                                payment_method, bank_payment_proof_path, group_code_id, stripe_payment_intent_id)
+                                                payment_method, bank_payment_proof_path, bank_payment_proof_sha256, group_code_id,
+                                                stripe_payment_intent_id)
                 values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb),
-                        :paymentMethod, :proofPath, :groupCodeId, :paymentIntentId)
+                        :paymentMethod, :proofPath, :proofSha256, :groupCodeId, :paymentIntentId)
                 """)
                 .param("eventId", eventId)
                 .param("email", emails.get(0))
@@ -273,6 +274,7 @@ public class RsvpRules {
                 .param("answers", answers == null || answers.isNull() ? "{}" : json.write(answers))
                 .param("paymentMethod", paymentMethod)
                 .param("proofPath", proofPath)
+                .param("proofSha256", proofSha256)
                 .param("groupCodeId", groupCodeId)
                 .param("paymentIntentId", paymentIntentId)
                 .update();

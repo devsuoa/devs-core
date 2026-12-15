@@ -2,6 +2,9 @@ package com.devsuoa.api.rsvp;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,7 +88,7 @@ public class RsvpController {
             }
 
             List<String> cleanedEmails = check(eventId, form, event, code);
-            rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, code, null);
+            rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, null, code, null);
         });
     }
 
@@ -98,15 +101,22 @@ public class RsvpController {
         // transaction, so it doesn't hold the event's lock; the save then checks again, as the
         // event may have filled up meanwhile.
         UUID code = groupCode(eventId, form);
-        tx.executeWithoutResult(s -> checkBankTransfer(eventId, form, code));
-
         ImageFile image = ImageFile.from(proof);
+        String fingerprint = sha256(image.bytes());
+        tx.executeWithoutResult(s -> {
+            checkBankTransfer(eventId, form, code);
+            requireUnusedProof(fingerprint);
+        });
+
         String path = "events/payments/" + eventId + "/" + image.randomName();
         store.put(BlobStore.PAYMENT_PROOFS, path, image.bytes(), image.contentType());
 
         try {
-            tx.executeWithoutResult(s -> rules.save(eventId, checkBankTransfer(eventId, form, code),
-                    form.dietaryRequirements(), form.answers(), "bank_transfer", path, code, null));
+            tx.executeWithoutResult(s -> {
+                List<String> emails = checkBankTransfer(eventId, form, code);
+                requireUnusedProof(fingerprint);
+                rules.save(eventId, emails, form.dietaryRequirements(), form.answers(), "bank_transfer", path, fingerprint, code, null);
+            });
         } catch (RuntimeException e) {
             try {
                 store.delete(BlobStore.PAYMENT_PROOFS, path); // no RSVP, so don't keep their screenshot
@@ -114,6 +124,25 @@ public class RsvpController {
                 e.addSuppressed(deleteFailed);
             }
             throw e;
+        }
+    }
+
+    /** One screenshot pays for one RSVP: the same file on a second one is refused. */
+    private void requireUnusedProof(String fingerprint) {
+        boolean used = jdbc.sql("""
+                select exists(select 1 from public.events_rsvp where bank_payment_proof_sha256 = :sha and cancelled_at is null)
+                """).param("sha", fingerprint).query(Boolean.class).single();
+        if (used) {
+            throw ApiException.conflict("proof_reused", "That payment screenshot was already used for another RSVP. "
+                    + "Upload the screenshot of this payment, or ask the DEVS team.");
+        }
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every JVM has SHA-256
         }
     }
 

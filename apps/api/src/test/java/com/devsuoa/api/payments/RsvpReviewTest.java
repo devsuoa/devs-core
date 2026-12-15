@@ -129,7 +129,7 @@ class RsvpReviewTest extends IntegrationTest {
     void anUnexpectedErrorKeepsThePaymentAsFailed() throws Exception {
         UUID event = event(true);
         UUID pending = startCheckout(event, member("boom" + n() + "@example.test"));
-        doThrow(new IllegalStateException("boom")).when(rules).save(any(), any(), any(), any(), any(), any(), any(), any());
+        doThrow(new IllegalStateException("boom")).when(rules).save(any(), any(), any(), any(), any(), any(), any(), any(), any());
 
         paid(pending).andExpect(status().isOk());
 
