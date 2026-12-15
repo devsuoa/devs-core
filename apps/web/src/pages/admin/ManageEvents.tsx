@@ -18,7 +18,7 @@ import SlideOutCloseButton from "../../components/SlideOutCloseButton";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
 import { formatTime, parseTime } from "../../lib/marketingPortalController";
 
-type Tab = "view" | "edit" | "add";
+type Tab = "view" | "add" | "edit" | "codes";
 type FormTab = "add" | "edit";
 /** An Add or Edit form in progress. */
 type Draft = {
@@ -31,8 +31,9 @@ type Draft = {
 };
 const TABS: [Tab, string][] = [
   ["view", "View Events"],
-  ["edit", "Edit Event"],
   ["add", "Add Event"],
+  ["edit", "Edit Event"],
+  ["codes", "Group Codes"],
 ];
 
 const buildEmptyEventFormData = (): EventFormData => ({
@@ -440,15 +441,6 @@ const ManageEvents: React.FC = () => {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              {groupCodesEvent && (
-                <GroupCodesPanel
-                  // A fresh panel per event, so a slow reply for the last event can't show here.
-                  key={groupCodesEvent.id}
-                  eventId={groupCodesEvent.id}
-                  eventTitle={groupCodesEvent.title}
-                  onClose={() => setGroupCodesEvent(null)}
-                />
-              )}
               <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0">
                 <h2 className="font-sans font-semibold text-white text-lg sm:text-xl mb-4">
                   All Events ({events.length}){query && ` · ${shownEvents.length} matching`}
@@ -513,7 +505,10 @@ const ManageEvents: React.FC = () => {
                           >
                             <button
                               className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
-                              onClick={() => setGroupCodesEvent(event)}
+                              onClick={() => {
+                                setGroupCodesEvent(event);
+                                switchTab("codes");
+                              }}
                             >
                               Group Codes
                             </button>
@@ -550,12 +545,26 @@ const ManageEvents: React.FC = () => {
             </>
           )}
 
-          {tab === "edit" && !editingEvent && (
+          {((tab === "edit" && !editingEvent) || (tab === "codes" && !groupCodesEvent)) && (
             <div className="pixel-panel text-center">
               <p className="font-sans text-white/70 text-sm">
-                Open an event in View Events and choose Edit to change it here.
+                Open an event in View Events and choose {tab === "edit" ? "Edit" : "Group Codes"} to{" "}
+                {tab === "edit" ? "change it" : "manage its codes"} here.
               </p>
             </div>
+          )}
+
+          {tab === "codes" && groupCodesEvent && (
+            <GroupCodesPanel
+              // A fresh panel per event, so a slow reply for the last event can't show here.
+              key={groupCodesEvent.id}
+              eventId={groupCodesEvent.id}
+              eventTitle={groupCodesEvent.title}
+              onClose={() => {
+                setGroupCodesEvent(null);
+                setTab("view");
+              }}
+            />
           )}
 
           {formTab && (

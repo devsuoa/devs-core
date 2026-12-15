@@ -107,7 +107,7 @@ test("an event's buttons stay hidden until its row is opened", async () => {
   fireEvent.click(row);
   expect(row.getAttribute("aria-expanded")).toBe("true");
   for (const label of ["Group Codes", "Attendees", "Edit", "Delete"]) {
-    expect(screen.getByText(label)).toBeTruthy();
+    expect(within(row.parentElement!).getByText(label)).toBeTruthy();
   }
 });
 
@@ -150,7 +150,7 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
   });
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
-  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("ABC234")).toBeTruthy();
   expect(screen.getByText("XYZ789")).toBeTruthy();
@@ -175,7 +175,7 @@ test("the Group Codes panel says when there are no active codes", async () => {
   );
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
-  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
   expect((screen.getByText("Unlock") as HTMLButtonElement).disabled).toBe(true);
@@ -190,9 +190,10 @@ test("deleting an event closes its Group Codes panel", async () => {
   });
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
-  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
   expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
 
+  fireEvent.click(screen.getByRole("tab", { name: "View Events" }));
   fireEvent.click(screen.getByText("Delete"));
   const dialog = await screen.findByRole("dialog", { name: "Delete event" });
   fireEvent.click(within(dialog).getByText("Delete"));
@@ -200,7 +201,9 @@ test("deleting an event closes its Group Codes panel", async () => {
   await vi.waitFor(() =>
     expect(api).toHaveBeenCalledWith("/api/admin/events/e1", { method: "DELETE" }),
   );
-  await vi.waitFor(() => expect(screen.queryByText("No Active Group Codes")).toBeNull());
+  fireEvent.click(screen.getByRole("tab", { name: "Group Codes" }));
+  expect(await screen.findByText(/choose Group Codes to manage its codes here/)).toBeTruthy();
+  expect(screen.queryByText("No Active Group Codes")).toBeNull();
 });
 
 test("a slow reply for the last event's group codes never shows under another event", async () => {
@@ -227,9 +230,13 @@ test("a slow reply for the last event's group codes never shows under another ev
   });
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
-  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
+  expect(screen.getByRole("tab", { name: "Group Codes" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "View Events" }));
   fireEvent.click(screen.getByText("Hackathon"));
-  fireEvent.click(screen.getByText("Group Codes"));
+  fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
   expect(await screen.findByText("BBBBBB")).toBeTruthy();
 
   finishFirst(undefined);

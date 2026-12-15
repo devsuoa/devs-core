@@ -174,7 +174,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
   return (
     <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8 min-w-0">
       <div className="flex items-center justify-between gap-3 mb-6">
-        <h2 className="font-silkscreen text-white text-sm sm:text-base wrap-break-word">
+        <h2 className="font-sans font-semibold text-white text-base sm:text-lg wrap-break-word">
           Group Codes: {eventTitle}
         </h2>
         <SlideOutCloseButton onClick={onClose} label="Close" />
