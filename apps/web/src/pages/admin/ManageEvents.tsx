@@ -941,7 +941,7 @@ const ManageEvents: React.FC = () => {
                       aria-expanded={expanded}
                       aria-controls={`event-actions-${event.id}`}
                       onClick={() => setExpandedId(expanded ? null : event.id)}
-                      className="w-full px-12 py-5 flex justify-between items-center gap-3 text-left touch-manipulation cursor-pointer"
+                      className="w-full px-12 py-6 flex justify-between items-center gap-3 text-left touch-manipulation cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-sans text-white wrap-break-word">
@@ -964,7 +964,7 @@ const ManageEvents: React.FC = () => {
                     {expanded && (
                       <div
                         id={`event-actions-${event.id}`}
-                        className="flex flex-wrap gap-2 px-12 pb-5"
+                        className="flex flex-wrap gap-2 px-12 pb-6"
                       >
                         <button
                           className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
