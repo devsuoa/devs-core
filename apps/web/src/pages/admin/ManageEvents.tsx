@@ -555,7 +555,7 @@ const ManageEvents: React.FC = () => {
           )}
 
           {tab === "edit" && !editingEvent && (
-            <div className="pixel-panel">
+            <div className="pixel-panel w-fit max-w-full mx-auto text-center">
               <p className="font-sans text-white/70 text-sm">
                 Open an event in View Events and choose Edit to change it here.
               </p>
