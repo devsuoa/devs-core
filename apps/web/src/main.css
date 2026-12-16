@@ -63,11 +63,21 @@ body {
     "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color: #ffffff;
+}
+
+/* The background fills the screen, not the page, so it doesn't re-scale when the page's height
+   changes. A fixed layer rather than background-attachment: fixed, which iOS Safari ignores. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image: url("/theme/background.png");
   background-size: cover;
   background-repeat: no-repeat;
   background-position: bottom;
-  color: #ffffff;
 }
 
 html {
@@ -110,6 +120,16 @@ html {
   padding: 16px 20px;
   outline: none;
   margin-bottom: 0;
+}
+
+/* A dropdown with its arrow inset like the text, not flush against the border. */
+.pixel-input.pixel-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 20px center;
+  background-size: 12px 8px;
+  padding-right: 48px;
 }
 
 .pixel-input::placeholder {

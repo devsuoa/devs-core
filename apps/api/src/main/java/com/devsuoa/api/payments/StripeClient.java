@@ -9,12 +9,16 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
-/** The two Stripe calls the API needs, over Stripe's REST API. */
+/** The Stripe calls the API needs, over Stripe's REST API. */
 @Component
 public class StripeClient {
+
+    /** How long a checkout stays open. Stripe's minimum is 30 minutes. An open checkout holds its seats and group code use (RsvpRules). */
+    public static final java.time.Duration CHECKOUT_LIFETIME = java.time.Duration.ofMinutes(31);
 
     public record CheckoutRequest(
             UUID pendingPaymentId, UUID eventId, String customerEmail, String description, long amountCents,
@@ -51,7 +55,7 @@ public class StripeClient {
         form.add("line_items[0][price_data][unit_amount]", Long.toString(r.amountCents()));
         form.add("line_items[0][price_data][product_data][name]", r.description());
         // Stripe's minimum. An abandoned session expires and its pending row is marked failed.
-        form.add("expires_at", Long.toString(Instant.now().plusSeconds(31 * 60).getEpochSecond()));
+        form.add("expires_at", Long.toString(Instant.now().plus(CHECKOUT_LIFETIME).getEpochSecond()));
 
         JsonNode body = http.post()
                 .uri("/checkout/sessions")
@@ -61,5 +65,20 @@ public class StripeClient {
                 .retrieve()
                 .body(JsonNode.class);
         return new Session(body.path("id").asString(), body.path("url").asString());
+    }
+
+    /**
+     * Expires an open checkout so it can't be paid any more. True once it can't be paid (expired now
+     * or before); false if it was already paid.
+     */
+    public boolean expireCheckoutSession(String sessionId) {
+        try {
+            http.post().uri("/checkout/sessions/{id}/expire", sessionId).retrieve().toBodilessEntity();
+            return true;
+        } catch (HttpClientErrorException e) {
+            // Stripe only expires open sessions: find out whether it expired or was paid.
+            JsonNode session = http.get().uri("/checkout/sessions/{id}", sessionId).retrieve().body(JsonNode.class);
+            return "expired".equals(session.path("status").asString());
+        }
     }
 }

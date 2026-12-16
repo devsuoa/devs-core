@@ -49,18 +49,18 @@ anonymous callers get 401 and non-admins get 403, so a new endpoint is covered a
 
 ## Configuration
 
-| Variable                                           | What it is                                                                                     |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD`                 | Postgres connection. Connect as `api_app` (see below), never `postgres`.                       |
-| `SUPABASE_URL`                                     | The project's URL, e.g. `https://<ref>.supabase.co`. Tokens must be issued by `<url>/auth/v1`. |
-| `SUPABASE_JWT_SECRET`                              | Legacy HS256 JWT secret. Leave empty if the project uses signing keys (JWKS).                  |
-| `SUPABASE_SERVICE_ROLE_KEY`                        | Server-only key for Storage and inviting execs. Never put it in the website's env.             |
-| `SITE_URL`                                         | The website's address, used for Stripe and invite redirects.                                   |
-| `CORS_ALLOWED_ORIGINS`                             | Comma-separated origins allowed to call the API.                                               |
-| `STORAGE_MODE`                                     | `supabase` (default) or `local` (Docker dev).                                                  |
-| `EMAIL_MODE`, `RESEND_API_KEY`, `CONTACT_EMAIL_TO` | `resend` sends mail; `log` only logs it.                                                       |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`       | Card payments. The webhook endpoint is `/api/webhooks/stripe`.                                 |
-| `FORWARD_HEADERS_STRATEGY`                         | `native` behind a proxy that sets `X-Forwarded-For`, so rate limits see real IPs.              |
+| Variable                                           | What it is                                                                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD`                 | Postgres connection. Connect as `api_app` (see below), never `postgres`.                                                                           |
+| `SUPABASE_URL`                                     | The project's URL, e.g. `https://<ref>.supabase.co`. Tokens must be issued by `<url>/auth/v1`.                                                     |
+| `SUPABASE_JWT_SECRET`                              | Legacy HS256 JWT secret. Leave empty if the project uses signing keys (JWKS).                                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`                        | Server-only key for Storage and inviting execs. Never put it in the website's env.                                                                 |
+| `SITE_URL`                                         | The website's address, used for Stripe and invite redirects.                                                                                       |
+| `CORS_ALLOWED_ORIGINS`                             | Comma-separated origins allowed to call the API.                                                                                                   |
+| `STORAGE_MODE`                                     | `supabase` (default) or `local` (Docker dev).                                                                                                      |
+| `EMAIL_MODE`, `RESEND_API_KEY`, `CONTACT_EMAIL_TO` | `resend` sends mail; `log` only logs it.                                                                                                           |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`       | Card payments. Webhook: `/api/webhooks/stripe`, sent `checkout.session.*` and `charge.refunded`.                                                   |
+| `FORWARD_HEADERS_STRATEGY`                         | `native` behind a proxy, so rate limits and group code blocks see real IPs. Also set the proxy's ranges as trusted, or visitors can fake their IP. |
 
 ### The `api_app` database role
 
@@ -108,8 +108,8 @@ All three RSVP endpoints run the same checks (`RsvpRules`): the event is publish
 member and hasn't RSVP'd, the group size is allowed, there are enough seats, and the answers match
 the event's questions. They answer 400/409 with a `code` the website switches on (`not_a_member`,
 `already_rsvped`, `not_enough_spots`, `group_rsvp_disabled`, `group_too_large`, `invalid_answers`).
-
-`SecurityConfig` also lists `POST /api/contact` as public, but nothing answers it yet.
+Others show the API's own message: `event_over`, `payment_in_progress`, `proof_reused`,
+`invalid_group_code`, `code_locked`.
 
 **Logged in:** `GET /api/me`.
 
@@ -120,7 +120,10 @@ the event's questions. They answer 400/409 with a `code` the website switches on
 - Members: `GET /api/admin/members`, every member with their degrees and majors
 - Events: `GET`, `POST`, `PUT /{id}`, `DELETE /{id}` under `/api/admin/events`. Deleting an event
   also deletes its RSVPs and to-dos, and its image.
-- Attendees: `GET /api/admin/rsvps` (optional `?event_id=`), `PATCH /api/admin/rsvps/{id}/present`,
+- Group codes: `GET`/`POST /api/admin/events/{eventId}/group-codes`, `POST /api/admin/group-codes/{id}/expire`,
+  `DELETE /api/admin/events/{eventId}/group-code-lockout` (clears networks blocked after wrong codes on this event)
+- Attendees: `GET /api/admin/rsvps` (optional `?event_id=`; cancelled RSVPs left out), `PATCH /api/admin/rsvps/{id}/present`,
+  `POST /api/admin/rsvps/{id}/cancel`,
   `GET /api/admin/rsvps/{id}/payment-proof` (the bank transfer screenshot, never cached)
 - Event to-dos: `GET`/`POST /api/admin/events/{eventId}/todos` (the default items are added the
   first time), `PATCH`/`DELETE /api/admin/todos/{id}`, `GET`/`POST /api/admin/todos/{id}/comments`,

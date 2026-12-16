@@ -2,6 +2,7 @@ package com.devsuoa.api.members;
 
 import com.devsuoa.api.auth.ActorContext;
 import com.devsuoa.api.common.ApiException;
+import com.devsuoa.api.common.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -61,10 +62,15 @@ public class MembersController {
         actor.bind();
         String email = s.email().trim().toLowerCase(Locale.ROOT);
 
-        boolean exists = jdbc.sql("select exists(select 1 from public.members where email = :email or student_id = :sid)")
+        // lower(): older rows kept their capitals; new ones are lowercased above.
+        boolean exists = jdbc.sql("select exists(select 1 from public.members where lower(email) = :email or student_id = :sid)")
                 .param("email", email).param("sid", s.studentId())
                 .query(Boolean.class).single();
         if (exists) throw ApiException.conflict("already_member", "You're already signed up!");
+
+        String first = Text.oneLine(s.firstName());
+        String last = Text.oneLine(s.lastName());
+        if (first.isEmpty() || last.isEmpty()) throw ApiException.badRequest("invalid_name", "Please enter your name.");
 
         jdbc.sql("""
                 insert into public.members (email, first_name, last_name, gender, university, university_year, upi, student_id)
@@ -72,8 +78,8 @@ public class MembersController {
                         :year, :upi, :sid)
                 """)
                 .param("email", email)
-                .param("first", s.firstName().trim())
-                .param("last", s.lastName().trim())
+                .param("first", first)
+                .param("last", last)
                 .param("gender", s.gender())
                 .param("uni", s.university())
                 .param("year", s.universityYear())

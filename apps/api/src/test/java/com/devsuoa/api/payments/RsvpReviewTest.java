@@ -66,15 +66,7 @@ class RsvpReviewTest extends IntegrationTest {
     }
 
     private ResultActions paid(UUID pendingId) throws Exception {
-        String body = """
-                {"type": "checkout.session.completed",
-                 "data": {"object": {"id": "cs_test", "payment_status": "paid",
-                                     "metadata": {"pending_payment_id": "%s"}}}}
-                """.formatted(pendingId);
-        return mvc.perform(post("/api/webhooks/stripe")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), body, "whsec_test"))
-                .content(body));
+        return StripeWebhooks.paid(mvc, pendingId);
     }
 
     private static String pendingStatus(UUID pendingId) {
@@ -137,7 +129,7 @@ class RsvpReviewTest extends IntegrationTest {
     void anUnexpectedErrorKeepsThePaymentAsFailed() throws Exception {
         UUID event = event(true);
         UUID pending = startCheckout(event, member("boom" + n() + "@example.test"));
-        doThrow(new IllegalStateException("boom")).when(rules).save(any(), any(), any(), any(), any(), any());
+        doThrow(new IllegalStateException("boom")).when(rules).save(any(), any(), any(), any(), any(), any(), any(), any(), any());
 
         paid(pending).andExpect(status().isOk());
 

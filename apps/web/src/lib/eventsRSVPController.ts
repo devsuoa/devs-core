@@ -35,6 +35,14 @@ export class GroupRSVPSizeExceededError extends Error {
   }
 }
 
+/** People in the group who aren't DEVS members yet (and no group code was used). */
+export class GroupNotRegisteredError extends Error {
+  constructor(public emails: string[]) {
+    super("Some people in your group aren't registered with DEVS yet.");
+    this.name = "GroupNotRegisteredError";
+  }
+}
+
 export type RSVPAnswerValue = string | string[];
 export type RSVPAnswers = Record<string, RSVPAnswerValue>;
 
@@ -44,6 +52,8 @@ export interface RSVPSubmissionPayload {
   dietaryRequirements: string | null;
   groupEmails: string[];
   answers: RSVPAnswers;
+  /** A group code from the DEVS team, if they have one. */
+  groupCode?: string;
 }
 
 function normalizeEmails(leaderEmail: string, groupEmails: string[]): string[] {
@@ -86,6 +96,7 @@ function toRequestBody(payload: RSVPSubmissionPayload) {
     group_emails: payload.groupEmails.map((email) => email.trim()).filter(Boolean),
     dietary_requirements: payload.dietaryRequirements || null,
     answers: payload.answers ?? {},
+    group_code: payload.groupCode?.trim() || undefined,
   };
 }
 
@@ -103,9 +114,12 @@ function toRSVPError(err: unknown): unknown {
         return new GroupRSVPDisabledError();
       case "group_too_large":
         return new GroupRSVPSizeExceededError();
+      case "not_members":
+        return new GroupNotRegisteredError(err.emails ?? []);
     }
   }
-  // Anything else (e.g. invalid_answers) keeps the API's readable message.
+  // Anything else (invalid_answers, duplicate_emails, invalid_group_code...) keeps the API's
+  // readable message, and its emails if it lists any.
   return err;
 }
 

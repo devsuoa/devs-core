@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
@@ -13,7 +13,29 @@ import {
 import { createLink } from "../../lib/linksController";
 import { showSiteToast } from "../../components/SiteToast";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
+import GroupCodesPanel from "../../components/GroupCodesPanel";
+import SlideOutCloseButton from "../../components/SlideOutCloseButton";
+import EventsCard from "../../components/EventsCard";
 import { RSVPQuestion, RSVPQuestionType } from "../../lib/eventRsvpTypes";
+import { formatTime, parseTime } from "../../lib/marketingPortalController";
+
+type Tab = "view" | "add" | "edit" | "codes";
+type FormTab = "add" | "edit";
+/** An Add or Edit form in progress. */
+type Draft = {
+  formData: EventFormData;
+  startTime: string;
+  endTime: string;
+  autoCreateLink: boolean;
+  /** The form as it was opened, to tell when there are unsaved changes. */
+  openedAs: string;
+};
+const TABS: [Tab, string][] = [
+  ["view", "View Events"],
+  ["add", "Add Event"],
+  ["edit", "Edit Event"],
+  ["codes", "Group Codes"],
+];
 
 const buildEmptyEventFormData = (): EventFormData => ({
   title: "",
@@ -45,8 +67,9 @@ const createNewQuestion = (): RSVPQuestion => ({
 const ImageDropZone: React.FC<{
   imageUrl: string | null;
   onUpload: (url: string) => void;
+  onRemove: () => void;
   onError: (msg: string) => void;
-}> = ({ imageUrl, onUpload, onError }) => {
+}> = ({ imageUrl, onUpload, onRemove, onError }) => {
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,35 +110,45 @@ const ImageDropZone: React.FC<{
   };
 
   return (
-    <div className="mb-6">
-      <div
-        className={`pixel-input w-full min-h-[120px] border-dashed p-4 flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
+    // The whole row still takes a dropped file.
+    <div
+      className={`flex flex-wrap items-center gap-3 rounded border-2 border-dashed p-1 transition-colors ${
+        dragOver ? "border-white/60 bg-white/5" : "border-transparent"
+      }`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={onDrop}
+    >
+      {imageUrl && !uploading && (
+        <img
+          src={imageUrl}
+          alt="Event thumbnail"
+          className="h-16 w-auto max-w-[8rem] rounded border border-white/40 object-cover [image-rendering:auto]"
+        />
+      )}
+      <button
+        type="button"
+        className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation disabled:opacity-60"
+        disabled={uploading}
         onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={onDrop}
       >
-        {uploading ? (
-          <p className="font-sans text-xs text-white/70">Uploading...</p>
-        ) : imageUrl ? (
-          <>
-            <img
-              src={imageUrl}
-              alt="Event preview"
-              className="max-h-32 max-w-full object-contain [image-rendering:auto]"
-            />
-            <p className="font-sans text-xs text-white/50">Click or drop to replace</p>
-          </>
-        ) : (
-          <>
-            <p className="font-sans text-xs text-white/70">Drag & drop or click to upload</p>
-            <p className="font-sans text-xs text-white/40">PNG, JPG, GIF, WEBP</p>
-          </>
-        )}
-      </div>
+        {uploading ? "Uploading..." : imageUrl ? "Replace" : "Upload Thumbnail Image"}
+      </button>
+      {imageUrl && !uploading && (
+        <button
+          type="button"
+          className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
+          onClick={onRemove}
+        >
+          Remove
+        </button>
+      )}
+      {!imageUrl && !uploading && (
+        <span className="font-sans text-xs text-white/40">PNG, JPG, GIF or WEBP</span>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -132,15 +165,46 @@ const ManageEvents: React.FC = () => {
   const { events, loading, error, addEvent, editEvent, removeEvent } =
     useEventsManagement(authorized);
 
-  const [showForm, setShowForm] = useState(false);
+  const [tab, setTab] = useState<Tab>("view");
+  /** The event the Edit Event tab is for. */
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  /** The Add and Edit tabs' forms while another tab is shown; kept until Cancel, a save or leaving the page. */
+  const [drafts, setDrafts] = useState<Record<FormTab, Draft | null>>({ add: null, edit: null });
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [autoCreateLink, setAutoCreateLink] = useState(false);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<EventFormData>(buildEmptyEventFormData());
+  // Start and end, as in the marketing form; saved as event_time "6:15pm - 8:00pm".
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  // The form as it was opened, to tell when there are unsaved changes.
+  const [openedAs, setOpenedAs] = useState(() =>
+    JSON.stringify([buildEmptyEventFormData(), "", ""]),
+  );
+  // What to do once the admin agrees to discard unsaved changes.
+  const [pendingDiscard, setPendingDiscard] = useState<{
+    action: () => void;
+    title: string;
+    description: string;
+    confirmLabel: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Event | null>(null);
+  /** The event row that's open, showing its buttons. */
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** The event whose group codes are shown where the editor goes. */
+  const [groupCodesEvent, setGroupCodesEvent] = useState<Event | null>(null);
+  const [search, setSearch] = useState("");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPreviewOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewOpen]);
 
   if (!authLoading && !authorized) return null;
 
@@ -157,12 +221,111 @@ const ManageEvents: React.FC = () => {
     );
   }
 
-  const resetForm = () => {
-    setFormData(buildEmptyEventFormData());
-    setEditingEvent(null);
-    setShowForm(false);
+  const query = search.trim().toLowerCase();
+  const shownEvents = query
+    ? events.filter((event) =>
+        [event.title, event.tag, event.location].some((field) =>
+          (field ?? "").toLowerCase().includes(query),
+        ),
+      )
+    : events;
+
+  const snapshot = (data: EventFormData, start: string, end: string) =>
+    JSON.stringify([data, start, end]);
+  const draftOf = (data: EventFormData, start: string, end: string): Draft => ({
+    formData: data,
+    startTime: start,
+    endTime: end,
+    autoCreateLink: false,
+    openedAs: snapshot(data, start, end),
+  });
+  const emptyDraft = () => draftOf(buildEmptyEventFormData(), "", "");
+  const isDirty = (d: Draft | null) =>
+    d !== null && snapshot(d.formData, d.startTime, d.endTime) !== d.openedAs;
+
+  /** The form on screen, as a draft. */
+  const currentDraft = (): Draft => ({ formData, startTime, endTime, autoCreateLink, openedAs });
+  const showDraft = (d: Draft) => {
+    setFormData(d.formData);
+    setStartTime(d.startTime);
+    setEndTime(d.endTime);
+    setAutoCreateLink(d.autoCreateLink);
+    setOpenedAs(d.openedAs);
     setUploadError(null);
-    setAutoCreateLink(false);
+  };
+  const formTab: FormTab | null =
+    tab === "add" ? "add" : tab === "edit" && editingEvent ? "edit" : null;
+
+  /** Opening a tab from far down the list: bring the tabs back into view. */
+  const showTabs = () => {
+    const tabs = tabsRef.current;
+    if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: "start" });
+  };
+
+  const switchTab = (next: Tab) => {
+    showTabs();
+    if (next === tab) return;
+    const kept = formTab ? { ...drafts, [formTab]: currentDraft() } : drafts;
+    setDrafts(kept);
+    if (next === "add") showDraft(kept.add ?? emptyDraft());
+    if (next === "edit" && kept.edit) showDraft(kept.edit);
+    setLinkWarning(null);
+    setTab(next);
+  };
+
+  /** Runs `action` now, or after the admin agrees to discard unsaved changes. */
+  const unlessUnsaved = (
+    dirty: boolean,
+    action: () => void,
+    prompt = {
+      title: "Unsaved changes",
+      description: "Discard your changes to this event?",
+      confirmLabel: "Discard",
+    },
+  ) => {
+    if (dirty) setPendingDiscard({ action, ...prompt });
+    else action();
+  };
+
+  /** Cancel, or a finished save: drop this tab's form and go back to the list. */
+  const closeForm = () => {
+    if (formTab) setDrafts((d) => ({ ...d, [formTab]: null }));
+    if (formTab === "edit") setEditingEvent(null);
+    showDraft(emptyDraft());
+    setTab("view");
+  };
+
+  const cancelForm = () =>
+    unlessUnsaved(snapshot(formData, startTime, endTime) !== openedAs, closeForm);
+
+  const startEdit = (event: Event) => {
+    // Already being edited: carry on with that draft.
+    if (editingEvent?.id === event.id && drafts.edit) return switchTab("edit");
+    const data: EventFormData = {
+      title: event.title,
+      description: event.description || "",
+      image_url: event.image_url || "",
+      tag: event.tag || "",
+      event_date: event.event_date,
+      event_time: event.event_time || "",
+      location: event.location || "",
+      register_url: event.register_url || "",
+      is_active: event.is_active,
+      max_attendees: event.max_attendees,
+      group_rsvp_enabled: event.group_rsvp_enabled,
+      group_rsvp_max_emails: event.group_rsvp_max_emails,
+      payment_enabled: event.payment_enabled,
+      charge_amount: event.charge_amount,
+      bank_transfer_enabled: event.bank_transfer_enabled,
+      rsvp_questions: Array.isArray(event.rsvp_questions) ? event.rsvp_questions : [],
+    };
+    const [start = "", end = ""] = (event.event_time ?? "").split(" - ");
+    setDrafts((d) => ({ ...d, edit: null }));
+    setEditingEvent(event);
+    showDraft(draftOf(data, parseTime(start), parseTime(end)));
+    setLinkWarning(null);
+    setTab("edit");
+    showTabs();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,6 +346,7 @@ const ManageEvents: React.FC = () => {
 
       const payload: EventFormData = {
         ...formData,
+        event_time: `${formatTime(startTime)} - ${formatTime(endTime)}`,
         max_attendees: formData.max_attendees ?? null,
         group_rsvp_max_emails: formData.group_rsvp_enabled
           ? (formData.group_rsvp_max_emails ?? null)
@@ -192,7 +356,7 @@ const ManageEvents: React.FC = () => {
         rsvp_questions: normalizedQuestions,
       };
 
-      if (editingEvent) {
+      if (formTab === "edit" && editingEvent) {
         await editEvent(editingEvent.id, payload);
       } else {
         const createdEvent = await addEvent(payload);
@@ -215,7 +379,7 @@ const ManageEvents: React.FC = () => {
           }
         }
       }
-      resetForm();
+      closeForm();
     } catch (err) {
       console.error(err);
       // The API's message says what to fix, e.g. "Set the price for a paid event."
@@ -231,6 +395,12 @@ const ManageEvents: React.FC = () => {
     if (!deleting) return;
     try {
       await removeEvent(deleting.id);
+      // Close anything still showing the deleted event; its buttons would only fail now.
+      if (groupCodesEvent?.id === deleting.id) setGroupCodesEvent(null);
+      if (editingEvent?.id === deleting.id) {
+        setEditingEvent(null);
+        setDrafts((d) => ({ ...d, edit: null }));
+      }
       setDeleting(null);
     } catch (err) {
       console.error(err);
@@ -251,14 +421,10 @@ const ManageEvents: React.FC = () => {
           ← Back to dashboard
         </Link>
       </div>
-      <PageTitle
-        title="Manage Events"
-        subtext="Create and manage upcoming and past events"
-        className="mt-[5vh]"
-      />
+      <PageTitle title="Manage Events" className="mt-[5vh]" />
 
-      <div className="flex justify-center px-4 sm:px-6 py-8 sm:py-12 mb-8 sm:mb-[10vh]">
-        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0">
+      <div className="flex justify-center px-4 sm:px-6 pb-8 sm:pb-12 mb-8 sm:mb-[10vh]">
+        <div className="w-full max-w-full sm:max-w-[90%] md:max-w-[75%] lg:w-[50vw] lg:max-w-[900px] min-w-0 min-h-screen">
           {(error || uploadError) && (
             <div className="pixel-panel mb-6 p-4 sm:p-5">
               <p role="alert" className="font-sans text-red-400 text-xs">
@@ -273,27 +439,183 @@ const ManageEvents: React.FC = () => {
             </div>
           )}
 
-          {!showForm && (
-            <button
-              onClick={() => {
-                setLinkWarning(null);
-                setShowForm(true);
-              }}
-              className="pixel-button font-silkscreen text-base sm:text-lg mb-6 min-h-[44px] touch-manipulation"
-            >
-              Add New Event
-            </button>
+          <div
+            ref={tabsRef}
+            role="tablist"
+            aria-label="Manage events"
+            className="flex justify-center divide-x divide-white/20 mb-6"
+          >
+            {TABS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => switchTab(id)}
+                className={`px-4 sm:px-6 min-h-[44px] font-sans text-sm sm:text-base tracking-wide transition-colors touch-manipulation cursor-pointer ${
+                  tab === id ? "text-white" : "text-white/40 hover:text-white/70"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "view" && (
+            <>
+              <div className="mb-6">
+                <input
+                  type="search"
+                  aria-label="Search events"
+                  placeholder="Search events"
+                  className="pixel-input font-sans w-full min-h-[44px]"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0">
+                <h2 className="font-sans font-semibold text-white text-lg sm:text-xl mb-4">
+                  All Events ({events.length}){query && ` · ${shownEvents.length} matching`}
+                </h2>
+
+                <div className="flex flex-col gap-2">
+                  {events.length === 0 && !error && (
+                    <p className="font-sans text-white/70 text-sm">
+                      No events yet. Use the Add Event tab to create one.
+                    </p>
+                  )}
+                  {events.length > 0 && shownEvents.length === 0 && (
+                    <p className="font-sans text-white/70 text-sm">No events match your search.</p>
+                  )}
+                  {shownEvents.map((event) => {
+                    const expanded = expandedId === event.id;
+                    return (
+                      <div
+                        key={event.id}
+                        className={`pixel-panel min-w-0 overflow-hidden p-0! ${
+                          editingEvent?.id === event.id || groupCodesEvent?.id === event.id
+                            ? "outline-2 outline-offset-2 outline-white/60"
+                            : ""
+                        } ${
+                          expanded
+                            ? "bg-white/5!"
+                            : "hover:bg-white/10! has-focus-visible:bg-white/10!"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={`event-actions-${event.id}`}
+                          onClick={() => setExpandedId(expanded ? null : event.id)}
+                          className="w-full px-12 py-6 flex justify-between items-center gap-3 text-left touch-manipulation cursor-pointer"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-sans text-white wrap-break-word">
+                              {event.title}
+                              {!event.is_active && (
+                                <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">
+                                  Hidden
+                                </span>
+                              )}
+                            </p>
+                            <p className="font-sans text-gray-400 text-xs">
+                              {new Date(event.event_date).toDateString()}
+                            </p>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="font-sans text-white/70 text-xs shrink-0"
+                          >
+                            {expanded ? "▲" : "▼"}
+                          </span>
+                        </button>
+
+                        {expanded && (
+                          <div
+                            id={`event-actions-${event.id}`}
+                            className="flex flex-wrap gap-2 px-12 pb-6"
+                          >
+                            <button
+                              className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
+                              onClick={() => {
+                                setGroupCodesEvent(event);
+                                switchTab("codes");
+                              }}
+                            >
+                              Group Codes
+                            </button>
+                            <Link
+                              className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation flex items-center"
+                              to={`/admin/event-attendees?eventId=${event.id}`}
+                            >
+                              Attendees
+                            </Link>
+                            <button
+                              className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
+                              onClick={() =>
+                                unlessUnsaved(
+                                  editingEvent?.id !== event.id && isDirty(drafts.edit),
+                                  () => startEdit(event),
+                                  {
+                                    title: "You're already editing an event",
+                                    description: `Discard your changes to "${editingEvent?.title ?? ""}" and edit "${event.title}" instead?`,
+                                    confirmLabel: "Discard & edit",
+                                  },
+                                )
+                              }
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
+                              onClick={() => setDeleting(event)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
           )}
 
-          {showForm && (
-            <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8">
-              <h2 className="font-silkscreen text-white text-sm sm:text-base mb-6">
-                {editingEvent ? "Edit Event" : "Add Event"}
-              </h2>
+          {((tab === "edit" && !editingEvent) || (tab === "codes" && !groupCodesEvent)) && (
+            <div className="pixel-panel text-center">
+              <p className="font-sans text-white/70 text-sm">
+                Open an event in View Events and choose {tab === "edit" ? "Edit" : "Group Codes"} to{" "}
+                {tab === "edit" ? "change it" : "manage its codes"} here.
+              </p>
+            </div>
+          )}
 
-              <form onSubmit={handleSubmit} className="space-y-6 font-sans">
+          {tab === "codes" && groupCodesEvent && (
+            <GroupCodesPanel
+              // A fresh panel per event, so a slow reply for the last event can't show here.
+              key={groupCodesEvent.id}
+              eventId={groupCodesEvent.id}
+              eventTitle={groupCodesEvent.title}
+              onClose={() => {
+                setGroupCodesEvent(null);
+                setTab("view");
+              }}
+            />
+          )}
+
+          {formTab && (
+            <div className="pixel-panel p-6 sm:p-8 md:p-10 mb-6 sm:mb-8">
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <h2 className="font-sans font-semibold text-white text-base sm:text-lg">
+                  {formTab === "edit" ? "Edit Event" : "Add Event"}
+                </h2>
+                <SlideOutCloseButton onClick={cancelForm} disabled={saving} />
+              </div>
+
+              <form onSubmit={handleSubmit} className="@container flex flex-col gap-6 font-sans">
                 <input
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Title"
                   required
                   value={formData.title}
@@ -301,7 +623,7 @@ const ManageEvents: React.FC = () => {
                 />
 
                 <textarea
-                  className="pixel-input w-full min-h-[100px] resize-y mb-6"
+                  className="pixel-input w-full min-h-[100px] resize-y"
                   placeholder="Description"
                   value={formData.description || ""}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -313,122 +635,182 @@ const ManageEvents: React.FC = () => {
                     setUploadError(null);
                     setFormData({ ...formData, image_url: url });
                   }}
+                  onRemove={() => setFormData({ ...formData, image_url: "" })}
                   onError={(msg) => setUploadError(msg)}
                 />
 
-                <div>
-                  <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                    Tag
-                  </label>
-                  <select
-                    className="pixel-input w-full cursor-pointer mb-6"
-                    value={formData.tag || ""}
-                    onChange={(e) => {
-                      setFormData({ ...formData, tag: e.target.value });
-                    }}
-                  >
-                    <option value="" disabled>
-                      Select a tag...
-                    </option>
-                    {["Industry", "Social", "Tech", "Competitions", "Workshop"].map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                <div className="flex flex-col gap-6 @md:flex-row">
+                  <div className="@md:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventTag"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Tag
+                    </label>
+                    <select
+                      id="eventTag"
+                      // Faded like a text box placeholder until a tag is picked (.pixel-input sets the colour, hence !).
+                      className={`pixel-input pixel-select w-full cursor-pointer ${formData.tag ? "" : "text-white/50!"}`}
+                      value={formData.tag || ""}
+                      onChange={(e) => {
+                        setFormData({ ...formData, tag: e.target.value });
+                      }}
+                    >
+                      <option value="" disabled>
+                        Select a tag...
                       </option>
-                    ))}
-                  </select>
+                      {["Industry", "Social", "Tech", "Competitions", "Workshop"].map((t) => (
+                        <option key={t} value={t} className="text-white">
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="@md:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventLocation"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Location
+                    </label>
+                    <input
+                      id="eventLocation"
+                      className="pixel-input w-full"
+                      placeholder="e.g. Engineering Building 401-439"
+                      value={formData.location || ""}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* Side by side once the form is wide enough for three pickers. */}
+                <div className="flex flex-col gap-6 @xl:flex-row">
+                  <div className="@xl:flex-1 min-w-0">
+                    <label
+                      htmlFor="eventDate"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Date of Event<span className="text-red-400">*</span>
+                    </label>
+                    <input
+                      id="eventDate"
+                      type="date"
+                      className="pixel-input w-full"
+                      required
+                      value={formData.event_date}
+                      onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="@xl:flex-[2] min-w-0">
+                    <label
+                      htmlFor="eventStartTime"
+                      className="font-sans block mb-2 text-xs sm:text-sm text-white/80"
+                    >
+                      Time of Event<span className="text-red-400">*</span>
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        id="eventStartTime"
+                        type="time"
+                        aria-label="Start time"
+                        className="pixel-input w-full sm:flex-1"
+                        required
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                      />
+                      <span className="text-white/70 text-center">to</span>
+                      <input
+                        id="eventEndTime"
+                        type="time"
+                        aria-label="End time"
+                        className="pixel-input w-full sm:flex-1"
+                        required
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                      />
+                    </div>
+                    {formTab === "edit" && editingEvent?.event_time && (!startTime || !endTime) && (
+                      <p className="font-sans text-xs text-white/50 mt-2">
+                        Saved before as "{editingEvent.event_time}". Pick the times again.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <input
-                  type="date"
-                  className="pixel-input w-full mb-6"
-                  required
-                  value={formData.event_date}
-                  onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
-                />
-
-                <input
-                  className="pixel-input w-full mb-6"
-                  placeholder="Time (e.g. 6:00 PM)"
-                  value={formData.event_time || ""}
-                  onChange={(e) => setFormData({ ...formData, event_time: e.target.value })}
-                />
-
-                <input
-                  className="pixel-input w-full mb-6"
-                  placeholder="Location"
-                  value={formData.location || ""}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                />
-
-                <input
                   type="url"
-                  className="pixel-input w-full mb-6"
+                  className="pixel-input w-full"
                   placeholder="Register URL (https://...)"
                   value={formData.register_url || ""}
                   onChange={(e) => setFormData({ ...formData, register_url: e.target.value })}
                 />
 
-                <div className="flex items-center gap-2 mb-6 p-4 rounded">
-                  <input
-                    id="is-active-toggle"
-                    type="checkbox"
-                    checked={formData.is_active}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        is_active: e.target.checked,
-                      })
-                    }
-                  />
-                  <label
-                    htmlFor="is-active-toggle"
-                    className="font-sans text-s sm:text-sm text-white/90"
-                  >
-                    Active (IF THIS IS NOT ACTIVE, THE EVENT WILL BE HIDDEN FROM THE PUBLIC)
-                  </label>
-                </div>
-
-                {!editingEvent && (
-                  <div className="flex items-center gap-2 mb-6 p-4 rounded">
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                  <div className="flex items-center gap-2">
                     <input
-                      id="auto-create-link-toggle"
+                      id="is-hidden-toggle"
                       type="checkbox"
-                      checked={autoCreateLink}
-                      onChange={(e) => setAutoCreateLink(e.target.checked)}
+                      // Hidden is the opposite of the event's is_active.
+                      checked={!formData.is_active}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          is_active: !e.target.checked,
+                        })
+                      }
                     />
                     <label
-                      htmlFor="auto-create-link-toggle"
-                      className="font-pixelify text-s sm:text-sm text-white/90"
+                      htmlFor="is-hidden-toggle"
+                      className="font-sans text-xs sm:text-sm text-white/90"
                     >
-                      Also add this event to the Links page (creates a link automatically — no need
-                      to add it manually in Manage Links)
+                      Hidden from public
                     </label>
                   </div>
-                )}
 
-                <div className="pixel-panel p-4 sm:p-5 mb-6">
-                  <h3 className="font-silkscreen text-white text-xs sm:text-sm mb-4">
+                  {formTab === "add" && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="auto-create-link-toggle"
+                        type="checkbox"
+                        checked={autoCreateLink}
+                        onChange={(e) => setAutoCreateLink(e.target.checked)}
+                      />
+                      <label
+                        htmlFor="auto-create-link-toggle"
+                        className="font-sans text-xs sm:text-sm text-white/90"
+                      >
+                        Add to Links Page?
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pixel-panel p-4 sm:p-5 flex flex-col gap-4">
+                  <h3 className="font-sans font-semibold text-white text-sm sm:text-base">
                     RSVP Settings
                   </h3>
 
-                  <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                    Max attendees (optional)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    className="pixel-input w-full mb-6"
-                    placeholder="Leave blank for unlimited"
-                    value={formData.max_attendees ?? ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        max_attendees: e.target.value === "" ? null : Number(e.target.value),
-                      })
-                    }
-                  />
+                  <div>
+                    <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                      Max attendees (optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      className="pixel-input w-full"
+                      placeholder="Leave blank for unlimited"
+                      value={formData.max_attendees ?? ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          max_attendees: e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
 
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex items-center gap-2">
                     <input
                       id="group-rsvp-toggle"
                       type="checkbox"
@@ -453,27 +835,29 @@ const ManageEvents: React.FC = () => {
 
                   {formData.group_rsvp_enabled && (
                     <>
-                      <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                        Max emails per RSVP submission
-                      </label>
-                      <input
-                        type="number"
-                        min={2}
-                        className="pixel-input w-full mb-6"
-                        placeholder="e.g. 5"
-                        value={formData.group_rsvp_max_emails ?? ""}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            group_rsvp_max_emails:
-                              e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                      />
+                      <div>
+                        <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                          Max people per group (including the leader)
+                        </label>
+                        <input
+                          type="number"
+                          min={2}
+                          className="pixel-input w-full"
+                          placeholder="e.g. 5"
+                          value={formData.group_rsvp_max_emails ?? ""}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              group_rsvp_max_emails:
+                                e.target.value === "" ? null : Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
                     </>
                   )}
 
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex items-center gap-2">
                     <input
                       id="payment-toggle"
                       type="checkbox"
@@ -499,25 +883,27 @@ const ManageEvents: React.FC = () => {
 
                   {formData.payment_enabled && (
                     <>
-                      <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
-                        Charge amount per person (NZD)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        className="pixel-input w-full mb-6"
-                        placeholder="e.g. 15.00"
-                        value={formData.charge_amount ?? ""}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            charge_amount: e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                      />
+                      <div>
+                        <label className="font-sans block mb-2 text-xs sm:text-sm text-white/80">
+                          Charge amount per person (NZD)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className="pixel-input w-full"
+                          placeholder="e.g. 15.00"
+                          value={formData.charge_amount ?? ""}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              charge_amount: e.target.value === "" ? null : Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
 
-                      <div className="flex items-center gap-2 mb-4">
+                      <div className="flex items-center gap-2">
                         <input
                           id="bank-transfer-toggle"
                           type="checkbox"
@@ -539,8 +925,8 @@ const ManageEvents: React.FC = () => {
                     </>
                   )}
 
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
                       <p className="font-sans text-white text-xs sm:text-sm">
                         Additional RSVP questions
                       </p>
@@ -558,12 +944,8 @@ const ManageEvents: React.FC = () => {
                       </button>
                     </div>
 
-                    {formData.rsvp_questions.length === 0 ? (
-                      <p className="font-sans text-xs text-white/60">
-                        No additional questions configured.
-                      </p>
-                    ) : (
-                      <div className="flex flex-col gap-4">
+                    {formData.rsvp_questions.length > 0 && (
+                      <div className="flex flex-col gap-4 mt-3">
                         {formData.rsvp_questions.map((question) => (
                           <div key={question.id} className="rounded border border-white/20 p-3">
                             <div className="flex flex-col sm:flex-row gap-3 mb-3">
@@ -727,15 +1109,22 @@ const ManageEvents: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
                   <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="pixel-button font-sans min-h-[44px] touch-manipulation"
+                  >
+                    Preview
+                  </button>
+                  <button
                     className="pixel-button font-sans min-h-[44px] touch-manipulation disabled:opacity-60"
                     type="submit"
                     disabled={saving}
                   >
-                    {saving ? "Saving..." : editingEvent ? "Update Event" : "Add Event"}
+                    {saving ? "Saving..." : "Submit"}
                   </button>
                   <button
                     type="button"
-                    onClick={resetForm}
+                    onClick={cancelForm}
                     className="pixel-button font-sans min-h-[44px] touch-manipulation"
                   >
                     Cancel
@@ -744,87 +1133,54 @@ const ManageEvents: React.FC = () => {
               </form>
             </div>
           )}
-
-          <div className="pixel-panel p-6 sm:p-8 md:p-10 min-w-0">
-            <h2 className="font-pixelify text-white text-xs sm:text-sm mb-6">
-              All Events ({events.length})
-            </h2>
-
-            <div className="flex flex-col gap-4">
-              {events.length === 0 && !error && (
-                <p className="font-sans text-white/70 text-sm">
-                  No events yet. Use Add New Event to create one.
-                </p>
-              )}
-              {events.map((event) => (
-                <div
-                  key={event.id}
-                  className="pixel-panel p-4 sm:p-6 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 min-w-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-sans text-white wrap-break-word">
-                      {event.title}
-                      {!event.is_active && (
-                        <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded">
-                          Inactive
-                        </span>
-                      )}
-                    </p>
-                    <p className="font-sans text-gray-400 text-xs mt-1">
-                      {new Date(event.event_date).toDateString()}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-2 shrink-0">
-                    <Link
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation flex items-center"
-                      to={`/admin/event-attendees?eventId=${event.id}`}
-                    >
-                      Attendees
-                    </Link>
-                    <button
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation"
-                      onClick={() => {
-                        setLinkWarning(null);
-                        setEditingEvent(event);
-                        setFormData({
-                          title: event.title,
-                          description: event.description || "",
-                          image_url: event.image_url || "",
-                          tag: event.tag || "",
-                          event_date: event.event_date,
-                          event_time: event.event_time || "",
-                          location: event.location || "",
-                          register_url: event.register_url || "",
-                          is_active: event.is_active,
-                          max_attendees: event.max_attendees,
-                          group_rsvp_enabled: event.group_rsvp_enabled,
-                          group_rsvp_max_emails: event.group_rsvp_max_emails,
-                          payment_enabled: event.payment_enabled,
-                          charge_amount: event.charge_amount,
-                          bank_transfer_enabled: event.bank_transfer_enabled,
-                          rsvp_questions: Array.isArray(event.rsvp_questions)
-                            ? event.rsvp_questions
-                            : [],
-                        });
-                        setShowForm(true);
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="pixel-button text-xs px-4 py-2 min-h-[40px] touch-manipulation text-red-400! hover:text-red-300!"
-                      onClick={() => setDeleting(event)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
+
+      {previewOpen && formTab && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Event preview"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => e.target === e.currentTarget && setPreviewOpen(false)}
+        >
+          {/* The same widths as the card on the Events page (EventsCard), so the preview is true to size. */}
+          <div className="w-[75vw] sm:w-[44vw] md:w-[40vw] lg:w-[28vw] xl:w-[26vw] 2xl:w-[22vw]">
+            <EventsCard
+              previewMode
+              id={editingEvent?.id ?? "preview"}
+              title={formData.title || "Untitled event"}
+              image={formData.image_url || "/events/placeholder_event.png"}
+              imageAlt={formData.title || "Event"}
+              tag={formData.tag || "Event"}
+              date={formData.event_date || new Date().toISOString().slice(0, 10)}
+              time={startTime && endTime ? `${formatTime(startTime)} - ${formatTime(endTime)}` : ""}
+              location={formData.location || ""}
+              description={formData.description || ""}
+              registerUrl={formData.register_url || ""}
+              paymentEnabled={formData.payment_enabled}
+              chargeAmount={formData.charge_amount}
+              bankTransferEnabled={formData.bank_transfer_enabled}
+              groupRSVPEnabled={formData.group_rsvp_enabled}
+              groupRSVPMaxEmails={formData.group_rsvp_max_emails}
+              rsvpQuestions={formData.rsvp_questions}
+            />
+          </div>
+        </div>
+      )}
+
+      <CloseConfirmDialog
+        isOpen={pendingDiscard !== null}
+        onCancel={() => setPendingDiscard(null)}
+        onConfirm={() => {
+          const pending = pendingDiscard;
+          setPendingDiscard(null);
+          pending?.action();
+        }}
+        title={pendingDiscard?.title}
+        description={pendingDiscard?.description}
+        confirmLabel={pendingDiscard?.confirmLabel}
+      />
 
       <CloseConfirmDialog
         isOpen={deleting !== null}

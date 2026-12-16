@@ -97,8 +97,8 @@ type EventsCardProps = {
   onFlipChange?: (flipped: boolean) => void;
 
   /**
-   * Render card in compact embedded preview mode.
-   * Uses container width and disables flip scale-up.
+   * Render card as an admin's preview: uses its container's width, and its Register and
+   * Share buttons do nothing. Flipping still grows it, as on the Events page.
    */
   previewMode?: boolean;
 
@@ -204,9 +204,10 @@ const EventsCard = ({
   return (
     <div
       id={`event-card-${id}`}
+      // The back (with the Register button) is laid out for this 115% size: keep it, preview included.
       className={`relative transition-transform duration-300 ease-out ${
         previewMode ? "cursor-default" : "cursor-pointer"
-      } ${flipped && !previewMode ? "lg:scale-115 z-50" : ""} ${className || ""}`}
+      } ${flipped ? "lg:scale-115 z-50" : ""} ${className || ""}`}
       onClick={handleCardClick}
     >
       <div
@@ -371,6 +372,7 @@ const EventsCard = ({
                 className="bg-transparent hover:bg-white/10 transition-colors w-[32px] sm:w-[40px] md:w-[45px] h-[32px] sm:h-[40px] md:h-[45px] shrink-0 flex items-center justify-center"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (previewMode) return; // an admin's preview shares nothing
                   if (navigator.share) {
                     navigator.share({
                       title: title,
@@ -411,6 +413,8 @@ const EventsCard = ({
                   clicked="/buttons/register/register_click.png"
                   className="w-[80px] sm:w-[100px] md:w-[120px] lg:w-[145px]"
                   onClick={() => {
+                    // An admin's preview never RSVPs (it could be a real event) or opens links.
+                    if (previewMode) return;
                     if (registerUrl) {
                       window.open(registerUrl, "_blank", "noopener,noreferrer");
                       return;
@@ -449,6 +453,7 @@ const EventsCard = ({
           paymentMethod,
           bankPaymentProofFile,
           signupInfo,
+          groupCode,
         }) => {
           if (signupInfo) {
             try {
@@ -478,6 +483,7 @@ const EventsCard = ({
             groupEmails,
             dietaryRequirements: dietaryRequirements || null,
             answers,
+            groupCode,
           };
 
           if (paymentEnabled && chargeAmount !== null && chargeAmount > 0) {

@@ -15,6 +15,8 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public fields?: Record<string, string>,
+    /** The emails a message is about, e.g. people in a group who aren't registered. */
+    public emails?: string[],
   ) {
     super(message);
     this.name = "ApiError";
@@ -54,7 +56,12 @@ async function send(
 
   const res = await fetch(`${API_URL}${path}`, { method, headers, body: payload });
   if (!res.ok) {
-    let problem: { code?: string; detail?: string; fields?: Record<string, string> } = {};
+    let problem: {
+      code?: string;
+      detail?: string;
+      fields?: Record<string, string>;
+      emails?: unknown;
+    } = {};
     try {
       problem = await res.json();
     } catch {
@@ -65,6 +72,7 @@ async function send(
       problem.code ?? "error",
       problem.detail ?? `Request failed (${res.status})`,
       problem.fields,
+      Array.isArray(problem.emails) ? problem.emails.map(String) : undefined,
     );
   }
   return res;

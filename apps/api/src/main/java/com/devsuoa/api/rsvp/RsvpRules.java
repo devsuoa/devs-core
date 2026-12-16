@@ -15,9 +15,12 @@ import org.springframework.stereotype.Component;
 
 import com.devsuoa.api.common.ApiException;
 import com.devsuoa.api.common.Json;
+import com.devsuoa.api.common.Text;
+import com.devsuoa.api.payments.StripeClient;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The rules every RSVP has to pass, and the insert that saves one. Shared by the RSVP endpoints
@@ -39,6 +42,7 @@ public class RsvpRules {
     public record EventRules(
             String title,
             boolean isActive,
+            boolean isPast,
             boolean paymentEnabled,
             BigDecimal chargeAmount,
             boolean bankTransferEnabled,
@@ -50,6 +54,7 @@ public class RsvpRules {
 
     private static final String SELECT = """
             select title, coalesce(is_active, false) as is_active, payment_enabled, charge_amount,
+                   event_date < (now() at time zone 'utc')::date as is_past,
                    bank_transfer_enabled, group_rsvp_enabled, group_rsvp_max_emails, max_attendees,
                    rsvp_questions::text as rsvp_questions
             from public.events
@@ -70,6 +75,7 @@ public class RsvpRules {
                 .query((rs, row) -> new EventRules(
                         rs.getString("title"),
                         rs.getBoolean("is_active"),
+                        rs.getBoolean("is_past"),
                         rs.getBoolean("payment_enabled"),
                         rs.getBigDecimal("charge_amount"),
                         rs.getBoolean("bank_transfer_enabled"),
@@ -80,11 +86,16 @@ public class RsvpRules {
                 .optional();
     }
 
-    /** A published event people can RSVP to, or 404. */
+    /** A published, not yet over event people can RSVP to; 404 or 400 otherwise. */
     public EventRules load(UUID eventId) {
         EventRules event = find(eventId).orElseThrow(() -> ApiException.notFound("Event"));
         if (!event.isActive()) {
             throw ApiException.notFound("Event");
+        }
+        // Same cutoff as the site's RSVP button: the end of the event's day in UTC. The webhook
+        // uses find(), so a payment started that day still completes after midnight.
+        if (event.isPast()) {
+            throw ApiException.badRequest("event_over", "This event has already happened.");
         }
         return event;
     }
@@ -97,15 +108,21 @@ public class RsvpRules {
     }
 
     /**
-     * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased,
-     * de-duplicated, leader first (the leader as members stores it). Throws an {@link ApiException}
-     * saying what's wrong otherwise.
+     * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased, leader
+     * first (as members stores it, if they're a member). Throws an {@link ApiException} saying
+     * what's wrong otherwise.
+     *
+     * @param groupCodeId a code {@link GroupCodeGuard#verify} accepted for this event, or null. With
+     *     one, nobody has to be a member and the group size limit and event capacity don't apply.
+     * @param ownPendingId the card payment being saved (the webhook), whose own hold on the code
+     *     doesn't count against it; null otherwise.
      */
     public List<String> check(UUID eventId, String leaderEmail, List<String> groupEmails, JsonNode answers,
-            EventRules event) {
+            EventRules event, UUID groupCodeId, UUID ownPendingId) {
         String leader = leaderEmail.trim().toLowerCase(Locale.ROOT);
 
         Set<String> notCleanedEmails = new LinkedHashSet<>();
+        Set<String> duplicates = new LinkedHashSet<>();
         notCleanedEmails.add(leader);
 
         if (groupEmails != null) {
@@ -115,22 +132,35 @@ public class RsvpRules {
                 }
                 String clean = e.trim().toLowerCase(Locale.ROOT);
 
-                if (!clean.isEmpty()) {
-                    notCleanedEmails.add(clean);
+                if (!clean.isEmpty() && !notCleanedEmails.add(clean)) {
+                    duplicates.add(clean);
                 }
             }
         }
 
-        // Only the leader has to be a member; group emails don't. Keep the email as members stores
-        // it: events_rsvp.email is a case-sensitive foreign key to it, and older rows have capitals.
-        String storedLeader = jdbc.sql("select email from public.members where lower(email) = :email limit 1")
+        if (!duplicates.isEmpty()) {
+            throw ApiException.badRequest("duplicate_emails", "Each person can only be listed once.")
+                    .with("emails", List.copyOf(duplicates));
+        }
+
+        // Still valid? A card payment's code may have expired or run out while they were paying.
+        if (groupCodeId != null && !codeUsable(eventId, groupCodeId, ownPendingId)) {
+            throw ApiException.conflict("code_in_use",
+                    "That group code can't be used right now: every use is taken or being paid for, or it has expired. Ask the DEVS team.");
+        }
+
+        // Keep the leader's email as members stores it: older rows have capitals, and the database
+        // checks membership by exact email.
+        Optional<String> storedLeader = jdbc.sql("select email from public.members where lower(email) = :email limit 1")
                 .param("email", leader)
                 .query(String.class)
-                .optional()
-                .orElseThrow(() -> ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first."));
+                .optional();
+        if (storedLeader.isEmpty() && groupCodeId == null) {
+            throw ApiException.badRequest("not_a_member", "Please sign up as a DEVS member first.");
+        }
 
         List<String> emails = new ArrayList<>(notCleanedEmails);
-        emails.set(0, storedLeader);
+        emails.set(0, storedLeader.orElse(leader));
         List<String> cleanedEmails = List.copyOf(emails);
 
         int groupSize = cleanedEmails.size();
@@ -139,17 +169,37 @@ public class RsvpRules {
             throw ApiException.badRequest("group_rsvp_disabled", "This event doesn't have group registration.");
         }
 
-        if (event.groupRsvpMaxEmails() != null && groupSize > event.groupRsvpMaxEmails()) {
+        if (groupCodeId == null && event.groupRsvpMaxEmails() != null && groupSize > event.groupRsvpMaxEmails()) {
             throw ApiException.badRequest("group_too_large", "You have gone over the max team size.");
         }
 
-        checkAnswers(event.rsvpQuestions(), answers);
+        // Everyone in the group has to be a member too. Checked after the size limit, so one request
+        // can only ask about as many emails as a group may have.
+        List<String> group = cleanedEmails.subList(1, groupSize);
+        if (groupCodeId == null && !group.isEmpty()) {
+            List<String> registered = jdbc.sql("""
+                    select lower(email) from public.members
+                    where lower(email) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
+                    """)
+                    .param("emails", json.write(group))
+                    .query(String.class)
+                    .list();
+            List<String> notRegistered = group.stream().filter(e -> !registered.contains(e)).toList();
+            if (!notRegistered.isEmpty()) {
+                throw ApiException.badRequest("not_members", "Some people in your group aren't registered with DEVS yet.")
+                        .with("emails", notRegistered);
+            }
+        }
+
+        // A card payment's answers were checked when its checkout started; an admin editing the
+        // questions while they pay mustn't fail a payment already taken.
+        if (ownPendingId == null) checkAnswers(event.rsvpQuestions(), answers);
 
         // Nobody may be on two RSVPs for one event, as leader or in a group: they'd hold two seats.
         List<String> alreadyIn = jdbc.sql("""
                 select distinct lower(e) from public.events_rsvp r,
                     jsonb_array_elements_text(r.group_emails || to_jsonb(r.email)) e
-                where r.event_id = :eventId
+                where r.event_id = :eventId and r.cancelled_at is null
                   and lower(e) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
                 """)
                 .param("eventId", eventId)
@@ -164,10 +214,35 @@ public class RsvpRules {
             throw ApiException.conflict("already_in_group", alreadyIn.get(0) + " has already RSVP'd to this event.");
         }
 
-        if (event.maxAttendees() != null) {
-            int seatsTaken = jdbc.sql(
-                    "select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp where event_id = :eventId")
-                    .param("eventId", eventId)
+        // Or on a card payment that's still open: paying for them again would charge twice. (Starting
+        // a new checkout replaces the leader's own open one first, see RsvpController.checkout.)
+        List<String> paying = jdbc.sql("""
+                select distinct lower(e) from public.event_rsvp_pending_payments p, unnest(p.group_emails || p.leader_email) e
+                where p.event_id = :eventId and p.status = 'pending' and p.created_at > now() - cast(:hold as interval)
+                  and p.id is distinct from cast(:own as uuid)
+                  and lower(e) in (select jsonb_array_elements_text(cast(:emails as jsonb)))
+                """)
+                .param("eventId", eventId).param("hold", HOLD).param("own", ownPendingId)
+                .param("emails", json.write(List.copyOf(notCleanedEmails)))
+                .query(String.class)
+                .list();
+        if (!paying.isEmpty()) {
+            throw ApiException.conflict("payment_in_progress", (paying.contains(leader) ? "You're" : paying.get(0) + " is")
+                    + " part of a card payment that's still open for this event. Finish it, or try again in "
+                    + StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes.");
+        }
+
+        if (groupCodeId == null && event.maxAttendees() != null) {
+            // Seats in open card checkouts are held, or several people could pay for the last one.
+            int seatsTaken = jdbc.sql("""
+                    select (select coalesce(sum(public.rsvp_seat_count(group_emails)), 0) from public.events_rsvp
+                            where event_id = :eventId and cancelled_at is null)
+                         + (select coalesce(sum(public.rsvp_seat_count(to_jsonb(group_emails))), 0)
+                            from public.event_rsvp_pending_payments
+                            where event_id = :eventId and status = 'pending' and created_at > now() - cast(:hold as interval)
+                              and id is distinct from cast(:own as uuid))
+                    """)
+                    .param("eventId", eventId).param("hold", HOLD).param("own", ownPendingId)
                     .query(Integer.class).single();
 
             if (seatsTaken + groupSize > event.maxAttendees()) {
@@ -180,25 +255,56 @@ public class RsvpRules {
         return cleanedEmails;
     }
 
+
+    /**
+     * Unexpired, with a use left once card payments still open for it each hold one. Without the
+     * holds, several people could pay for the last use and all but one would need a refund.
+     * Callers hold the event's lock, so two checks can't both take the last use.
+     */
+    /** How long an open card checkout holds its seats and code use: until Stripe expires it. */
+    private static final String HOLD = StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes";
+
+    private boolean codeUsable(UUID eventId, UUID groupCodeId, UUID ownPendingId) {
+        return jdbc.sql("""
+                select exists(
+                    select 1 from public.event_group_codes c
+                    where c.id = :id and c.event_id = :eventId and c.expires_at > now()
+                      and c.use_count + (
+                          select count(*) from public.event_rsvp_pending_payments p
+                          where p.group_code_id = c.id and p.status = 'pending'
+                            and p.created_at > now() - cast(:hold as interval)
+                            and p.id is distinct from cast(:own as uuid)
+                      ) < c.use_limit)
+                """)
+                .param("id", groupCodeId).param("eventId", eventId)
+                .param("hold", HOLD).param("own", ownPendingId)
+                .query(Boolean.class).single();
+    }
+
     /**
      * Saves an RSVP that has passed {@link #check}. {@code emails} is what check returned, so the
-     * leader is first. Call {@code ActorContext.bind()} first, in the same transaction.
+     * leader is first. Call {@code ActorContext.bind()} first, in the same transaction. With a group
+     * code, the database uses one of its uses as it saves the RSVP (and refuses if none are left).
      */
     public void save(UUID eventId, List<String> emails, String dietary, JsonNode answers, String paymentMethod,
-            String proofPath) {
+            String proofPath, String proofSha256, UUID groupCodeId, String paymentIntentId) {
         jdbc.sql("""
                 insert into public.events_rsvp (event_id, email, dietary_requirements, group_emails, rsvp_answers,
-                                                payment_method, bank_payment_proof_path)
+                                                payment_method, bank_payment_proof_path, bank_payment_proof_sha256, group_code_id,
+                                                stripe_payment_intent_id)
                 values (:eventId, :email, :dietary, cast(:groupEmails as jsonb), cast(:answers as jsonb),
-                        :paymentMethod, :proofPath)
+                        :paymentMethod, :proofPath, :proofSha256, :groupCodeId, :paymentIntentId)
                 """)
                 .param("eventId", eventId)
                 .param("email", emails.get(0))
-                .param("dietary", dietary)
+                .param("dietary", Text.multiLine(dietary))
                 .param("groupEmails", json.write(emails))
                 .param("answers", answers == null || answers.isNull() ? "{}" : json.write(answers))
                 .param("paymentMethod", paymentMethod)
                 .param("proofPath", proofPath)
+                .param("proofSha256", proofSha256)
+                .param("groupCodeId", groupCodeId)
+                .param("paymentIntentId", paymentIntentId)
                 .update();
     }
 
@@ -222,6 +328,11 @@ public class RsvpRules {
             asked.add(id);
 
             JsonNode answer = answers.path(id);
+            // Free text is shown to admins: strip hidden characters (see Text), in the answers that get saved.
+            if ("text".equals(q.path("type").asString()) && answer.isString()) {
+                ((ObjectNode) answers).put(id, Text.multiLine(answer.asString()));
+                answer = answers.path(id);
+            }
             boolean blank = answer.isMissingNode() || answer.isNull()
                     || (answer.isString() && answer.asString().isBlank())
                     || (answer.isArray() && answer.isEmpty());

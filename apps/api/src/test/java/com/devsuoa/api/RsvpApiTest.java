@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.devsuoa.api.storage.BlobStore;
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -46,7 +48,7 @@ class RsvpApiTest extends IntegrationTest {
         member("rsvp-free@example.test", 930000001L);
         String body = """
                 {"leader_email": "RSVP-Free@Example.test",
-                 "group_emails": ["tane@example.test", "rsvp-FREE@example.test", ""],
+                 "group_emails": ["Tane@example.test", ""],
                  "answers": {"level": "Some"}}
                 """;
 
@@ -89,6 +91,25 @@ class RsvpApiTest extends IntegrationTest {
                 {"leader_email": "kiri@example.test"}
                 """)
                 .andExpect(status().isNotFound());
+    }
+
+    /** A published free event {@code daysFromToday} days from today in UTC, the day the site uses. */
+    private static UUID datedEvent(int daysFromToday) {
+        return sql("""
+                insert into public.events (title, description, event_date, is_active, rsvp_questions)
+                values ('Dated', 'x', (now() at time zone 'utc')::date + %d, true, '[]') returning id
+                """.formatted(daysFromToday), UUID.class);
+    }
+
+    @Test
+    void refusesRsvpsOnceTheEventDayIsOver() throws Exception {
+        String body = "{\"leader_email\": \"" + member("rsvp-dated@example.test", 930000071L) + "\"}";
+
+        rsvp(datedEvent(-1), body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("event_over"));
+        // Still open on the day itself, like the site's RSVP button.
+        rsvp(datedEvent(0), body).andExpect(status().isCreated());
     }
 
     @Test
@@ -136,6 +157,26 @@ class RsvpApiTest extends IntegrationTest {
     }
 
     @Test
+    void hiddenCharactersAreStrippedFromTextAnswers() throws Exception {
+        UUID event = sql("""
+                insert into public.events (title, description, event_date, is_active, rsvp_questions)
+                values ('Text Q', 'x', current_date + 5, true,
+                        '[{"id":"why","prompt":"Why?","type":"text","required":true}]') returning id
+                """, UUID.class);
+        String leader = member("rsvp-text@example.test", 930000091L);
+
+        // Only invisible characters: as good as blank.
+        rsvp(event, "{\"leader_email\": \"" + leader + "\", \"answers\": {\"why\": \"\\u200b\\u202e\"}}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_answers"));
+
+        rsvp(event, "{\"leader_email\": \"" + leader + "\", \"answers\": {\"why\": \"Fun\\u202e!\"}}")
+                .andExpect(status().isCreated());
+        assertThat(sql("select rsvp_answers ->> 'why' from public.events_rsvp where event_id = '" + event + "'", String.class))
+                .isEqualTo("Fun!");
+    }
+
+    @Test
     void refusesBadInput() throws Exception {
         rsvp(FREE_EVENT, """
                 {"leader_email": "not an email"}
@@ -168,6 +209,27 @@ class RsvpApiTest extends IntegrationTest {
         String path = sql("select bank_payment_proof_path" + where, String.class);
         assertThat(path).startsWith("events/payments/" + PAID_EVENT + "/").endsWith(".png");
         assertThat(storageDir.resolve(BlobStore.PAYMENT_PROOFS).resolve(path)).exists();
+    }
+
+    @Test
+    void oneScreenshotPaysForOneRsvp() throws Exception {
+        // A PNG header, then bytes no other test uses.
+        byte[] screenshot = Arrays.copyOf(PNG, PNG.length + 16);
+        for (int i = PNG.length; i < screenshot.length; i++) screenshot[i] = (byte) ThreadLocalRandom.current().nextInt();
+
+        member("proof-first@example.test", 930000081L);
+        member("proof-second@example.test", 930000082L);
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-first@example.test\"}", screenshot).andExpect(status().isCreated());
+
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-second@example.test\"}", screenshot)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("proof_reused"));
+        assertThat(sql("select count(*) from public.events_rsvp where email = 'proof-second@example.test'", Long.class)).isZero();
+
+        // Once the first RSVP is cancelled (e.g. refunded), the screenshot is free again.
+        sql("update public.events_rsvp set cancelled_at = now(), cancel_reason = 'cancelled' where email = 'proof-first@example.test'"
+                + " returning 1", Integer.class);
+        bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-second@example.test\"}", screenshot).andExpect(status().isCreated());
     }
 
     @Test

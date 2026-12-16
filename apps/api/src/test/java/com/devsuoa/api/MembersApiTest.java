@@ -55,6 +55,38 @@ class MembersApiTest extends IntegrationTest {
     }
 
     @Test
+    void hiddenCharactersAreStrippedFromNames() throws Exception {
+        mvc.perform(post("/api/members").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"invisible@example.test","first_name":"\\u200b","last_name":"Person","gender":"prefer-not-to-say",
+                 "university":"UOA","university_year":1,"student_id":910000301,
+                 "degrees":[{"degree_id":"%s","major_ids":["%s"]}]}
+                """.formatted(BSC, COMP_SCI)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_name"));
+
+        mvc.perform(post("/api/members").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"rlo@example.test","first_name":"Bob\\u202egpj.exe","last_name":"Person","gender":"prefer-not-to-say",
+                 "university":"UOA","university_year":1,"student_id":910000302,
+                 "degrees":[{"degree_id":"%s","major_ids":["%s"]}]}
+                """.formatted(BSC, COMP_SCI)))
+                .andExpect(status().isCreated());
+        assertThat(sql("select first_name from public.members where student_id = 910000302", String.class))
+                .isEqualTo("Bobgpj.exe");
+    }
+
+    @Test
+    void anOlderMemberStoredWithCapitalsCannotSignUpAgain() throws Exception {
+        sql("""
+                insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
+                values ('Old.Member@Example.test', 'Old', 'Member', 'female', 910000201, 1, 'UOA') returning 1
+                """, Integer.class);
+
+        join("old.member@example.test", 910000202, COMP_SCI)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_member"));
+        assertThat(sql("select count(*) from public.members where lower(email) = 'old.member@example.test'", Long.class))
+                .isEqualTo(1L);
+    }
+
+    @Test
     void joinRejectsBadInputAndLeavesNothingHalfWritten() throws Exception {
         // A major the degree doesn't offer: the member row is rolled back too.
         join("bad.combo@example.test", 910000002, SOFT_ENG).andExpect(status().isConflict());

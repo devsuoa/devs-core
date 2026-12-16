@@ -54,7 +54,8 @@ insert into public.events (id, title, description, event_date, is_active, max_at
    '[]', false, null, false, null),
   ('30000000-0000-4000-8000-000000000004', 'Hidden Draft', 'Not published yet.', current_date + 60, false, null, false, null,
    '[]', false, null, false, null)
-on conflict do nothing;
+-- Keep the sample events upcoming each time the seed runs; nothing else is reset.
+on conflict (id) do update set event_date = excluded.event_date;
 
 insert into public.links (title, url, is_active, display_order, is_spacer)
 select * from (values

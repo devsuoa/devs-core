@@ -1,14 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { posthog } from "../lib/posthog";
 import { createPortal } from "react-dom";
 import {
   AlreadyRSVPedError,
   attendeeSeatCount,
   EventFullError,
+  GroupNotRegisteredError,
   GroupRSVPSizeExceededError,
   NotMemberError,
   RSVPAnswers,
 } from "../lib/eventsRSVPController";
+import { ApiError } from "../lib/api";
+
+/** The API refuses longer group lists, code or not. */
+const MAX_GROUP_EMAILS = 50;
 import { RSVPQuestion } from "../lib/eventRsvpTypes";
 import { showSiteToast } from "./SiteToast";
 import { cardCheckoutTotalFromBaseAmount, formatNzd } from "../lib/cardProcessingFee";
@@ -271,6 +276,7 @@ type GenericRSVPDialogProps = {
     paymentMethod?: "stripe" | "bank_transfer";
     bankPaymentProofFile?: File | null;
     signupInfo?: RSVPSignupValues;
+    groupCode?: string;
   }) => Promise<void> | void;
 };
 
@@ -296,6 +302,10 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
   const [paymentChoice, setPaymentChoice] = useState<"stripe" | "bank_transfer">("stripe");
   const [bankProofFile, setBankProofFile] = useState<File | null>(null);
   const [needsSignup, setNeedsSignup] = useState(false);
+  const [groupCode, setGroupCode] = useState("");
+  /** Group members the API says aren't registered yet. */
+  const [notRegistered, setNotRegistered] = useState<string[]>([]);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [signupValues, setSignupValues] = useState<RSVPSignupValues>(EMPTY_SIGNUP_VALUES);
   const [allDegrees, setAllDegrees] = useState<DegreeOrMajor[]>([]);
   const [majorsMap, setMajorsMap] = useState<Record<string, DegreeOrMajor[]>>({});
@@ -317,12 +327,16 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     setLeaderEmail(initialLeaderEmail.trim().toLowerCase());
   }, [open, initialLeaderEmail]);
 
-  useEffect(() => {
+  // Layout effect: reset before the reopened dialog paints, or the last state flashes for a frame.
+  useLayoutEffect(() => {
     if (!open) return;
     setPaymentChoice("stripe");
     setBankProofFile(null);
     setNeedsSignup(false);
     setSignupValues(EMPTY_SIGNUP_VALUES);
+    setGroupCode("");
+    setNotRegistered([]);
+    setInviteCopied(false);
   }, [open]);
 
   // Load degree list on demand the first time the signup step is revealed.
@@ -394,6 +408,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     if (loading) return;
 
     setError(null);
+    setNotRegistered([]);
     setLoading(true);
 
     try {
@@ -424,9 +439,11 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         .map((email) => email.trim().toLowerCase())
         .filter(Boolean);
 
-      if (groupRSVPEnabled) {
-        if (groupRSVPMaxEmails !== null && normalizedGroupEmails.length > groupRSVPMaxEmails) {
-          setError(`Maximum ${groupRSVPMaxEmails} emails allowed for this event.`);
+      // A group code lifts the group size limit; the API checks the code.
+      // The leader counts towards the group size, like the API.
+      if (groupRSVPEnabled && !groupCode.trim()) {
+        if (groupRSVPMaxEmails !== null && normalizedGroupEmails.length + 1 > groupRSVPMaxEmails) {
+          setError(`Groups can have at most ${groupRSVPMaxEmails} people, including you.`);
           setLoading(false);
           return;
         }
@@ -476,6 +493,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         paymentMethod: resolvedPaymentMethod,
         bankPaymentProofFile: showCost && paymentChoice === "bank_transfer" ? bankProofFile : null,
         signupInfo,
+        groupCode: groupCode.trim() || undefined,
       });
 
       setLoading(false);
@@ -489,6 +507,7 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         setAnswers({});
         setNeedsSignup(false);
         setSignupValues(EMPTY_SIGNUP_VALUES);
+        setGroupCode("");
         onClose();
       }, 3000);
     } catch (err) {
@@ -497,6 +516,21 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       // Non-member: reveal signup fields inline and keep all RSVP data in place.
       if (err instanceof NotMemberError) {
         setNeedsSignup(true);
+        setError(null);
+        return;
+      }
+
+      // Group members who aren't registered: list them, with a sign-up link to share.
+      if (err instanceof GroupNotRegisteredError) {
+        setNotRegistered(err.emails);
+        setInviteCopied(false);
+        setError(null);
+        return;
+      }
+
+      // Too many wrong group codes: a toast, with the API's message and the hours left.
+      if (err instanceof ApiError && err.code === "code_locked") {
+        showSiteToast(err.message, { variant: "error" });
         setError(null);
         return;
       }
@@ -529,9 +563,23 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         setError("This event is full.");
       } else if (reason === "group_size_exceeded") {
         setError("Your group exceeds the maximum allowed for this event.");
+      } else if (err instanceof ApiError) {
+        // The API's messages are written to be shown, e.g. "Each person can only be listed once."
+        setError(err.emails?.length ? `${err.message} (${err.emails.join(", ")})` : err.message);
       } else {
         setError("Something went wrong. Please try again.");
       }
+    }
+  };
+
+  const inviteLink = `${window.location.origin}/join`;
+  const copyInviteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+    } catch {
+      setInviteCopied(false);
+      setError(`Couldn't copy. The sign-up link is ${inviteLink}`);
     }
   };
 
@@ -565,11 +613,21 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     dietaryRequirements,
     groupEmails,
     answers,
+    paymentChoice,
+    bankProofFile,
+    needsSignup,
+    signupValues,
+    groupCode,
   ]);
 
   if (!open) return null;
 
-  const visibleGroupFields = groupRSVPEnabled ? (groupRSVPMaxEmails ?? groupEmails.length) : 0;
+  // Emails besides the leader's: the event's group size counts the leader.
+  const groupEmailLimit = groupCode.trim()
+    ? MAX_GROUP_EMAILS
+    : groupRSVPMaxEmails === null
+      ? null
+      : Math.max(0, groupRSVPMaxEmails - 1);
 
   const showCost =
     paymentEnabled &&
@@ -626,6 +684,13 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     backdropCloseGestureRef.current = false;
   };
 
+  // Desktop sign-up: the RSVP and the sign-up details sit in two equal boxes, the gap between
+  // them in the middle of the screen. Below lg it stays one scrolling box.
+  const split = needsSignup && !submitted;
+  const splitPanel = split
+    ? "lg:max-h-[90vh] lg:overflow-y-auto lg:overscroll-contain lg:rounded-xl lg:border-2 lg:border-white lg:bg-[#04060f] lg:p-8"
+    : undefined;
+
   return createPortal(
     <div
       className={`fixed inset-0 z-9999 flex items-center justify-center bg-black/60 px-3 py-6 pt-12 sm:pt-16 touch-manipulation overscroll-none ${!allowChromeDismiss ? "touch-none" : ""}`}
@@ -635,7 +700,11 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       role="presentation"
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-white bg-[#04060f] p-6 text-left sm:p-8 touch-pan-y"
+        className={`w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-white bg-[#04060f] p-6 text-left sm:p-8 touch-pan-y${
+          split
+            ? " lg:grid lg:grid-cols-2 lg:gap-6 lg:max-w-6xl lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+            : ""
+        }`}
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
         role="dialog"
@@ -644,714 +713,780 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       >
         {!submitted ? (
           <>
-            <h2
-              id="rsvp-dialog-title"
-              className="font-silkscreen text-xl sm:text-2xl text-white text-center mb-6 tracking-wide"
-            >
-              {needsSignup ? "Almost there, just a few more details" : "RSVP"}
-            </h2>
-            {needsSignup && (
-              <p className="font-rethink text-sm text-white/75 text-center mb-6 leading-relaxed">
-                We couldn't find a DEVS account for that email.
-              </p>
-            )}
-            <div className="mb-6 text-left">
-              <label
-                htmlFor="email"
-                className="font-rethink block"
-                style={{ marginBottom: "16px" }}
+            <div className={splitPanel}>
+              <h2
+                id="rsvp-dialog-title"
+                className="font-silkscreen text-xl sm:text-2xl text-white text-center mb-6 tracking-wide"
               >
-                Email address<span className="text-red-400">*</span>
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={leaderEmail}
-                onChange={(e) => setLeaderEmail(e.target.value)}
-                className="pixel-input font-rethink w-full"
-                placeholder="admin@devsuoa.com"
-                required
-                disabled={loading}
-              />
-
-              {groupRSVPEnabled && (
-                <div className="mt-4">
-                  <label className="font-rethink block mb-3">
-                    Group emails
-                    {groupRSVPMaxEmails !== null && (
-                      <span className="text-white/60"> (up to {groupRSVPMaxEmails})</span>
-                    )}
-                  </label>
-                  <div className="flex flex-col gap-2">
-                    {groupEmails.slice(0, visibleGroupFields).map((email, index) => (
-                      <input
-                        key={`group-email-${index}`}
-                        type="email"
-                        className="pixel-input font-rethink w-full"
-                        placeholder={`Group attendee email ${index + 1}`}
-                        value={email}
-                        onChange={(e) =>
-                          setGroupEmails((prev) => {
-                            const next = [...prev];
-                            next[index] = e.target.value;
-                            return next;
-                          })
-                        }
-                        disabled={loading}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex gap-2 mt-3">
-                    <button
-                      type="button"
-                      className="pixel-button text-xs px-3 py-2"
-                      disabled={
-                        loading ||
-                        (groupRSVPMaxEmails !== null && groupEmails.length >= groupRSVPMaxEmails)
-                      }
-                      onClick={() => setGroupEmails((prev) => [...prev, ""])}
-                    >
-                      Add email
-                    </button>
-                    <button
-                      type="button"
-                      className="pixel-button text-xs px-3 py-2"
-                      disabled={loading || groupEmails.length === 0}
-                      onClick={() => setGroupEmails((prev) => prev.slice(0, -1))}
-                    >
-                      Remove last
-                    </button>
-                  </div>
-                </div>
+                {needsSignup ? "Almost there, just a few more details" : "RSVP"}
+              </h2>
+              {needsSignup && (
+                <p className="font-rethink text-sm text-white/75 text-center mb-6 leading-relaxed">
+                  We couldn't find a DEVS account for that email.
+                </p>
               )}
+              <div className="mb-6 text-left">
+                <label
+                  htmlFor="email"
+                  className="font-rethink block"
+                  style={{ marginBottom: "16px" }}
+                >
+                  Email address<span className="text-red-400">*</span>
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  value={leaderEmail}
+                  onChange={(e) => setLeaderEmail(e.target.value)}
+                  className="pixel-input font-rethink w-full"
+                  placeholder="admin@devsuoa.com"
+                  required
+                  disabled={loading}
+                />
 
-              <label htmlFor="dietaryRequirements" className="font-rethink block my-4">
-                Dietary requirements
-              </label>
-              <textarea
-                id="dietaryRequirements"
-                className="pixel-input w-full mb-6 font-rethink min-h-[80px]"
-                placeholder="Dietary requirements (e.g. vegetarian, halal, allergies)"
-                value={dietaryRequirements}
-                onChange={(e) => setDietaryRequirements(e.target.value)}
-              />
+                {groupRSVPEnabled && (
+                  <div className="mt-4">
+                    <label className="font-rethink block mb-3">
+                      Group emails
+                      {groupEmailLimit !== null && (
+                        <span className="text-white/60">
+                          {" "}
+                          (up to {groupEmailLimit + 1} {groupEmailLimit === 0 ? "person" : "people"}
+                          , including you)
+                        </span>
+                      )}
+                    </label>
+                    <div className="flex flex-col gap-2">
+                      {/* Every entered email stays visible (e.g. after clearing a code), so extras can be removed. */}
+                      {groupEmails.map((email, index) => (
+                        <input
+                          key={`group-email-${index}`}
+                          type="email"
+                          className="pixel-input font-rethink w-full"
+                          placeholder={`Group attendee email ${index + 1}`}
+                          value={email}
+                          onChange={(e) =>
+                            setGroupEmails((prev) => {
+                              const next = [...prev];
+                              next[index] = e.target.value;
+                              return next;
+                            })
+                          }
+                          disabled={loading}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex gap-2 mt-3">
+                      <button
+                        type="button"
+                        className="pixel-button text-xs px-3 py-2"
+                        disabled={
+                          loading || groupEmails.length >= (groupEmailLimit ?? MAX_GROUP_EMAILS)
+                        }
+                        onClick={() => setGroupEmails((prev) => [...prev, ""])}
+                      >
+                        Add email
+                      </button>
+                      <button
+                        type="button"
+                        className="pixel-button text-xs px-3 py-2"
+                        disabled={loading || groupEmails.length === 0}
+                        onClick={() => setGroupEmails((prev) => prev.slice(0, -1))}
+                      >
+                        Remove last
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-              {rsvpQuestions.length > 0 && (
-                <div className="mt-2 text-left">
-                  <h3 className="font-rethink text-white text-xs sm:text-sm mb-4 tracking-wide">
-                    Additional questions
-                  </h3>
-                  <div className="flex flex-col gap-4">
-                    {rsvpQuestions.map((question) => (
-                      <div key={question.id}>
-                        <label className="font-rethink block mb-2">
-                          {question.prompt}
-                          {question.required ? <span className="text-red-400">*</span> : null}
-                        </label>
-                        {question.type === "text" ? (
-                          <input
-                            className="pixel-input w-full font-rethink"
-                            value={
-                              typeof answers[question.id] === "string" ? answers[question.id] : ""
-                            }
-                            onChange={(e) =>
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [question.id]: e.target.value,
-                              }))
-                            }
-                          />
-                        ) : (
-                          <div className="flex flex-col gap-2">
-                            {question.options.map((option) => {
-                              const currentAnswer = answers[question.id];
-                              const currentMulti = Array.isArray(currentAnswer)
-                                ? currentAnswer
-                                : [];
-                              const checked =
-                                question.type === "single_select"
-                                  ? currentAnswer === option
-                                  : currentMulti.includes(option);
-                              const inputId = `${question.id}-${option}`;
+                <label htmlFor="groupCode" className="font-rethink block mt-4 mb-2">
+                  Group code <span className="text-white/60">(optional)</span>
+                </label>
+                <p id="groupCodeHelp" className="font-rethink text-xs text-white/60 mb-2">
+                  Only if the DEVS team gave you one.
+                </p>
+                <input
+                  id="groupCode"
+                  className="pixel-input font-rethink w-full uppercase tracking-widest"
+                  value={groupCode}
+                  onChange={(e) => setGroupCode(e.target.value)}
+                  maxLength={16}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-describedby="groupCodeHelp"
+                  disabled={loading}
+                />
 
-                              return (
-                                <label
-                                  key={inputId}
-                                  htmlFor={inputId}
-                                  className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
-                                    checked
-                                      ? "border-white bg-white/12 text-white"
-                                      : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
-                                  } ${loading ? "pointer-events-none opacity-60" : ""}`}
-                                >
-                                  <input
-                                    id={inputId}
-                                    type={question.type === "single_select" ? "radio" : "checkbox"}
-                                    name={question.id}
-                                    checked={checked}
-                                    className="sr-only"
-                                    disabled={loading}
-                                    onChange={(e) => {
-                                      if (question.type === "single_select") {
-                                        setAnswers((prev) => ({
-                                          ...prev,
-                                          [question.id]: option,
-                                        }));
-                                        return;
+                <label htmlFor="dietaryRequirements" className="font-rethink block my-4">
+                  Dietary requirements
+                </label>
+                <textarea
+                  id="dietaryRequirements"
+                  className="pixel-input w-full mb-6 font-rethink min-h-[80px]"
+                  placeholder="Dietary requirements (e.g. vegetarian, halal, allergies)"
+                  value={dietaryRequirements}
+                  onChange={(e) => setDietaryRequirements(e.target.value)}
+                />
+
+                {rsvpQuestions.length > 0 && (
+                  <div className="mt-2 text-left">
+                    <h3 className="font-rethink text-white text-xs sm:text-sm mb-4 tracking-wide">
+                      Additional questions
+                    </h3>
+                    <div className="flex flex-col gap-4">
+                      {rsvpQuestions.map((question) => (
+                        <div key={question.id}>
+                          <label className="font-rethink block mb-2">
+                            {question.prompt}
+                            {question.required ? <span className="text-red-400">*</span> : null}
+                          </label>
+                          {question.type === "text" ? (
+                            <input
+                              className="pixel-input w-full font-rethink"
+                              value={
+                                typeof answers[question.id] === "string" ? answers[question.id] : ""
+                              }
+                              onChange={(e) =>
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [question.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          ) : (
+                            <div className="flex flex-col gap-2">
+                              {question.options.map((option) => {
+                                const currentAnswer = answers[question.id];
+                                const currentMulti = Array.isArray(currentAnswer)
+                                  ? currentAnswer
+                                  : [];
+                                const checked =
+                                  question.type === "single_select"
+                                    ? currentAnswer === option
+                                    : currentMulti.includes(option);
+                                const inputId = `${question.id}-${option}`;
+
+                                return (
+                                  <label
+                                    key={inputId}
+                                    htmlFor={inputId}
+                                    className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
+                                      checked
+                                        ? "border-white bg-white/12 text-white"
+                                        : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
+                                    } ${loading ? "pointer-events-none opacity-60" : ""}`}
+                                  >
+                                    <input
+                                      id={inputId}
+                                      type={
+                                        question.type === "single_select" ? "radio" : "checkbox"
                                       }
+                                      name={question.id}
+                                      checked={checked}
+                                      className="sr-only"
+                                      disabled={loading}
+                                      onChange={(e) => {
+                                        if (question.type === "single_select") {
+                                          setAnswers((prev) => ({
+                                            ...prev,
+                                            [question.id]: option,
+                                          }));
+                                          return;
+                                        }
 
-                                      setAnswers((prev) => {
-                                        const existing = Array.isArray(prev[question.id])
-                                          ? (prev[question.id] as string[])
-                                          : [];
-                                        if (e.target.checked) {
+                                        setAnswers((prev) => {
+                                          const existing = Array.isArray(prev[question.id])
+                                            ? (prev[question.id] as string[])
+                                            : [];
+                                          if (e.target.checked) {
+                                            return {
+                                              ...prev,
+                                              [question.id]: [...existing, option],
+                                            };
+                                          }
                                           return {
                                             ...prev,
-                                            [question.id]: [...existing, option],
+                                            [question.id]: existing.filter(
+                                              (item) => item !== option,
+                                            ),
                                           };
-                                        }
-                                        return {
-                                          ...prev,
-                                          [question.id]: existing.filter((item) => item !== option),
-                                        };
-                                      });
-                                    }}
-                                  />
-                                  <span
-                                    aria-hidden="true"
-                                    className={`inline-flex h-5 w-5 items-center justify-center border-2 ${
-                                      question.type === "single_select"
-                                        ? "rounded-full"
-                                        : "rounded-sm"
-                                    } ${checked ? "border-white bg-white text-black" : "border-white/60 bg-transparent"}`}
-                                  >
-                                    {checked ? (question.type === "single_select" ? "•" : "✓") : ""}
-                                  </span>
-                                  <span>{option}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                                        });
+                                      }}
+                                    />
+                                    <span
+                                      aria-hidden="true"
+                                      className={`inline-flex h-5 w-5 items-center justify-center border-2 ${
+                                        question.type === "single_select"
+                                          ? "rounded-full"
+                                          : "rounded-sm"
+                                      } ${checked ? "border-white bg-white text-black" : "border-white/60 bg-transparent"}`}
+                                    >
+                                      {checked
+                                        ? question.type === "single_select"
+                                          ? "•"
+                                          : "✓"
+                                        : ""}
+                                    </span>
+                                    <span>{option}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {showCost && (
-                <div className="mt-8 border border-white/20 rounded-lg p-4 sm:p-5 bg-black/20">
-                  <h3 className="font-rethink text-white text-xs sm:text-sm mb-4 tracking-wide">
-                    Payment method
-                  </h3>
-                  <div className="flex flex-col gap-2 mb-4">
-                    <label
-                      htmlFor="payment-method-stripe"
-                      className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
-                        paymentChoice === "stripe"
-                          ? "border-white bg-white/12 text-white"
-                          : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
-                      } ${loading ? "pointer-events-none opacity-60" : ""}`}
-                    >
-                      <input
-                        id="payment-method-stripe"
-                        type="radio"
-                        name="payment-method-choice"
-                        className="sr-only"
-                        checked={paymentChoice === "stripe"}
-                        onChange={() => {
-                          setPaymentChoice("stripe");
-                          setBankProofFile(null);
-                        }}
-                        disabled={loading}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 rounded-full ${
+                {showCost && (
+                  <div className="mt-8 border border-white/20 rounded-lg p-4 sm:p-5 bg-black/20">
+                    <h3 className="font-rethink text-white text-xs sm:text-sm mb-4 tracking-wide">
+                      Payment method
+                    </h3>
+                    <div className="flex flex-col gap-2 mb-4">
+                      <label
+                        htmlFor="payment-method-stripe"
+                        className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
                           paymentChoice === "stripe"
-                            ? "border-white bg-white text-black"
-                            : "border-white/60 bg-transparent"
-                        }`}
+                            ? "border-white bg-white/12 text-white"
+                            : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
+                        } ${loading ? "pointer-events-none opacity-60" : ""}`}
                       >
-                        {paymentChoice === "stripe" ? "•" : ""}
-                      </span>
-                      <span>Pay with card</span>
-                    </label>
-                    {paymentChoice === "stripe" && (
-                      <div className="ml-4 pl-3 border-l-2 border-white/25 space-y-1 mb-1">
-                        <p className="font-rethink text-sm text-white/70">
+                        <input
+                          id="payment-method-stripe"
+                          type="radio"
+                          name="payment-method-choice"
+                          className="sr-only"
+                          checked={paymentChoice === "stripe"}
+                          onChange={() => {
+                            setPaymentChoice("stripe");
+                            setBankProofFile(null);
+                          }}
+                          disabled={loading}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 rounded-full ${
+                            paymentChoice === "stripe"
+                              ? "border-white bg-white text-black"
+                              : "border-white/60 bg-transparent"
+                          }`}
+                        >
+                          {paymentChoice === "stripe" ? "•" : ""}
+                        </span>
+                        <span>Pay with card</span>
+                      </label>
+                      {paymentChoice === "stripe" && (
+                        <div className="ml-4 pl-3 border-l-2 border-white/25 space-y-1 mb-1">
+                          <p className="font-rethink text-sm text-white/70">
+                            {groupRSVPEnabled ? (
+                              <>
+                                {attendeeCount} attendee
+                                {attendeeCount === 1 ? "" : "s"} × {formatNzd(perPersonPrice)}
+                                {" = "}
+                                <span className="text-white">{formatNzd(subtotalAmount)}</span>
+                              </>
+                            ) : (
+                              <>
+                                Price per person:{" "}
+                                <span className="text-white">{formatNzd(perPersonPrice)}</span>
+                              </>
+                            )}
+                          </p>
+                          <p className="font-rethink text-sm text-white/70">
+                            Total Cost:{" "}
+                            <span className="text-white font-semibold">
+                              {formatNzd(cardTotalWithFee)}
+                            </span>
+                          </p>
+                          <p className="font-rethink text-sm text-white/45">
+                            Includes ~{formatNzd(cardFeePortion)} processing fee
+                          </p>
+                          <p className="font-rethink text-sm text-amber-200/85 mt-1.5 leading-snug">
+                            The card processing fee is non-refundable.
+                          </p>
+                        </div>
+                      )}
+                      <label
+                        htmlFor="payment-method-bank"
+                        className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition ${
+                          bankDetailsReady ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+                        } ${
+                          paymentChoice === "bank_transfer"
+                            ? "border-white bg-white/12 text-white"
+                            : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
+                        } ${loading ? "pointer-events-none opacity-60" : ""}`}
+                      >
+                        <input
+                          id="payment-method-bank"
+                          type="radio"
+                          name="payment-method-choice"
+                          className="sr-only"
+                          checked={paymentChoice === "bank_transfer"}
+                          onChange={() => setPaymentChoice("bank_transfer")}
+                          disabled={loading || !bankDetailsReady}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 rounded-full ${
+                            paymentChoice === "bank_transfer"
+                              ? "border-white bg-white text-black"
+                              : "border-white/60 bg-transparent"
+                          }`}
+                        >
+                          {paymentChoice === "bank_transfer" ? "•" : ""}
+                        </span>
+                        <span>Bank transfer</span>
+                      </label>
+                      {!bankDetailsReady && (
+                        <p className="font-rethink text-[10px] text-amber-200/90 ml-1">
+                          Bank transfer is not enabled for this event.
+                        </p>
+                      )}
+                    </div>
+
+                    {bankDetailsReady && paymentChoice === "bank_transfer" && (
+                      <div className="space-y-4">
+                        <p className="font-rethink text-sm text-white/75">
+                          Transfer{" "}
+                          <span className="text-white font-semibold">
+                            {formatNzd(subtotalAmount)}
+                          </span>{" "}
+                          total (
                           {groupRSVPEnabled ? (
                             <>
-                              {attendeeCount} attendee
-                              {attendeeCount === 1 ? "" : "s"} × {formatNzd(perPersonPrice)}
-                              {" = "}
-                              <span className="text-white">{formatNzd(subtotalAmount)}</span>
+                              {attendeeCount} × {formatNzd(perPersonPrice)}
                             </>
                           ) : (
-                            <>
-                              Price per person:{" "}
-                              <span className="text-white">{formatNzd(perPersonPrice)}</span>
-                            </>
+                            <>1 × {formatNzd(perPersonPrice)}</>
                           )}
+                          ), then upload a screenshot of your confirmation.
                         </p>
-                        <p className="font-rethink text-sm text-white/70">
-                          Total Cost:{" "}
-                          <span className="text-white font-semibold">
-                            {formatNzd(cardTotalWithFee)}
-                          </span>
+                        <p className="font-rethink text-sm text-amber-200/85">
+                          Put your <span className="text-amber-200 font-bold">name</span> or{" "}
+                          <span className="text-amber-200 font-bold">UPI</span> in the transfer
+                          reference so we can match your payment.
                         </p>
-                        <p className="font-rethink text-sm text-white/45">
-                          Includes ~{formatNzd(cardFeePortion)} processing fee
-                        </p>
-                        <p className="font-rethink text-sm text-amber-200/85 mt-1.5 leading-snug">
-                          The card processing fee is non-refundable.
-                        </p>
+                        <div>
+                          <p className="font-rethink text-xs text-white/60 mb-2">Account name</p>
+                          <div className="relative pixel-input flex min-h-[44px] items-center py-2 pl-3 pr-11">
+                            <span className="font-rethink text-sm text-white min-w-0 flex-1 break-all text-left">
+                              {SITE_BANK_ACCOUNT_NAME}
+                            </span>
+                            <button
+                              type="button"
+                              className="absolute right-1 top-1/2 flex h-9 w-9 shrink-0 -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 text-white/85 transition-colors hover:text-white disabled:opacity-50"
+                              onClick={() =>
+                                copyToClipboard("Account name", SITE_BANK_ACCOUNT_NAME)
+                              }
+                              disabled={loading}
+                              aria-label="Copy account name"
+                            >
+                              <CopyIcon />
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="font-rethink text-xs text-white/60 mb-2">Account number</p>
+                          <div className="relative pixel-input flex min-h-[44px] items-center py-2 pl-3 pr-11">
+                            <span className="font-rethink text-sm text-white min-w-0 flex-1 break-all text-left tracking-wide">
+                              {SITE_BANK_ACCOUNT_NUMBER}
+                            </span>
+                            <button
+                              type="button"
+                              className="absolute right-1 top-1/2 flex h-9 w-9 shrink-0 -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 text-white/85 transition-colors hover:text-white disabled:opacity-50"
+                              onClick={() =>
+                                copyToClipboard("Account number", SITE_BANK_ACCOUNT_NUMBER)
+                              }
+                              disabled={loading}
+                              aria-label="Copy account number"
+                            >
+                              <CopyIcon />
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="font-rethink block mb-2 text-xs text-white/80">
+                            Payment confirmation screenshot
+                            <span className="text-red-400">*</span>
+                          </label>
+                          <PaymentProofDropZone
+                            disabled={loading}
+                            file={bankProofFile}
+                            onFile={setBankProofFile}
+                            onValidationError={(msg) => {
+                              setError(msg);
+                              showSiteToast(msg, {
+                                variant: "error",
+                                autoClose: 3000,
+                              });
+                            }}
+                          />
+                        </div>
                       </div>
-                    )}
-                    <label
-                      htmlFor="payment-method-bank"
-                      className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition ${
-                        bankDetailsReady ? "cursor-pointer" : "cursor-not-allowed opacity-60"
-                      } ${
-                        paymentChoice === "bank_transfer"
-                          ? "border-white bg-white/12 text-white"
-                          : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
-                      } ${loading ? "pointer-events-none opacity-60" : ""}`}
-                    >
-                      <input
-                        id="payment-method-bank"
-                        type="radio"
-                        name="payment-method-choice"
-                        className="sr-only"
-                        checked={paymentChoice === "bank_transfer"}
-                        onChange={() => setPaymentChoice("bank_transfer")}
-                        disabled={loading || !bankDetailsReady}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 rounded-full ${
-                          paymentChoice === "bank_transfer"
-                            ? "border-white bg-white text-black"
-                            : "border-white/60 bg-transparent"
-                        }`}
-                      >
-                        {paymentChoice === "bank_transfer" ? "•" : ""}
-                      </span>
-                      <span>Bank transfer</span>
-                    </label>
-                    {!bankDetailsReady && (
-                      <p className="font-rethink text-[10px] text-amber-200/90 ml-1">
-                        Bank transfer is not enabled for this event.
-                      </p>
                     )}
                   </div>
+                )}
+              </div>
+            </div>
 
-                  {bankDetailsReady && paymentChoice === "bank_transfer" && (
-                    <div className="space-y-4">
-                      <p className="font-rethink text-sm text-white/75">
-                        Transfer{" "}
-                        <span className="text-white font-semibold">
-                          {formatNzd(subtotalAmount)}
-                        </span>{" "}
-                        total (
-                        {groupRSVPEnabled ? (
-                          <>
-                            {attendeeCount} × {formatNzd(perPersonPrice)}
-                          </>
-                        ) : (
-                          <>1 × {formatNzd(perPersonPrice)}</>
-                        )}
-                        ), then upload a screenshot of your confirmation.
-                      </p>
-                      <p className="font-rethink text-sm text-amber-200/85">
-                        Put your <span className="text-amber-200 font-bold">name</span> or{" "}
-                        <span className="text-amber-200 font-bold">UPI</span> in the transfer
-                        reference so we can match your payment.
-                      </p>
-                      <div>
-                        <p className="font-rethink text-xs text-white/60 mb-2">Account name</p>
-                        <div className="relative pixel-input flex min-h-[44px] items-center py-2 pl-3 pr-11">
-                          <span className="font-rethink text-sm text-white min-w-0 flex-1 break-all text-left">
-                            {SITE_BANK_ACCOUNT_NAME}
-                          </span>
-                          <button
-                            type="button"
-                            className="absolute right-1 top-1/2 flex h-9 w-9 shrink-0 -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 text-white/85 transition-colors hover:text-white disabled:opacity-50"
-                            onClick={() => copyToClipboard("Account name", SITE_BANK_ACCOUNT_NAME)}
-                            disabled={loading}
-                            aria-label="Copy account name"
-                          >
-                            <CopyIcon />
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <p className="font-rethink text-xs text-white/60 mb-2">Account number</p>
-                        <div className="relative pixel-input flex min-h-[44px] items-center py-2 pl-3 pr-11">
-                          <span className="font-rethink text-sm text-white min-w-0 flex-1 break-all text-left tracking-wide">
-                            {SITE_BANK_ACCOUNT_NUMBER}
-                          </span>
-                          <button
-                            type="button"
-                            className="absolute right-1 top-1/2 flex h-9 w-9 shrink-0 -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 text-white/85 transition-colors hover:text-white disabled:opacity-50"
-                            onClick={() =>
-                              copyToClipboard("Account number", SITE_BANK_ACCOUNT_NUMBER)
-                            }
-                            disabled={loading}
-                            aria-label="Copy account number"
-                          >
-                            <CopyIcon />
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="font-rethink block mb-2 text-xs text-white/80">
-                          Payment confirmation screenshot
-                          <span className="text-red-400">*</span>
-                        </label>
-                        <PaymentProofDropZone
+            <div className={splitPanel}>
+              {needsSignup && (
+                <div className="mt-2 mb-6 border-t-2 border-white/20 pt-6 text-left lg:mt-0 lg:border-t-0 lg:pt-0">
+                  <SignupChoiceGroup label="First name" required>
+                    <input
+                      type="text"
+                      className="pixel-input font-rethink w-full"
+                      value={signupValues.firstName}
+                      onChange={(e) =>
+                        setSignupValues((prev) => ({
+                          ...prev,
+                          firstName: e.target.value,
+                        }))
+                      }
+                      maxLength={30}
+                      disabled={loading}
+                    />
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="Last name" required>
+                    <input
+                      type="text"
+                      className="pixel-input font-rethink w-full"
+                      value={signupValues.lastName}
+                      onChange={(e) =>
+                        setSignupValues((prev) => ({
+                          ...prev,
+                          lastName: e.target.value,
+                        }))
+                      }
+                      maxLength={30}
+                      disabled={loading}
+                    />
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="Gender" required>
+                    <SignupOptionGrid>
+                      {GENDER_OPTIONS.map((option) => (
+                        <SignupOption
+                          key={option.value}
+                          name="signup-gender"
+                          checked={signupValues.gender === option.value}
+                          onChange={() =>
+                            setSignupValues((prev) => ({
+                              ...prev,
+                              gender: option.value,
+                            }))
+                          }
                           disabled={loading}
-                          file={bankProofFile}
-                          onFile={setBankProofFile}
-                          onValidationError={(msg) => {
-                            setError(msg);
-                            showSiteToast(msg, {
-                              variant: "error",
-                              autoClose: 3000,
-                            });
-                          }}
+                          label={option.label}
                         />
+                      ))}
+                    </SignupOptionGrid>
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="University" required>
+                    <SignupOptionGrid>
+                      {UNIVERSITY_OPTIONS.map((option) => (
+                        <SignupOption
+                          key={option.value}
+                          name="signup-university"
+                          checked={signupValues.university === option.value}
+                          onChange={() =>
+                            setSignupValues((prev) => ({
+                              ...prev,
+                              university: option.value,
+                            }))
+                          }
+                          disabled={loading}
+                          label={option.label}
+                        />
+                      ))}
+                    </SignupOptionGrid>
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="Year of study" required>
+                    <SignupOptionGrid>
+                      {YEAR_OPTIONS.map((option) => (
+                        <SignupOption
+                          key={option.value}
+                          name="signup-year"
+                          checked={signupValues.year === option.value}
+                          onChange={() =>
+                            setSignupValues((prev) => ({
+                              ...prev,
+                              year: option.value,
+                            }))
+                          }
+                          disabled={loading}
+                          label={option.label}
+                        />
+                      ))}
+                    </SignupOptionGrid>
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="Student ID" required>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={12}
+                      className="pixel-input font-rethink w-full"
+                      value={signupValues.studentId !== null ? String(signupValues.studentId) : ""}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, "");
+                        setSignupValues((prev) => ({
+                          ...prev,
+                          studentId: digitsOnly ? Number(digitsOnly) : null,
+                        }));
+                      }}
+                      disabled={loading}
+                    />
+                  </SignupChoiceGroup>
+
+                  <SignupChoiceGroup label="UPI">
+                    <input
+                      type="text"
+                      className="pixel-input font-rethink w-full"
+                      value={signupValues.upi ?? ""}
+                      onChange={(e) =>
+                        setSignupValues((prev) => ({
+                          ...prev,
+                          upi: e.target.value || null,
+                        }))
+                      }
+                      maxLength={7}
+                      disabled={loading}
+                    />
+                  </SignupChoiceGroup>
+
+                  {signupValues.degreeBlocks.map((block, dIdx) => {
+                    const usedDegreeIds = signupValues.degreeBlocks
+                      .map((b, i) => (i === dIdx ? null : b.degree?.id))
+                      .filter(Boolean) as string[];
+                    const availableDegrees = allDegrees.filter(
+                      (d) => !usedDegreeIds.includes(d.id),
+                    );
+                    const blockMajors = block.degree ? (majorsMap[block.degree.id] ?? []) : [];
+
+                    return (
+                      <div key={dIdx} className="mb-4">
+                        <SignupChoiceGroup
+                          label={`Degree${signupValues.degreeBlocks.length > 1 ? ` ${dIdx + 1}` : ""}`}
+                          required
+                          rightAction={
+                            dIdx > 0 ? (
+                              <button
+                                type="button"
+                                disabled={loading}
+                                className="font-rethink text-xs text-white/60 hover:text-red-400 transition"
+                                onClick={() =>
+                                  setSignupValues((prev) => ({
+                                    ...prev,
+                                    degreeBlocks: prev.degreeBlocks.filter((_, i) => i !== dIdx),
+                                  }))
+                                }
+                              >
+                                Remove
+                              </button>
+                            ) : null
+                          }
+                        >
+                          <select
+                            className="pixel-input font-rethink w-full"
+                            value={block.degree?.id ?? ""}
+                            disabled={loading}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              const next = availableDegrees.find((d) => d.id === id) ?? null;
+                              setSignupValues((prev) => {
+                                const copy = [...prev.degreeBlocks];
+                                copy[dIdx] = { degree: next, majors: [null] };
+                                return { ...prev, degreeBlocks: copy };
+                              });
+                              if (next && !majorsMap[next.id]) {
+                                fetchMajorsForDegree(next.id, [])
+                                  .then((majors) =>
+                                    setMajorsMap((prev) => ({
+                                      ...prev,
+                                      [next.id]: majors,
+                                    })),
+                                  )
+                                  .catch(() => {});
+                              }
+                            }}
+                          >
+                            <option value="">Select a degree</option>
+                            {block.degree &&
+                              !availableDegrees.some((d) => d.id === block.degree!.id) && (
+                                <option value={block.degree.id}>{block.degree.name}</option>
+                              )}
+                            {availableDegrees.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                        </SignupChoiceGroup>
+
+                        {block.majors.map((m, mIdx) => {
+                          const otherSelected = block.majors
+                            .map((x, i) => (i === mIdx ? null : x?.id))
+                            .filter(Boolean) as string[];
+                          const availableMajors = blockMajors.filter(
+                            (mm) => !otherSelected.includes(mm.id),
+                          );
+                          return (
+                            <SignupChoiceGroup
+                              key={mIdx}
+                              label={`Major${block.majors.length > 1 ? ` ${mIdx + 1}` : ""}`}
+                              required={mIdx === 0}
+                              rightAction={
+                                mIdx > 0 ? (
+                                  <button
+                                    type="button"
+                                    disabled={loading}
+                                    className="font-rethink text-xs text-white/60 hover:text-red-400 transition"
+                                    onClick={() =>
+                                      setSignupValues((prev) => {
+                                        const copy = [...prev.degreeBlocks];
+                                        copy[dIdx] = {
+                                          ...copy[dIdx],
+                                          majors: copy[dIdx].majors.filter((_, i) => i !== mIdx),
+                                        };
+                                        return { ...prev, degreeBlocks: copy };
+                                      })
+                                    }
+                                  >
+                                    Remove
+                                  </button>
+                                ) : null
+                              }
+                            >
+                              <select
+                                className="pixel-input font-rethink w-full"
+                                value={m?.id ?? ""}
+                                disabled={loading || !block.degree}
+                                onChange={(e) => {
+                                  const id = e.target.value;
+                                  const next = availableMajors.find((mm) => mm.id === id) ?? null;
+                                  setSignupValues((prev) => {
+                                    const copy = [...prev.degreeBlocks];
+                                    const majors = [...copy[dIdx].majors];
+                                    majors[mIdx] = next;
+                                    copy[dIdx] = { ...copy[dIdx], majors };
+                                    return { ...prev, degreeBlocks: copy };
+                                  });
+                                }}
+                              >
+                                <option value="">
+                                  {block.degree ? "Select a major" : "Select a degree first"}
+                                </option>
+                                {availableMajors.map((mm) => (
+                                  <option key={mm.id} value={mm.id}>
+                                    {mm.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </SignupChoiceGroup>
+                          );
+                        })}
+
+                        {block.degree && block.majors.length < MAX_SIGNUP_MAJORS && (
+                          <button
+                            type="button"
+                            disabled={loading}
+                            className="pixel-button text-xs px-3 py-2"
+                            onClick={() =>
+                              setSignupValues((prev) => {
+                                const copy = [...prev.degreeBlocks];
+                                copy[dIdx] = {
+                                  ...copy[dIdx],
+                                  majors: [...copy[dIdx].majors, null],
+                                };
+                                return { ...prev, degreeBlocks: copy };
+                              })
+                            }
+                          >
+                            Add major
+                          </button>
+                        )}
                       </div>
-                    </div>
+                    );
+                  })}
+
+                  {signupValues.degreeBlocks.length < MAX_SIGNUP_DEGREES && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="pixel-button text-xs px-3 py-2"
+                      onClick={() =>
+                        setSignupValues((prev) => ({
+                          ...prev,
+                          degreeBlocks: [...prev.degreeBlocks, { degree: null, majors: [null] }],
+                        }))
+                      }
+                    >
+                      Add another degree
+                    </button>
                   )}
                 </div>
               )}
-            </div>
 
-            {needsSignup && (
-              <div className="mt-2 mb-6 border-t-2 border-white/20 pt-6 text-left">
-                <SignupChoiceGroup label="First name" required>
-                  <input
-                    type="text"
-                    className="pixel-input font-rethink w-full"
-                    value={signupValues.firstName}
-                    onChange={(e) =>
-                      setSignupValues((prev) => ({
-                        ...prev,
-                        firstName: e.target.value,
-                      }))
-                    }
-                    maxLength={30}
-                    disabled={loading}
-                  />
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="Last name" required>
-                  <input
-                    type="text"
-                    className="pixel-input font-rethink w-full"
-                    value={signupValues.lastName}
-                    onChange={(e) =>
-                      setSignupValues((prev) => ({
-                        ...prev,
-                        lastName: e.target.value,
-                      }))
-                    }
-                    maxLength={30}
-                    disabled={loading}
-                  />
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="Gender" required>
-                  <SignupOptionGrid>
-                    {GENDER_OPTIONS.map((option) => (
-                      <SignupOption
-                        key={option.value}
-                        name="signup-gender"
-                        checked={signupValues.gender === option.value}
-                        onChange={() =>
-                          setSignupValues((prev) => ({
-                            ...prev,
-                            gender: option.value,
-                          }))
-                        }
-                        disabled={loading}
-                        label={option.label}
-                      />
+              {notRegistered.length > 0 && (
+                <div role="alert" className="font-rethink text-sm mb-4 text-left">
+                  <p className="text-red-400 mb-2">
+                    These people in your group aren't registered with DEVS yet:
+                  </p>
+                  <ul className="list-disc pl-5 mb-3 text-white/90 break-all">
+                    {notRegistered.map((email) => (
+                      <li key={email}>{email}</li>
                     ))}
-                  </SignupOptionGrid>
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="University" required>
-                  <SignupOptionGrid>
-                    {UNIVERSITY_OPTIONS.map((option) => (
-                      <SignupOption
-                        key={option.value}
-                        name="signup-university"
-                        checked={signupValues.university === option.value}
-                        onChange={() =>
-                          setSignupValues((prev) => ({
-                            ...prev,
-                            university: option.value,
-                          }))
-                        }
-                        disabled={loading}
-                        label={option.label}
-                      />
-                    ))}
-                  </SignupOptionGrid>
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="Year of study" required>
-                  <SignupOptionGrid>
-                    {YEAR_OPTIONS.map((option) => (
-                      <SignupOption
-                        key={option.value}
-                        name="signup-year"
-                        checked={signupValues.year === option.value}
-                        onChange={() =>
-                          setSignupValues((prev) => ({
-                            ...prev,
-                            year: option.value,
-                          }))
-                        }
-                        disabled={loading}
-                        label={option.label}
-                      />
-                    ))}
-                  </SignupOptionGrid>
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="Student ID" required>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={12}
-                    className="pixel-input font-rethink w-full"
-                    value={signupValues.studentId !== null ? String(signupValues.studentId) : ""}
-                    onChange={(e) => {
-                      const digitsOnly = e.target.value.replace(/\D/g, "");
-                      setSignupValues((prev) => ({
-                        ...prev,
-                        studentId: digitsOnly ? Number(digitsOnly) : null,
-                      }));
-                    }}
-                    disabled={loading}
-                  />
-                </SignupChoiceGroup>
-
-                <SignupChoiceGroup label="UPI">
-                  <input
-                    type="text"
-                    className="pixel-input font-rethink w-full"
-                    value={signupValues.upi ?? ""}
-                    onChange={(e) =>
-                      setSignupValues((prev) => ({
-                        ...prev,
-                        upi: e.target.value || null,
-                      }))
-                    }
-                    maxLength={7}
-                    disabled={loading}
-                  />
-                </SignupChoiceGroup>
-
-                {signupValues.degreeBlocks.map((block, dIdx) => {
-                  const usedDegreeIds = signupValues.degreeBlocks
-                    .map((b, i) => (i === dIdx ? null : b.degree?.id))
-                    .filter(Boolean) as string[];
-                  const availableDegrees = allDegrees.filter((d) => !usedDegreeIds.includes(d.id));
-                  const blockMajors = block.degree ? (majorsMap[block.degree.id] ?? []) : [];
-
-                  return (
-                    <div key={dIdx} className="mb-4">
-                      <SignupChoiceGroup
-                        label={`Degree${signupValues.degreeBlocks.length > 1 ? ` ${dIdx + 1}` : ""}`}
-                        required
-                        rightAction={
-                          dIdx > 0 ? (
-                            <button
-                              type="button"
-                              disabled={loading}
-                              className="font-rethink text-xs text-white/60 hover:text-red-400 transition"
-                              onClick={() =>
-                                setSignupValues((prev) => ({
-                                  ...prev,
-                                  degreeBlocks: prev.degreeBlocks.filter((_, i) => i !== dIdx),
-                                }))
-                              }
-                            >
-                              Remove
-                            </button>
-                          ) : null
-                        }
-                      >
-                        <select
-                          className="pixel-input font-rethink w-full"
-                          value={block.degree?.id ?? ""}
-                          disabled={loading}
-                          onChange={(e) => {
-                            const id = e.target.value;
-                            const next = availableDegrees.find((d) => d.id === id) ?? null;
-                            setSignupValues((prev) => {
-                              const copy = [...prev.degreeBlocks];
-                              copy[dIdx] = { degree: next, majors: [null] };
-                              return { ...prev, degreeBlocks: copy };
-                            });
-                            if (next && !majorsMap[next.id]) {
-                              fetchMajorsForDegree(next.id, [])
-                                .then((majors) =>
-                                  setMajorsMap((prev) => ({
-                                    ...prev,
-                                    [next.id]: majors,
-                                  })),
-                                )
-                                .catch(() => {});
-                            }
-                          }}
-                        >
-                          <option value="">Select a degree</option>
-                          {block.degree &&
-                            !availableDegrees.some((d) => d.id === block.degree!.id) && (
-                              <option value={block.degree.id}>{block.degree.name}</option>
-                            )}
-                          {availableDegrees.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
-                      </SignupChoiceGroup>
-
-                      {block.majors.map((m, mIdx) => {
-                        const otherSelected = block.majors
-                          .map((x, i) => (i === mIdx ? null : x?.id))
-                          .filter(Boolean) as string[];
-                        const availableMajors = blockMajors.filter(
-                          (mm) => !otherSelected.includes(mm.id),
-                        );
-                        return (
-                          <SignupChoiceGroup
-                            key={mIdx}
-                            label={`Major${block.majors.length > 1 ? ` ${mIdx + 1}` : ""}`}
-                            required={mIdx === 0}
-                            rightAction={
-                              mIdx > 0 ? (
-                                <button
-                                  type="button"
-                                  disabled={loading}
-                                  className="font-rethink text-xs text-white/60 hover:text-red-400 transition"
-                                  onClick={() =>
-                                    setSignupValues((prev) => {
-                                      const copy = [...prev.degreeBlocks];
-                                      copy[dIdx] = {
-                                        ...copy[dIdx],
-                                        majors: copy[dIdx].majors.filter((_, i) => i !== mIdx),
-                                      };
-                                      return { ...prev, degreeBlocks: copy };
-                                    })
-                                  }
-                                >
-                                  Remove
-                                </button>
-                              ) : null
-                            }
-                          >
-                            <select
-                              className="pixel-input font-rethink w-full"
-                              value={m?.id ?? ""}
-                              disabled={loading || !block.degree}
-                              onChange={(e) => {
-                                const id = e.target.value;
-                                const next = availableMajors.find((mm) => mm.id === id) ?? null;
-                                setSignupValues((prev) => {
-                                  const copy = [...prev.degreeBlocks];
-                                  const majors = [...copy[dIdx].majors];
-                                  majors[mIdx] = next;
-                                  copy[dIdx] = { ...copy[dIdx], majors };
-                                  return { ...prev, degreeBlocks: copy };
-                                });
-                              }}
-                            >
-                              <option value="">
-                                {block.degree ? "Select a major" : "Select a degree first"}
-                              </option>
-                              {availableMajors.map((mm) => (
-                                <option key={mm.id} value={mm.id}>
-                                  {mm.name}
-                                </option>
-                              ))}
-                            </select>
-                          </SignupChoiceGroup>
-                        );
-                      })}
-
-                      {block.degree && block.majors.length < MAX_SIGNUP_MAJORS && (
-                        <button
-                          type="button"
-                          disabled={loading}
-                          className="pixel-button text-xs px-3 py-2"
-                          onClick={() =>
-                            setSignupValues((prev) => {
-                              const copy = [...prev.degreeBlocks];
-                              copy[dIdx] = {
-                                ...copy[dIdx],
-                                majors: [...copy[dIdx].majors, null],
-                              };
-                              return { ...prev, degreeBlocks: copy };
-                            })
-                          }
-                        >
-                          Add major
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {signupValues.degreeBlocks.length < MAX_SIGNUP_DEGREES && (
+                  </ul>
+                  <p className="text-white/75 mb-3">
+                    Share the sign-up link with them yourself, then submit again once they've
+                    joined.
+                  </p>
                   <button
                     type="button"
-                    disabled={loading}
                     className="pixel-button text-xs px-3 py-2"
-                    onClick={() =>
-                      setSignupValues((prev) => ({
-                        ...prev,
-                        degreeBlocks: [...prev.degreeBlocks, { degree: null, majors: [null] }],
-                      }))
-                    }
+                    onClick={copyInviteLink}
                   >
-                    Add another degree
+                    {inviteCopied ? "Link copied!" : "Copy invite link"}
                   </button>
-                )}
+                </div>
+              )}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-red-400 font-rethink text-sm mb-4 text-center sm:text-left"
+                >
+                  {error}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-4 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={loading}
+                  className="font-rethink hover:cursor-pointer px-4 py-2 rounded-lg border-2 border-white/40 hover:border-white transition"
+                >
+                  cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleConfirm}
+                  disabled={loading}
+                  className="hover:cursor-pointer font-rethink px-4 py-2 rounded-lg border-2 border-white bg-white text-black hover:bg-gray-200 transition"
+                >
+                  {loading ? "submitting..." : confirmLabel}
+                </button>
               </div>
-            )}
-
-            {error && (
-              <p className="text-red-400 font-rethink text-sm mb-4 text-center sm:text-left">
-                {error}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-4 pt-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={loading}
-                className="font-rethink hover:cursor-pointer px-4 py-2 rounded-lg border-2 border-white/40 hover:border-white transition"
-              >
-                cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={loading}
-                className="hover:cursor-pointer font-rethink px-4 py-2 rounded-lg border-2 border-white bg-white text-black hover:bg-gray-200 transition"
-              >
-                {loading ? "submitting..." : confirmLabel}
-              </button>
             </div>
           </>
         ) : (

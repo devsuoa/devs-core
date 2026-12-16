@@ -10,6 +10,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -74,6 +78,12 @@ public class InviteController {
             if (e.getStatusCode().value() == 422) throw ApiException.conflict("already_registered", "That email already has an account.");
             throw e;
         }
+        // Supabase re-invites an existing unconfirmed account instead of refusing, keeping its
+        // password: whoever signed up with this email first would become the exec.
+        if (!isNewAccount(user)) {
+            throw ApiException.conflict("existing_account",
+                    "That email already has an unconfirmed account. Delete it in Supabase, then invite again.");
+        }
         UUID id = UUID.fromString(user.path("id").asString());
         // The handle_new_user trigger created the profile as a plain user; make it an exec.
         tx.executeWithoutResult(s -> {
@@ -81,5 +91,19 @@ public class InviteController {
             profiles.promote(id, body.username().trim(), body.team());
         });
         return new Invited(id, email);
+    }
+
+    /**
+     * True if this invite created the account: Supabase stamps both times when it does. Compares
+     * Supabase's own timestamps, so our clock doesn't matter. Anything missing counts as old.
+     */
+    static boolean isNewAccount(JsonNode user) {
+        try {
+            Instant created = OffsetDateTime.parse(user.path("created_at").asString()).toInstant();
+            Instant invited = OffsetDateTime.parse(user.path("invited_at").asString()).toInstant();
+            return Duration.between(created, invited).abs().compareTo(Duration.ofSeconds(5)) <= 0;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
     }
 }

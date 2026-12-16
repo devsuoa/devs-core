@@ -36,6 +36,17 @@ export function formatTime(value: string): string {
   return `${hour}:${String(m).padStart(2, "0")}${suffix}`;
 }
 
+/** "6:15pm" or "6:15 PM" → "18:15", for a time picker; "" when it isn't a time. */
+export function parseTime(text: string): string {
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(text.trim());
+  if (!match) return "";
+  const hour = Number(match[1]);
+  const minute = Number(match[2] ?? "0");
+  if (hour < 1 || hour > 12 || minute > 59) return "";
+  const h24 = (hour % 12) + (match[3].toLowerCase() === "pm" ? 12 : 0);
+  return `${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
 /** The API's longest allowed value per field (see MarketingController). Used as each input's maxLength. */
 export const MAX_LENGTH = {
   name: 200,

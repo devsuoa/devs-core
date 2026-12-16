@@ -37,7 +37,7 @@ Visitors who RSVP before they are **members** get **`NotMemberError`** (the API'
 
 **UI:** `src/components/GenericRSVPDialog.tsx`, submitted from `EventsCard`.
 
-**Client:** `src/lib/eventsRSVPController.ts` sends the RSVP to the API and turns the API's error codes into the error classes the popup shows messages for (`not_a_member`, `already_rsvped`, `not_enough_spots`, `group_rsvp_disabled`, `group_too_large`; any other error shows the API's message).
+**Client:** `src/lib/eventsRSVPController.ts` sends the RSVP to the API and turns the API's error codes into the error classes the popup shows messages for (`not_a_member`, `not_members`, `already_rsvped`, `not_enough_spots`, `group_rsvp_disabled`, `group_too_large`; any other error shows the API's message).
 
 | Event               | Endpoint                                    | What happens                                                                                                                                                  |
 | ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,11 +45,19 @@ Visitors who RSVP before they are **members** get **`NotMemberError`** (the API'
 | Paid, bank transfer | `POST /api/events/{id}/rsvps/bank-transfer` | One multipart request with the RSVP and the payment screenshot. The screenshot goes to the private `event-payments` bucket and its path is saved on the RSVP. |
 | Paid, card          | `POST /api/events/{id}/rsvps/checkout`      | Saved to `event_rsvp_pending_payments` and the person is sent to Stripe. Stripe's webhook (`/api/webhooks/stripe`) saves the RSVP once paid.                  |
 
-**Checks** (`RsvpRules` in the API, shared by all three and by the webhook): the event is published; the leader is a member; they haven't already RSVP'd; the group size is allowed; there are enough seats (`max_attendees`, counting group seats); and the answers match the event's `rsvp_questions` (required ones answered, options valid, nothing extra). Emails are trimmed, lowercased and de-duplicated, leader first.
+**Checks** (`RsvpRules` in the API, shared by all three and by the webhook): the event is published; nobody is listed twice (`duplicate_emails`); the leader is a member (`not_a_member`, which starts the sign-up flow); the group size is allowed; everyone in the group is a member (`not_members`, listing their emails: the popup shows them with a **Copy invite link** button for `/join`); the answers match the event's `rsvp_questions`; nobody is already on an RSVP or an open card payment for the event (`payment_in_progress`); the event's day isn't over in UTC (`event_over`); and there are enough seats (`max_attendees`, counting group seats and open card payments). Emails are trimmed and lowercased, leader first. Hidden characters (control, zero-width, direction) are stripped from names, dietary notes and text answers.
+
+**Group codes:** an admin creates 6-character codes per event in Manage Events → **Group Codes** (at most 10 active and 99 ever, expired ones included; each with a use limit and expiry). An RSVP with a valid code skips the membership checks, the group size limit and the event's capacity; group RSVP must still be on to bring a group. Wrong codes are counted per network (an IPv4 address, or an IPv6 /64): each says how many tries are left, and the 3rd within 12 hours blocks group codes from that network for 12 hours, on every event (the form shows a toast with the hours left). The event's panel shows networks blocked from it, and **Unlock** clears them. This needs the API to see real visitor IPs (see `FORWARD_HEADERS_STRATEGY` in the API README). The database enforces the rules too: everyone on an RSVP without a code must be a member, nobody can be on two RSVPs for one event or listed twice, and a code is used up atomically as its RSVP is saved. Card payments use the code when Stripe confirms payment. While a checkout is open (31 minutes at most), it holds one of the code's uses, so nobody can start paying for a use that's already taken. If the code expires before payment, the payment is kept as failed for a refund.
 
 **Card price:** price × seats, plus the card fee (`STRIPE_CARD_FEE_PERCENT` + `STRIPE_CARD_FEE_FIXED`), the same formula `cardProcessingFee.ts` shows in the popup. With group RSVP off it's always one seat (DV-145).
 
-**If a paid event fills up during payment:** the webhook re-runs the checks before saving. If one fails, the pending payment is marked `failed` with the reason (e.g. `not_enough_spots`) so an admin can refund it. Stripe retries webhooks, and a repeat delivery changes nothing.
+**Open card payments:** a checkout holds its seats until it's paid or Stripe expires it (31 minutes). Starting a new checkout expires the leader's open one at Stripe first, so nobody pays twice.
+
+**If a paid RSVP can't be saved:** the webhook re-runs the checks before saving. If one fails, the pending payment is marked `failed` with the reason (e.g. `not_enough_spots`, or `amount_mismatch` if Stripe took a different amount) so an admin can refund it. Only the session the checkout created can complete it. Stripe retries webhooks, and a repeat delivery changes nothing.
+
+**Refunds and cancelling:** a full refund in Stripe cancels the RSVP behind it (the webhook needs `charge.refunded`). Admins can cancel any RSVP with `POST /api/admin/rsvps/{id}/cancel`. A cancelled RSVP is kept but holds no seat and leaves the attendee list; it can't be restored, so people RSVP again. An audit undo won't delete a paid RSVP.
+
+**Bank screenshots:** each screenshot's SHA-256 is kept, and the same file can't pay for a second RSVP that isn't cancelled.
 
 **Types:** `src/lib/eventRsvpTypes.ts` describes RSVP question shapes stored on the event row (JSON field `rsvp_questions`).
 
