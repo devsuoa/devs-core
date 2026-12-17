@@ -16,6 +16,7 @@ import { DegreeOrMajor } from "../lib/degreeData";
 import { SocialLinks } from "../components/SocialLinks";
 import { showSiteToast } from "../components/SiteToast";
 import { posthog } from "../lib/posthog";
+import { emailStatus, filled } from "../lib/analyticsPrivacy";
 import { submitSignupForm } from "../lib/signupController";
 import { getMemberFlow, setSignupComplete } from "../lib/eventRsvpMemberFlowStorage";
 import BinaryBackground from "../components/BinaryBackground";
@@ -203,12 +204,12 @@ const Signup: React.FC = () => {
         if (posthog && posthog.capture) {
           posthog.capture("signup_failed", {
             reason: "Incorrect User Input",
-            selectedGender,
-            selectedUniversity,
-            selectedYear,
-            studentId,
+            gender: filled(selectedGender),
+            university: filled(selectedUniversity),
+            year: filled(selectedYear),
+            studentId: filled(studentId),
             formattedDegreesLength: formattedDegrees.length,
-            email,
+            email: emailStatus(email),
           });
         }
         if (!selectedGender) showSiteToast("Please select a gender", { variant: "error" });
@@ -249,7 +250,9 @@ const Signup: React.FC = () => {
       if (posthog && posthog.capture) {
         posthog.capture("signup_failed", {
           reason: duplicate ? "Duplicate Signup" : "Unknown Error",
-          email,
+          email: emailStatus(email),
+          studentId: filled(studentId),
+          invalidFields: error instanceof ApiError ? Object.keys(error.fields ?? {}) : [],
           ...(duplicate ? {} : { error: error instanceof Error ? error.message : String(error) }),
         });
       }

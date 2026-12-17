@@ -173,6 +173,16 @@ The PostHog client is configured with:
 - **`cross_subdomain_cookie`:** Disabled for single-domain tracking
 - **`persistence`:** Uses both localStorage and cookies for reliable tracking
 
+## What we never send
+
+- **No form contents.** Failed forms only send whether each field was filled in, and whether emails were valid (a bad one is sent as a shape, such as `*@*`). Use `filled` and `emailStatus` from `src/lib/analyticsPrivacy.ts` for any new event.
+- **Sent from the browser, not the API.** Only the browser knows who accepted cookies. The API's verdict is included as `invalidFields`: the names of the fields it rejected.
+- **No full addresses.** Everything after `?` or `#` is cut off, because password reset links carry login tokens there. Only an event's ID is kept (`/events#<id>`).
+- **No admin activity** beyond which admin pages were viewed: no clicks and no screen recordings.
+- **Nothing inside a form, popup or dropdown list:** no clicks, and a blank box in recordings. The list is `FORMS` in `src/lib/analyticsPrivacy.ts`, so build new forms with `<form>` or `role="dialog"`.
+- **No readable text in screen recordings.** Public pages are recorded with all text hidden.
+- **No heatmaps.** They can't skip forms. Other clicks on public pages are tracked as normal.
+
 ## Security Considerations
 
 1. **API Key Security:** The PostHog API key is public (designed for client-side use) but should still be kept private

@@ -4,6 +4,8 @@ import GenericRSVPDialog from "./GenericRSVPDialog";
 import { GroupNotRegisteredError } from "../lib/eventsRSVPController";
 import { ApiError } from "../lib/api";
 import { showSiteToast } from "./SiteToast";
+import { posthog } from "../lib/posthog";
+import { FORMS } from "../lib/analyticsPrivacy";
 
 vi.mock("../lib/posthog", () => ({ posthog: { capture: vi.fn() } }));
 vi.mock("./SiteToast", () => ({ showSiteToast: vi.fn() }));
@@ -106,4 +108,42 @@ test("emails added with a code stay visible after the code is cleared, so they c
   fireEvent.click(screen.getByText("Remove last"));
   fireEvent.click(screen.getByText("Remove last"));
   expect(screen.getAllByPlaceholderText(/group attendee email/i)).toHaveLength(1);
+});
+
+test("a failed RSVP tells analytics the form's structure, not what was typed", async () => {
+  renderDialog(async () => {
+    throw new ApiError(400, "invalid_input", "Some fields are invalid.", { leaderEmail: "bad" });
+  });
+  fireEvent.click(screen.getByText("Add email"));
+  fireEvent.change(screen.getByPlaceholderText(/group attendee email/i), {
+    target: { value: "friend@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText(/dietary/i), { target: { value: "halal" } });
+  fireEvent.click(screen.getByText("confirm"));
+  expect(await screen.findByText("Some fields are invalid.")).toBeTruthy();
+  expect(posthog.capture).toHaveBeenLastCalledWith("rsvp_failed", {
+    error: "Some fields are invalid.",
+    reason: "ApiError",
+    invalidFields: ["leaderEmail"],
+    leaderEmail: "valid",
+    groupEmails: ["valid"],
+    dietaryRequirements: true,
+    answers: {},
+  });
+});
+
+test("answer choices are hidden from analytics", () => {
+  render(
+    <GenericRSVPDialog
+      open
+      onClose={() => {}}
+      groupRSVPEnabled={false}
+      groupRSVPMaxEmails={null}
+      rsvpQuestions={[
+        { id: "q", prompt: "Diet?", type: "single_select", required: false, options: ["Halal"] },
+      ]}
+      onConfirm={async () => {}}
+    />,
+  );
+  expect(screen.getByText("Halal").closest(FORMS.join())).toBeTruthy();
 });
