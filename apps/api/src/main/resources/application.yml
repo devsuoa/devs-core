@@ -23,9 +23,9 @@ spring:
 
 server:
   port: ${PORT:8080}
-  # ClientIp reads X-Forwarded-For itself. Keep none: native makes Tomcat drop Google's entry from
-  # the header first, and then a fake one would be trusted.
-  forward-headers-strategy: none
+  # Tomcat reads the visitor's host, https and calling IP from the proxy's X-Forwarded-* headers.
+  # ClientIp relies on this to find the visitor's IP, and CORS to see a same-site form as same-site.
+  forward-headers-strategy: native
   error:
     include-stacktrace: never
     include-message: never

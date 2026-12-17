@@ -31,7 +31,7 @@ import org.testcontainers.utility.DockerImageName;
  * The API connects as api_app, so these tests also prove the role's grants are enough.
  * Skipped when Docker isn't available.
  */
-@SpringBootTest
+@SpringBootTest(properties = "devs.rate-limit.public-writes-per-minute=1000")
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith(org.springframework.test.context.junit.jupiter.SpringExtension.class)
@@ -96,7 +96,6 @@ public abstract class IntegrationTest {
         r.add("devs.storage.mode", () -> "local");
         r.add("devs.storage.local-dir", () -> storageDir.toString());
         r.add("devs.email.mode", () -> "log");
-        r.add("devs.rate-limit.public-writes-per-minute", () -> "1000");
         r.add("devs.stripe.webhook-secret", () -> "whsec_test");
     }
 
