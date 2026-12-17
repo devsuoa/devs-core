@@ -2,6 +2,7 @@ package com.devsuoa.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -91,6 +92,19 @@ class AdminRsvpApiTest extends IntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("paid_rsvp"));
         assertThat(sql("select count(*) from public.events_rsvp where id = '" + id + "'", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void undoingAnRsvpDeleteAfterItsEventIsGoneIsRefusedClearly() throws Exception {
+        UUID event = sql("insert into public.events (title, event_date) values ('Gone', current_date + 10) returning id", UUID.class);
+        String id = rsvp(event, "gone@example.test", null);
+        mvc.perform(delete("/api/admin/events/" + event).header("Authorization", bearer(ADMIN))).andExpect(status().isNoContent());
+        String entry = sql("select id::text from public.admin_audit_log where target_table = 'events_rsvp' and target_id = '" + id
+                + "' and action = 'DELETE'", String.class);
+
+        mvc.perform(post("/api/admin/audit-log/" + entry + "/restore").header("Authorization", bearer(SUPERUSER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("conflict"));
     }
 
     @Test

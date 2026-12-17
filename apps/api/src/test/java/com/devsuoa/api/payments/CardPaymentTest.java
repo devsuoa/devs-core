@@ -272,7 +272,7 @@ class CardPaymentTest extends IntegrationTest {
 
         assertThat(sql("select cancel_reason from public.events_rsvp where event_id = '" + event + "' and email = '" + leader
                 + "'", String.class)).isEqualTo("refunded");
-        // The seat is free again: someone else can pay for it, and the refunded person can come back.
+        // The seat is free again: someone else can pay for it.
         String next = newMember();
         UUID second = startCheckout(event, next);
         paid(second).andExpect(status().isOk());
@@ -281,6 +281,34 @@ class CardPaymentTest extends IntegrationTest {
         StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(pending), true).andExpect(status().isOk());
         assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
                 Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void aRefundedPersonCanPayAndRsvpAgain() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID first = startCheckout(event, leader);
+        paid(first).andExpect(status().isOk());
+        StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(first), true).andExpect(status().isOk());
+
+        when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
+        checkout(event, "{\"leader_email\": \"" + leader + "\"}").andExpect(status().isOk());
+        UUID second = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "' and status = 'pending'",
+                UUID.class);
+        paid(second).andExpect(status().isOk());
+
+        assertThat(pendingStatus(second)).isEqualTo("completed:");
+        assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
+                Long.class)).isEqualTo(1L);
+        assertThat(rsvps(event, leader)).isEqualTo(2); // the refunded one is kept
+    }
+
+    @Test
+    void aSignedEventWithAnUnknownPaymentIdIsIgnored() throws Exception {
+        StripeWebhooks.postEvent(mvc, """
+                {"id": "evt_1", "type": "checkout.session.expired",
+                 "data": {"object": {"id": "cs_other", "metadata": {"pending_payment_id": "not-ours"}}}}
+                """).andExpect(status().isOk());
     }
 
     @Test

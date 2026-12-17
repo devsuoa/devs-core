@@ -1,5 +1,6 @@
 package com.devsuoa.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,6 +57,37 @@ class AdminEventsApiTest extends IntegrationTest {
 
         send(delete("/api/admin/events/" + id), null).andExpect(status().isNoContent());
         send(delete("/api/admin/events/" + id), null).andExpect(status().isNotFound());
+    }
+
+    String newEvent() throws Exception {
+        String body = send(post("/api/admin/events"), event("")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return body.replaceAll("^\\{\"id\":\"([^\"]+)\".*", "$1");
+    }
+
+    @Test
+    void eventsWithPaymentsCantBeDeletedSoNoPaymentRecordIsLost() throws Exception {
+        // A failed card payment, waiting for a refund.
+        String card = newEvent();
+        String payment = sql("""
+                insert into public.event_rsvp_pending_payments (event_id, leader_email, status, failure_reason)
+                values ('%s', 'payer@example.test', 'failed', 'event_full') returning id::text
+                """.formatted(card), String.class);
+        send(delete("/api/admin/events/" + card), null)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("event_has_payments"));
+        assertThat(sql("select count(*) from public.event_rsvp_pending_payments where id = '" + payment + "'", Long.class)).isEqualTo(1);
+
+        // A bank transfer RSVP.
+        String bank = newEvent();
+        String rsvp = AdminRsvpApiTest.rsvp(UUID.fromString(bank), "banked@example.test", "proofs/banked.png");
+        send(delete("/api/admin/events/" + bank), null).andExpect(status().isConflict());
+        assertThat(sql("select count(*) from public.events_rsvp where id = '" + rsvp + "'", Long.class)).isEqualTo(1);
+
+        // Free RSVPs don't stop a delete.
+        String free = newEvent();
+        String freeRsvp = AdminRsvpApiTest.rsvp(UUID.fromString(free), "free@example.test", null);
+        send(delete("/api/admin/events/" + free), null).andExpect(status().isNoContent());
+        assertThat(sql("select count(*) from public.events_rsvp where id = '" + freeRsvp + "'", Long.class)).isZero();
     }
 
     @Test

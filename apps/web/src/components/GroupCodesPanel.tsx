@@ -354,7 +354,7 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
             <div className="font-sans text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <p className={lockout.blocked > 0 ? "text-red-400" : "text-white/80"} role="status">
                 {lockout.blocked > 0
-                  ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
+                  ? `${lockout.blocked} IP${lockout.blocked === 1 ? " is" : "s are"} blocked from group codes on every event after ${WRONG_CODE_LIMIT} wrong codes. Blocks end by themselves by ${formatWhen(lockout.blocked_until!)}.`
                   : "No IPs are blocked from group codes."}
               </p>
               <button

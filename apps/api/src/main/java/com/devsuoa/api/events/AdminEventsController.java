@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -68,15 +69,23 @@ public class AdminEventsController {
         return events.find(id).orElseThrow();
     }
 
-    /** Deletes the event (its RSVPs and to-dos go with it), then tidies up its image. */
+    /**
+     * Deletes the event (its RSVPs and to-dos go with it), then tidies up its image. The database
+     * refuses an event with any payment, so payment records are never lost; those get hidden instead.
+     */
     @DeleteMapping("/api/admin/events/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID id) {
         Event event = events.find(id).orElseThrow(() -> ApiException.notFound("Event"));
-        tx.executeWithoutResult(s -> {
-            actor.bind();
-            if (!events.delete(id)) throw ApiException.notFound("Event");
-        });
+        try {
+            tx.executeWithoutResult(s -> {
+                actor.bind();
+                if (!events.delete(id)) throw ApiException.notFound("Event");
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw ApiException.conflict("event_has_payments",
+                    "This event has payments, so it can't be deleted. Untick Active to hide it instead.");
+        }
         // The row is gone; failing to tidy up the image shouldn't fail the request.
         store.pathFromPublicUrl(BlobStore.EVENT_IMAGES, event.imageUrl()).ifPresent(path -> {
             try {

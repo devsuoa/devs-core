@@ -1,15 +1,18 @@
 package com.devsuoa.api.common;
 
+import com.devsuoa.api.config.BodySizeLimitFilter;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -36,6 +39,10 @@ public class GlobalExceptionHandler {
         ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
         p.setProperty("code", code);
         return p;
+    }
+
+    public static ProblemDetail bodyTooLarge() {
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "too_large", "That request is too large.");
     }
 
     @ExceptionHandler(ApiException.class)
@@ -66,6 +73,9 @@ public class GlobalExceptionHandler {
         MissingServletRequestPartException.class
     })
     ResponseEntity<ProblemDetail> unreadable(Exception e) {
+        if (NestedExceptionUtils.getRootCause(e) instanceof BodySizeLimitFilter.TooLargeException) {
+            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(bodyTooLarge());
+        }
         return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "invalid_input", "The request could not be read."));
     }
 
@@ -95,6 +105,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ProblemDetail> integrity(DataIntegrityViolationException e) {
         log.info("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(problem(HttpStatus.CONFLICT, "conflict", "That change conflicts with existing data."));
+    }
+
+    /** P0001 is one of our own database triggers refusing, e.g. undoing the delete of an RSVP whose event is gone. */
+    @ExceptionHandler(UncategorizedSQLException.class)
+    ResponseEntity<ProblemDetail> refusedByTrigger(UncategorizedSQLException e) {
+        if (!"P0001".equals(e.getSQLException().getSQLState())) return unexpected(e);
+        log.info("Refused by the database: {}", e.getSQLException().getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(problem(HttpStatus.CONFLICT, "conflict", "That change conflicts with existing data."));
     }
