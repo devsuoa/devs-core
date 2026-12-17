@@ -1,0 +1,118 @@
+# Deploys every merge to main to dev.devsuoa.org: tests, then the dev database, the API, and the
+# website last. A failed step stops the ones after it. GitHub signs in to Google without a stored
+# key, and Google only accepts this repo's main branch.
+
+name: Deploy to dev
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["kb/**", "**.md"]
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer merge waits for the running one.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  PROJECT: devs-dev-2027
+
+jobs:
+  test-api:
+    name: API
+    uses: ./.github/workflows/api.yml
+
+  build-web:
+    name: Test and build the website
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install
+        run: corepack enable && pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm test
+
+      - name: Build
+        env:
+          # Public values: they end up in the site's JavaScript.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_POSTHOG_KEY: ${{ vars.VITE_PUBLIC_POSTHOG_KEY }}
+          VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST }}
+        run: |
+          : "${VITE_SUPABASE_URL:?is missing from the dev environment}" "${VITE_SUPABASE_ANON_KEY:?is missing from the dev environment}"
+          pnpm build
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: website
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  database:
+    name: Database
+    needs: [test-api, build-web]
+    uses: ./.github/workflows/database.yml
+    secrets: inherit
+
+  deploy-api:
+    name: Deploy the API
+    needs: database
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/900019254681/locations/global/workloadIdentityPools/github/providers/devs-core
+          service_account: github-deploy@devs-dev-2027.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+
+      # Settings and secrets already on the service are kept.
+      - run: gcloud run deploy devs-api --source apps/api --region australia-southeast1 --project "$PROJECT" --quiet
+
+  deploy-web:
+    name: Deploy the website
+    needs: deploy-api
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: website
+          path: apps/web/dist
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/900019254681/locations/global/workloadIdentityPools/github/providers/devs-core
+          service_account: github-deploy@devs-dev-2027.iam.gserviceaccount.com
+
+      - run: npx --yes firebase-tools@15.34.1 deploy --only hosting --project "$PROJECT" --non-interactive
+
+      - name: Check the site and API answer
+        run: |
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null https://dev.devsuoa.org/
+          curl -fsS --retry 5 --retry-all-errors https://dev.devsuoa.org/api/health

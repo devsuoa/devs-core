@@ -6,9 +6,7 @@ name: API
 on:
   pull_request:
     paths: ["apps/api/**", "db/**", ".github/workflows/api.yml"]
-  push:
-    branches: [main]
-    paths: ["apps/api/**", "db/**", ".github/workflows/api.yml"]
+  workflow_call: # deploy.yml, on every merge to main
 
 permissions:
   contents: read

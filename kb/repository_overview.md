@@ -217,6 +217,7 @@ Run these from the repo root; they forward to `apps/web`.
 - **Production build:** `pnpm build` runs `tsc` then `vite build`, output in `apps/web/dist`.
 - **Preview:** `pnpm preview` serves the production build locally.
 - **Test:** `pnpm test` runs the website's Vitest tests.
+- **Deploy:** `.github/workflows/deploy.yml` runs on every merge to `main` (except docs-only ones): tests, dev database, API, then the website. If a step fails, the rest don't run. Fix it, or re-run it from the repo's **Actions** tab.
 - **Hosting:** everything merged into `main` goes live on [dev.devsuoa.org](https://dev.devsuoa.org), served by **Firebase Hosting** (project `devs-dev-2027`, config in `firebase.json`). It serves `apps/web/dist`, sends every other path to `index.html`, and routes `/api/**` to the `devs-api` service on Cloud Run (`australia-southeast1`).
 
 ## Environment variables (summary)

@@ -3,10 +3,12 @@ name: Database
 on:
   pull_request:
     paths: ["db/**", ".github/workflows/database.yml"]
+  workflow_call: # deploy.yml, on every merge to main
   push:
-    branches: [main]
-    paths: ["db/**", ".github/workflows/database.yml"]
     tags: ["v*"]
+
+permissions:
+  contents: read
 
 env:
   FLYWAY_IMAGE: flyway/flyway:13.8.1
