@@ -1,5 +1,6 @@
 package com.devsuoa.api.config;
 
+import com.devsuoa.api.common.ClientIp;
 import com.devsuoa.api.common.GlobalExceptionHandler;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -48,7 +49,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String key = request.getRemoteAddr();
+        String key = ClientIp.of(request);
         int n = counts.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
         if (n > perMinute) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());

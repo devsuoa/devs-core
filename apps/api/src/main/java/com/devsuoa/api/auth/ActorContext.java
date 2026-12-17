@@ -1,5 +1,6 @@
 package com.devsuoa.api.auth;
 
+import com.devsuoa.api.common.ClientIp;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -54,7 +55,7 @@ public class ActorContext {
         if (request != null) {
             String userAgent = request.getHeader("User-Agent");
             headers.put("user-agent", userAgent == null ? "unknown" : truncate(userAgent, 300));
-            headers.put("x-forwarded-for", request.getRemoteAddr());
+            headers.put("x-forwarded-for", ClientIp.of(request));
         }
         headers.put("x-devs-api", "true");
         if (undoOf != null) headers.put("x-audit-undo", undoOf);
