@@ -31,4 +31,5 @@ jobs:
         run: ./mvnw -B verify
 
       - name: Build the Docker image
+        if: github.event_name == 'pull_request' # on a deploy, Google builds it
         run: docker build -t devs-api .
