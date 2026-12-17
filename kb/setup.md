@@ -96,7 +96,7 @@ These hooks run automatically when you commit:
 | `pnpm test`      | Run the website tests (Vitest)                    |
 | `pnpm graph`     | Regenerate the module dependency graph            |
 
-Don't commit `kb/assets/dependency-graph.svg`. A GitHub Action rebuilds it on `main` after each merge. Run `pnpm graph` only to look at it locally.
+Nothing rebuilds `kb/assets/dependency-graph.svg` automatically. To update it, run `pnpm graph` and commit it in its own PR, so feature PRs don't conflict on it.
 
 ### 5. Testing
 

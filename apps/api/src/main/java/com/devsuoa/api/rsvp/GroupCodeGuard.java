@@ -19,9 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * wrong codes from one network within 12 hours block it from group codes for 12 hours. Each wrong
  * code says how many tries are left. An admin can clear a block from the event's panel.
  *
- * <p>A network is one IPv4 address or one IPv6 /64. This relies on the request's address being the
- * visitor's: behind a proxy, set the forwarded-header settings for it (see application.yml), or
- * every visitor shares the proxy's address and one person's typos block everyone.
+ * <p>A network is one IPv4 address or one IPv6 /64. This relies on {@link com.devsuoa.api.common.ClientIp}
+ * finding the visitor's address: if it returned a proxy's, one person's typos would block everyone.
  */
 @Component
 public class GroupCodeGuard {
@@ -48,11 +47,11 @@ public class GroupCodeGuard {
      * <p>Call it before the RSVP's own transaction: the count has to be saved even when the RSVP
      * fails.
      */
-    public UUID verify(UUID eventId, String typed, String remoteAddr) {
+    public UUID verify(UUID eventId, String typed, String ip) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("GroupCodeGuard.verify must run before the RSVP transaction");
         }
-        String network = network(remoteAddr);
+        String network = network(ip);
 
         Attempt attempt = tx.execute(s -> {
             boolean published = jdbc.sql("select exists(select 1 from public.events where id = :id and coalesce(is_active, false))")
@@ -114,15 +113,15 @@ public class GroupCodeGuard {
     }
 
     /** One IPv4 address, or the /64 an IPv6 address is in. */
-    static String network(String remoteAddr) {
+    static String network(String ip) {
         try {
-            InetAddress address = InetAddress.ofLiteral(remoteAddr);
+            InetAddress address = InetAddress.ofLiteral(ip);
             if (!(address instanceof Inet6Address)) return address.getHostAddress();
             byte[] bytes = address.getAddress();
             Arrays.fill(bytes, 8, 16, (byte) 0);
             return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
         } catch (IllegalArgumentException | UnknownHostException e) {
-            return remoteAddr; // never happens for a servlet's remote address, which is always a literal
+            return ip; // never happens for an address Google or the servlet gave us, which is always a literal
         }
     }
 

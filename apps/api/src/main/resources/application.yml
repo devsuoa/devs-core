@@ -23,11 +23,9 @@ spring:
 
 server:
   port: ${PORT:8080}
-  # Behind Fly/Railway/Cloudflare the client IP arrives in X-Forwarded-For. The rate limit and
-  # group code blocks go by IP: left at none behind a proxy, every visitor shares the proxy's IP
-  # and one person's wrong codes block everyone. Set native AND server.tomcat.remoteip's trusted
-  # proxies to the host's ranges, or visitors can fake their IP with the header.
-  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  # Tomcat reads the visitor's host, https and calling IP from the proxy's X-Forwarded-* headers.
+  # ClientIp relies on this to find the visitor's IP, and CORS to see a same-site form as same-site.
+  forward-headers-strategy: native
   error:
     include-stacktrace: never
     include-message: never

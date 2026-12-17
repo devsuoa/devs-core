@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.devsuoa.api.auth.ActorContext;
 import com.devsuoa.api.common.ApiException;
+import com.devsuoa.api.common.ClientIp;
 import com.devsuoa.api.common.Json;
 import com.devsuoa.api.config.DevsProperties;
 import com.devsuoa.api.payments.StripeClient;
@@ -289,7 +290,7 @@ public class RsvpController {
     private UUID groupCode(UUID eventId, RsvpForm form) {
         String typed = form.groupCode();
         if (typed == null || typed.isBlank()) return null;
-        String ip = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest().getRemoteAddr();
+        String ip = ClientIp.of(((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest());
         return codes.verify(eventId, typed, ip);
     }
 }
