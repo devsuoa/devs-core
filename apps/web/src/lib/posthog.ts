@@ -1,4 +1,5 @@
 import posthog from "posthog-js";
+import { beforeSend, FORMS, isAdminPage, scrub } from "./analyticsPrivacy";
 
 const posthogKey = import.meta.env.VITE_PUBLIC_POSTHOG_KEY || "";
 const posthogHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST || "";
@@ -16,6 +17,25 @@ if (posthogKey && posthogHost) {
     cross_subdomain_cookie: false,
     persistence: "localStorage+cookie",
     opt_out_capturing_by_default: true,
+    before_send: beforeSend,
+    // Not used, and these requests carry the first address seen without going through beforeSend.
+    advanced_disable_feature_flags: true,
+    autocapture: { css_selector_ignorelist: FORMS },
+    rageclick: { css_selector_ignorelist: FORMS },
+    // Heatmaps store where every click landed and can't skip forms.
+    capture_heatmaps: false,
+    // Public pages only (App.tsx updates this as the page changes), with all text hidden.
+    disable_session_recording: isAdminPage(),
+    enable_recording_console_log: false,
+    session_recording: {
+      maskAllInputs: true,
+      maskTextSelector: "*",
+      blockSelector: FORMS.join(),
+      maskCapturedNetworkRequestFn: (request) => ({
+        ...request,
+        name: scrub(request.name) as string,
+      }),
+    },
     loaded: () => {
       isInitialized = true;
       const consent = localStorage.getItem(COOKIE_CONSENT_KEY);

@@ -2,6 +2,7 @@ import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { registerNavigator } from "./lib/pageNotFoundController";
 import { posthog, isInitialized } from "./lib/posthog";
+import { isAdminPage } from "./lib/analyticsPrivacy";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -40,6 +41,7 @@ function PageViewTracker() {
   useEffect(() => {
     window.scrollTo(0, 0);
     if (isInitialized) {
+      posthog.set_config({ disable_session_recording: isAdminPage() });
       posthog.capture("$pageview", {
         $current_url: window.location.href,
         $pathname: location.pathname,

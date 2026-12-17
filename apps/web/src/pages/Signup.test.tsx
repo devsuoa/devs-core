@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Signup from "./Signup";
 import { ApiError } from "../lib/api";
+import { posthog } from "../lib/posthog";
+import { FORMS } from "../lib/analyticsPrivacy";
 import { submitSignupForm } from "../lib/signupController";
 import { showSiteToast } from "../components/SiteToast";
 import { setNeedSignupIntent } from "../lib/eventRsvpMemberFlowStorage";
@@ -38,7 +40,10 @@ function renderJoin() {
 
 async function pick(input: HTMLElement, option: string) {
   fireEvent.mouseDown(input);
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  const choice = await screen.findByRole("option", { name: option });
+  // The list opens outside the form, so analytics needs its own rule to skip it.
+  expect(choice.closest(FORMS.join())).toBeTruthy();
+  fireEvent.click(choice);
 }
 
 async function fillForm() {
@@ -101,4 +106,9 @@ test("signing up twice says you're already signed up", async () => {
     expect(showSiteToast).toHaveBeenCalledWith("You're already signed up!", { variant: "error" }),
   );
   expect(screen.queryByText("YOU'RE SIGNED UP!")).toBeNull();
+  const sent = JSON.stringify(vi.mocked(posthog.capture).mock.calls);
+  expect(sent).toContain('"email":"valid","studentId":true');
+  expect(sent).not.toMatch(/kiri|900000001|female/i);
+  for (const choice of ["FEMALE", "UOA", "2nd"])
+    expect(screen.getByText(choice).closest(FORMS.join())).toBeTruthy();
 });
