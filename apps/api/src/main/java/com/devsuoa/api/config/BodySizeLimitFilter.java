@@ -51,12 +51,18 @@ public class BodySizeLimitFilter extends OncePerRequestFilter {
         if (request.getContentLengthLong() > MAX_BYTES) {
             response.setStatus(HttpStatus.CONTENT_TOO_LARGE.value());
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-            response.getWriter().write(json.writeValueAsString(GlobalExceptionHandler.problem(
-                    HttpStatus.CONTENT_TOO_LARGE, "too_large", "That request is too large.")));
+            response.getWriter().write(json.writeValueAsString(GlobalExceptionHandler.bodyTooLarge()));
             return;
         }
         // No length given (chunked): count as it's read instead.
         chain.doFilter(new Capped(request), response);
+    }
+
+    /** Thrown while reading a body that gave no length; answered with a 413 by {@link GlobalExceptionHandler}. */
+    public static final class TooLargeException extends IOException {
+        TooLargeException() {
+            super("Request body over " + MAX_BYTES + " bytes");
+        }
     }
 
     private static final class Capped extends HttpServletRequestWrapper {
@@ -72,7 +78,7 @@ public class BodySizeLimitFilter extends OncePerRequestFilter {
                 private long read;
 
                 private int count(int n) throws IOException {
-                    if (n > 0 && (read += n) > MAX_BYTES) throw new IOException("Request body over " + MAX_BYTES + " bytes");
+                    if (n > 0 && (read += n) > MAX_BYTES) throw new TooLargeException();
                     return n;
                 }
 

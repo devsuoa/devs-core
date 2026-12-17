@@ -29,7 +29,7 @@ final class StripeWebhooks {
                  "data": {"object": {"id": "%s", "payment_status": "paid", "amount_total": %d, "currency": "%s",
                                      "payment_intent": "%s", "metadata": {"pending_payment_id": "%s"}}}}
                 """.formatted(type, sessionId, amountCents, currency, paymentIntent(pendingId), pendingId);
-        return post(mvc, body);
+        return postEvent(mvc, body);
     }
 
     /** The card payment the checkout's session made, as {@link #send} reports it. */
@@ -39,13 +39,13 @@ final class StripeWebhooks {
 
     /** Stripe's charge.refunded: {@code full} when the whole charge was refunded. */
     static ResultActions refunded(MockMvc mvc, String paymentIntent, boolean full) throws Exception {
-        return post(mvc, """
+        return postEvent(mvc, """
                 {"type": "charge.refunded",
                  "data": {"object": {"id": "ch_1", "payment_intent": "%s", "refunded": %s, "amount_refunded": 100}}}
                 """.formatted(paymentIntent, full));
     }
 
-    private static ResultActions post(MockMvc mvc, String body) throws Exception {
+    static ResultActions postEvent(MockMvc mvc, String body) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.post("/api/webhooks/stripe")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Stripe-Signature", StripeSignatureTest.header(Instant.now().getEpochSecond(), body, "whsec_test"))

@@ -80,15 +80,23 @@ public class StripeWebhookController {
             refunded(session);
             return Map.of("received", true);
         }
-        String pendingId = session.path("metadata").path("pending_payment_id").asString();
-        if (pendingId.isBlank()) return Map.of("received", true);
+        String id = session.path("metadata").path("pending_payment_id").asString();
+        if (id.isBlank()) return Map.of("received", true);
+        UUID pendingId;
+        try {
+            pendingId = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            // Not one of our checkouts. An error would make Stripe resend it for days.
+            log.warn("Ignored Stripe event {}: its pending_payment_id isn't one of ours", event.path("id").asString());
+            return Map.of("received", true);
+        }
 
         switch (type) {
             case "checkout.session.completed", "checkout.session.async_payment_succeeded" -> {
-                if ("paid".equals(session.path("payment_status").asString())) complete(UUID.fromString(pendingId), session);
+                if ("paid".equals(session.path("payment_status").asString())) complete(pendingId, session);
             }
             case "checkout.session.expired", "checkout.session.async_payment_failed" ->
-                    fail(UUID.fromString(pendingId), session.path("id").asString(), type);
+                    fail(pendingId, session.path("id").asString(), type);
             default -> { }
         }
         return Map.of("received", true);

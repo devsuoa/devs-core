@@ -274,6 +274,7 @@ class GroupCodesTest extends IntegrationTest {
         String[] code = code(event, 5);
         String wrong = code[1].equals("AAAAAA") ? "BBBBBB" : "AAAAAA";
         String ip = anyIp();
+        sql("delete from public.group_code_blocks returning 1", Integer.class); // panels show every event's blocks
 
         rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(jsonPath("$.code").value("invalid_group_code"))
@@ -305,10 +306,10 @@ class GroupCodesTest extends IntegrationTest {
 
         panel(event).andExpect(jsonPath("$.lockout.blocked").value(1))
                 .andExpect(jsonPath("$.lockout.blocked_until").isNotEmpty());
-        // The other event's panel doesn't show it: the wrong codes were typed on this one.
-        panel(other).andExpect(jsonPath("$.lockout.blocked").value(0));
+        // The block covers every event, so every event's panel shows it and can clear it.
+        panel(other).andExpect(jsonPath("$.lockout.blocked").value(1));
 
-        mvc.perform(delete("/api/admin/events/" + event + "/group-code-lockout").header("Authorization", bearer(ADMIN)))
+        mvc.perform(delete("/api/admin/events/" + other + "/group-code-lockout").header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());
         panel(event).andExpect(jsonPath("$.lockout.blocked").value(0));
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
@@ -350,6 +351,15 @@ class GroupCodesTest extends IntegrationTest {
         // Only the first two are looked up and refused; the third blocks, and so is everything after.
         assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(MAX_WRONG_CODES - 1);
         assertThat(statuses.stream().filter(s -> s == 429).count()).isEqualTo(30 - (MAX_WRONG_CODES - 1));
+    }
+
+    @Test
+    void parallelCorrectCodesAreNeverBlocked() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String[] code = code(event, 20);
+        String ip = anyIp();
+        List<Integer> statuses = parallel(10, () -> rsvpFrom(ip, event, stranger(), code[1]).andReturn().getResponse().getStatus());
+        assertThat(statuses).containsOnly(201);
     }
 
     @Test

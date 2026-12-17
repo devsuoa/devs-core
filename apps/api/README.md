@@ -118,9 +118,10 @@ Others show the API's own message: `event_over`, `payment_in_progress`, `proof_r
 - Uploads: `POST /api/admin/uploads/event-image`, `POST /api/admin/uploads/link-icon`
 - Members: `GET /api/admin/members`, every member with their degrees and majors
 - Events: `GET`, `POST`, `PUT /{id}`, `DELETE /{id}` under `/api/admin/events`. Deleting an event
-  also deletes its RSVPs and to-dos, and its image.
+  also deletes its RSVPs and to-dos, and its image. An event with any payment (card or bank
+  transfer) can't be deleted (409 `event_has_payments`), so no payment record is lost; hide it instead.
 - Group codes: `GET`/`POST /api/admin/events/{eventId}/group-codes`, `POST /api/admin/group-codes/{id}/expire`,
-  `DELETE /api/admin/events/{eventId}/group-code-lockout` (clears networks blocked after wrong codes on this event)
+  `DELETE /api/admin/events/{eventId}/group-code-lockout` (clears every blocked network, as a block covers every event)
 - Attendees: `GET /api/admin/rsvps` (optional `?event_id=`; cancelled RSVPs left out), `PATCH /api/admin/rsvps/{id}/present`,
   `POST /api/admin/rsvps/{id}/cancel`,
   `GET /api/admin/rsvps/{id}/payment-proof` (the bank transfer screenshot, never cached)

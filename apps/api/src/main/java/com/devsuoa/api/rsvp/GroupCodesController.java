@@ -44,7 +44,7 @@ public class GroupCodesController {
     public record GroupCode(UUID id, String code, int useCount, int useLimit, String author, OffsetDateTime createdAt,
             OffsetDateTime expiresAt, boolean active) {}
 
-    /** Networks blocked after wrong codes on this event, and when the last block ends. */
+    /** Networks blocked after wrong codes (a block covers every event), and when the last block ends. */
     public record Lockout(int blocked, OffsetDateTime blockedUntil) {}
 
     public record Panel(List<GroupCode> codes, Lockout lockout) {}
@@ -77,9 +77,8 @@ public class GroupCodesController {
         Lockout lockout = jdbc.sql("""
                 select count(*) as blocked, max(blocked_until) as until
                 from public.group_code_blocks
-                where event_id = :eventId and blocked_until > now()
+                where blocked_until > now()
                 """)
-                .param("eventId", eventId)
                 .query((rs, n) -> new Lockout(rs.getInt("blocked"), rs.getObject("until", OffsetDateTime.class)))
                 .single();
         return new Panel(codes, lockout);
@@ -149,14 +148,14 @@ public class GroupCodesController {
         if (n == 0) throw ApiException.notFound("Group code");
     }
 
-    /** Clears blocks and wrong-code counts from this event, e.g. a campus network blocked by someone's typos. */
+    /** Clears every block and wrong-code count, as they cover every event, e.g. a campus network blocked by someone's typos. */
     @DeleteMapping("/api/admin/events/{eventId}/group-code-lockout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     void unlock(@PathVariable UUID eventId) {
         actor.bind();
         events.find(eventId).orElseThrow(() -> ApiException.notFound("Event"));
-        jdbc.sql("delete from public.group_code_blocks where event_id = :eventId").param("eventId", eventId).update();
+        jdbc.sql("delete from public.group_code_blocks where failures > 0").update();
     }
 
     static String newCode() {

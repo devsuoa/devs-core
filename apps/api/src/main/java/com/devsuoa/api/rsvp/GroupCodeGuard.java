@@ -28,8 +28,8 @@ public class GroupCodeGuard {
     public static final int MAX_WRONG_CODES = 3;
     private static final int BLOCK_HOURS = 12; // matches the intervals in the SQL below
 
-    /** Wrong codes counted so far, or the whole hours left on a block (0 when not blocked). */
-    private record Attempt(int failures, int blockedHours) {}
+    /** The code's id if it was right, else the wrong codes so far, or the whole hours left on a block (0 when not blocked). */
+    private record Attempt(UUID codeId, int failures, int blockedHours) {}
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -40,9 +40,9 @@ public class GroupCodeGuard {
     }
 
     /**
-     * The id of a valid code for this published event, or an {@link ApiException}. Every attempt
-     * is counted before the code is looked up, and a correct one is taken off again, so parallel
-     * guesses can't slip past the limit.
+     * The id of a valid code for this published event, or an {@link ApiException}. Only wrong
+     * codes are counted. Attempts from one network wait for each other, so parallel guesses can't
+     * slip past the limit.
      *
      * <p>Call it before the RSVP's own transaction: the count has to be saved even when the RSVP
      * fails.
@@ -52,6 +52,7 @@ public class GroupCodeGuard {
             throw new IllegalStateException("GroupCodeGuard.verify must run before the RSVP transaction");
         }
         String network = network(ip);
+        String code = typed.trim().toUpperCase(Locale.ROOT);
 
         Attempt attempt = tx.execute(s -> {
             boolean published = jdbc.sql("select exists(select 1 from public.events where id = :id and coalesce(is_active, false))")
@@ -65,14 +66,21 @@ public class GroupCodeGuard {
                         where window_start <= now() - interval '12 hours' and (blocked_until is null or blocked_until <= now())
                         for update skip locked)
                     """).update();
-            jdbc.sql("insert into public.group_code_blocks (network) values (:network) on conflict (network) do nothing")
-                    .param("network", network).update();
+            // Also locks the network's row until this attempt is done, so its attempts go one at a time.
             int blockedHours = jdbc.sql("""
-                    select case when blocked_until > now()
-                                then ceil(extract(epoch from blocked_until - now()) / 3600)::int else 0 end
-                    from public.group_code_blocks where network = :network for update
+                    insert into public.group_code_blocks (network) values (:network)
+                    on conflict (network) do update set network = excluded.network
+                    returning case when blocked_until > now()
+                                   then ceil(extract(epoch from blocked_until - now()) / 3600)::int else 0 end
                     """).param("network", network).query(Integer.class).single();
-            if (blockedHours > 0) return new Attempt(MAX_WRONG_CODES, blockedHours);
+            if (blockedHours > 0) return new Attempt(null, MAX_WRONG_CODES, blockedHours);
+            Optional<UUID> id = jdbc.sql("""
+                    select id from public.event_group_codes
+                    where event_id = :eventId and code = :code and expires_at > now() and use_count < use_limit
+                    """)
+                    .param("eventId", eventId).param("code", code)
+                    .query(UUID.class).optional();
+            if (id.isPresent()) return new Attempt(id.get(), 0, 0);
             int failures = jdbc.sql("""
                     update public.group_code_blocks
                     set failures = failures + 1, event_id = :eventId,
@@ -82,34 +90,17 @@ public class GroupCodeGuard {
                     """)
                     .param("eventId", eventId).param("max", MAX_WRONG_CODES).param("network", network)
                     .query(Integer.class).single();
-            return new Attempt(failures, 0);
+            return new Attempt(null, failures, 0);
         });
         if (attempt == null) throw ApiException.notFound("Event");
         if (attempt.blockedHours() > 0) throw blocked(attempt.blockedHours());
+        if (attempt.codeId() != null) return attempt.codeId();
 
-        String code = typed.trim().toUpperCase(Locale.ROOT);
-        Optional<UUID> id = jdbc.sql("""
-                select id from public.event_group_codes
-                where event_id = :eventId and code = :code and expires_at > now() and use_count < use_limit
-                """)
-                .param("eventId", eventId).param("code", code)
-                .query(UUID.class).optional();
         // Same answer for wrong, expired and used-up codes: nothing to learn from the difference.
-        if (id.isEmpty()) {
-            int left = MAX_WRONG_CODES - attempt.failures();
-            if (left <= 0) throw blocked(BLOCK_HOURS);
-            throw ApiException.badRequest("invalid_group_code",
-                    "Wrong group code - " + left + (left == 1 ? " try remaining" : " tries remaining"));
-        }
-
-        tx.executeWithoutResult(s -> jdbc.sql("""
-                update public.group_code_blocks
-                set failures = greatest(failures - 1, 0),
-                    blocked_until = case when failures - 1 >= :max then blocked_until end
-                where network = :network
-                """)
-                .param("max", MAX_WRONG_CODES).param("network", network).update());
-        return id.get();
+        int left = MAX_WRONG_CODES - attempt.failures();
+        if (left <= 0) throw blocked(BLOCK_HOURS);
+        throw ApiException.badRequest("invalid_group_code",
+                "Wrong group code - " + left + (left == 1 ? " try remaining" : " tries remaining"));
     }
 
     /** One IPv4 address, or the /64 an IPv6 address is in. */

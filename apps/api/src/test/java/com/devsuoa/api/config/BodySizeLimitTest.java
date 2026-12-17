@@ -36,16 +36,30 @@ class BodySizeLimitTest extends IntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void aBodyWithNoLengthIsCutOffAsItIsRead() throws Exception {
+    /** A signup that doesn't say how long its body is. */
+    private static MockHttpServletRequest chunked(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/members") {
             @Override
             public long getContentLengthLong() {
-                return -1; // chunked
+                return -1;
             }
         };
         request.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        request.setContent(bodyOf(1_200_000).getBytes());
+        request.setContent(body.getBytes());
+        return request;
+    }
+
+    @Test
+    void aBodyWithNoLengthGetsTheSameAnswerWhenTooLarge() throws Exception {
+        mvc.perform(context -> chunked(bodyOf(1_200_000)))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.code").value("too_large"));
+        mvc.perform(context -> chunked(bodyOf(900_000))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aBodyWithNoLengthIsCutOffAsItIsRead() throws Exception {
+        MockHttpServletRequest request = chunked(bodyOf(1_200_000));
 
         AtomicReference<Exception> failure = new AtomicReference<>();
         new BodySizeLimitFilter(JsonMapper.builder().build()).doFilter(request, new MockHttpServletResponse(), (req, res) -> {
