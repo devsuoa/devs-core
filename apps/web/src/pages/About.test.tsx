@@ -8,9 +8,6 @@ vi.mock("../components/Header", () => ({ default: () => null }));
 vi.mock("../components/Footer", () => ({ default: () => null }));
 vi.mock("../components/BinaryBackground", () => ({ default: () => null }));
 vi.mock("../lib/featureFlags", () => ({ isFeatureEnabled: vi.fn(() => true) }));
-vi.mock("../lib/eventsController", () => ({
-  useEvents: () => ({ upcomingEvents: [], pastEvents: [], loading: false, error: null }),
-}));
 
 let media: Record<string, boolean>;
 
@@ -42,27 +39,17 @@ function renderAbout() {
 test("shows every section, the sponsor strip and its links", () => {
   renderAbout();
   expect(screen.getByRole("heading", { level: 1, name: "About Us" })).toBeTruthy();
-  for (const name of [
-    /Glimpse Into DEVS/,
-    /Our Sponsors/,
-    "Why Join Us?",
-    "DEVA",
-    /Ready to start/,
-  ]) {
+  for (const name of [/Our Sponsors/, "Why Join Us?", "DEVA", /Ready to start/]) {
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
   expect(screen.getByAltText("Atlassian")).toBeTruthy();
   const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-  expect(links.filter((href) => href?.startsWith("/"))).toEqual([
-    "/events",
-    "/sponsors",
-    "/team",
-    "/join",
-  ]);
+  expect(links.filter((href) => href?.startsWith("/"))).toEqual(["/sponsors", "/team", "/join"]);
   // This year's presidents and team leads, from the team data.
   expect(screen.getByText("Alanna Santoso")).toBeTruthy();
   expect(screen.getByText("Tech Lead")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Check Out Our Gallery/ })).toBeTruthy();
+  // Each lead has a message, with a placeholder until it's written in the team data.
+  expect(screen.getByText("A message from Alanna is on its way.")).toBeTruthy();
 });
 
 test("the page goes to 404 when its flag is off", () => {

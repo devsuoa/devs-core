@@ -8,6 +8,8 @@ export type Member = {
   /** Path relative to /public, e.g. "/team/execs/2026/alanna.jpg" */
   image?: string;
   linkedin?: string;
+  /** A short message for the About page (leads only). */
+  message?: string;
 };
 
 export type Section = {
