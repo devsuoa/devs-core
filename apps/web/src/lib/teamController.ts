@@ -131,3 +131,12 @@ export function useTeamController() {
     yearListRef,
   };
 }
+
+/** This year's presidents and team leads, for the About page. */
+export function currentLeads(): Member[] {
+  return TEAMS[DEFAULT_YEAR].sections.flatMap((s) =>
+    s.team === "Presidents"
+      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, "") }))
+      : s.members.filter((m) => m.lead).map((m) => ({ ...m, role: `${s.title} Lead` })),
+  );
+}

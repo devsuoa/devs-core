@@ -1,15 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import PixelatedButton from "../components/PixelatedButton";
 import SponsorTape from "../components/SponsorTape";
 import BinaryBackground from "../components/BinaryBackground";
+import CachedImage from "../components/CachedImage";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { initAboutHorizontalScroll } from "../lib/aboutController";
+import { useEvents } from "../lib/eventsController";
+import { currentLeads } from "../lib/teamController";
 
 const DESKTOP = "(min-width: 768px)";
 const SLIDES = [1, 2, 3, 4, 5].map((n) => `/home/slideshow/${n}.png`);
+const LEADS = currentLeads();
+const GLIMPSE_BUTTON =
+  "w-[25vw] px-5 py-3 rounded-4xl text-center font-silkscreen text-2xl cursor-pointer transition-colors duration-200 bg-linear-to-br from-purple-900 to-purple-600 hover:from-purple-700 hover:to-purple-500";
 const PILL =
   "h-12 w-72 rounded-lg border-2 border-white flex items-center justify-center font-pixelify text-lg";
 
@@ -17,6 +23,8 @@ const About = () => {
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
   const containerRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const { upcomingEvents, pastEvents, loading, error } = useEvents();
+  const latestEvents = [...upcomingEvents, ...pastEvents].slice(0, 2);
 
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP);
@@ -48,7 +56,12 @@ const About = () => {
       <BinaryBackground />
       <Header />
       <main className="min-h-screen">
-        <h1 className="mt-24 md:mt-22 md:mb-8 text-center text-3xl md:text-5xl font-silkscreen uppercase">
+        <img
+          src="/branding/text_logo.png"
+          alt=""
+          className="hidden md:block mx-auto mt-28 mb-6 w-[15vw]"
+        />
+        <h1 className="mt-24 md:mt-0 md:mb-8 text-center text-3xl md:text-5xl font-silkscreen uppercase">
           About Us
         </h1>
 
@@ -65,6 +78,28 @@ const About = () => {
             lines of code to experienced developers building full-stack projects, DEVS is a space
             where students support one another, share knowledge openly, and grow together.
           </p>
+          <ul className="mt-6 md:mt-14 flex flex-wrap lg:flex-nowrap justify-center gap-3 md:gap-4">
+            {LEADS.map((m) => (
+              <li key={m.name}>
+                <a
+                  href={m.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-22 md:w-32.5 flex-col items-center"
+                >
+                  <img
+                    src={m.image}
+                    alt=""
+                    className="size-18 md:size-24 rounded-full border-2 border-purple-400 object-cover"
+                  />
+                  <span className="mt-2 text-xs md:text-sm leading-tight">{m.name}</span>
+                  <span className="text-[11px] md:text-xs leading-tight text-white/90">
+                    {m.role}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Photo strip */}
@@ -81,6 +116,55 @@ const About = () => {
                 <img src={src} alt="" className="h-auto" />
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* A glimpse into DEVS (desktop only, like the original design) */}
+        <section className="hidden md:flex flex-col items-center gap-6 my-60">
+          <h2 className="mb-10 text-5xl font-silkscreen whitespace-nowrap">
+            &lt; A Glimpse Into DEVS /&gt;
+          </h2>
+          <div className="flex">
+            {/* shortcut: blank until there are gallery photos; put them here once the gallery exists. */}
+            <div className="grid grid-cols-2 gap-4 w-[45vw] place-items-center">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="w-[20vw] aspect-square rounded-lg border-2 border-white/20"
+                />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-4 w-[45vw] place-items-center content-center">
+              {loading && <p className="col-span-2">Loading events…</p>}
+              {error && <p className="col-span-2">Couldn't load events.</p>}
+              {!loading && !error && latestEvents.length === 0 && (
+                <p className="col-span-2">No events yet.</p>
+              )}
+              {latestEvents.map((e) =>
+                e.image_url ? (
+                  <CachedImage
+                    key={e.id}
+                    src={e.image_url}
+                    alt={e.title}
+                    className="w-[20vw] aspect-4/5 object-cover"
+                  />
+                ) : (
+                  <div
+                    key={e.id}
+                    className="w-[20vw] aspect-4/5 rounded-lg border-2 border-white/20"
+                  />
+                ),
+              )}
+            </div>
+          </div>
+          <div className="flex justify-center gap-[25vw] mt-4">
+            {/* shortcut: goes nowhere until the gallery page exists. */}
+            <button type="button" className={GLIMPSE_BUTTON}>
+              Check Out Our Gallery →
+            </button>
+            <Link to="/events" className={GLIMPSE_BUTTON}>
+              Join our fun events →
+            </Link>
           </div>
         </section>
 
