@@ -114,7 +114,12 @@ const About = () => {
         </section>
 
         {/* Messages from our leads */}
-        <LeadMessages messages={MESSAGES} className="my-24 md:my-40" />
+        <section className="my-24 md:my-40">
+          <h2 className="pb-8 md:pb-12 text-2xl md:text-4xl text-center font-silkscreen">
+            Who's in charge?
+          </h2>
+          <LeadMessages messages={MESSAGES} />
+        </section>
 
         {/* Sponsors */}
         <section className="my-12 md:my-0">

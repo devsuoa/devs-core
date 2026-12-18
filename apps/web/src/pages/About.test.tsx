@@ -39,7 +39,13 @@ function renderAbout() {
 test("shows every section, the sponsor strip and its links", () => {
   renderAbout();
   expect(screen.getByRole("heading", { level: 1, name: "About Us" })).toBeTruthy();
-  for (const name of [/Our Sponsors/, "Why Join Us?", "DEVA", /Ready to start/]) {
+  for (const name of [
+    "Who's in charge?",
+    /Our Sponsors/,
+    "Why Join Us?",
+    "DEVA",
+    /Ready to start/,
+  ]) {
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
   expect(screen.getByAltText("Atlassian")).toBeTruthy();
