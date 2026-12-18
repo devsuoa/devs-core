@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
@@ -7,7 +7,6 @@ import SponsorTape from "../components/SponsorTape";
 import BinaryBackground from "../components/BinaryBackground";
 import CachedImage from "../components/CachedImage";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { initAboutHorizontalScroll } from "../lib/aboutController";
 import { useEvents } from "../lib/eventsController";
 import { currentLeads } from "../lib/teamController";
 
@@ -21,7 +20,6 @@ const PILL =
 
 const About = () => {
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
-  const containerRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const { upcomingEvents, pastEvents, loading, error } = useEvents();
   const latestEvents = [...upcomingEvents, ...pastEvents].slice(0, 2);
@@ -33,13 +31,11 @@ const About = () => {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Desktop: the photo strip scrolls sideways as you scroll down. Phone: it moves on every 3 seconds.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
+  // Phone only: the photo carousel moves on every 3 seconds.
+  useEffect(() => {
     const track = trackRef.current;
-    if (!container || !track) return;
+    if (!track || isDesktop) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (isDesktop) return initAboutHorizontalScroll(container, track);
 
     let slide = 0;
     const id = setInterval(() => {
@@ -65,7 +61,7 @@ const About = () => {
           About Us
         </h1>
 
-        <section className="max-w-4xl mx-auto px-12 md:px-20 lg:px-0 py-6 md:-mb-20 text-center font-rethink leading-tight md:leading-normal">
+        <section className="max-w-4xl mx-auto px-12 md:px-20 lg:px-0 py-6 md:mb-20 text-center font-rethink leading-tight md:leading-normal">
           <h2 className="py-4 md:py-0 md:mb-5 text-lg md:text-2xl font-bold">
             Founded in 2019, DEVS has grown to become one of the largest tech clubs in Auckland.
           </h2>
@@ -102,24 +98,21 @@ const About = () => {
           </ul>
         </section>
 
-        {/* Photo strip */}
-        <section ref={containerRef} className="mt-6 md:mt-0 md:h-screen md:overflow-hidden">
+        {/* Photo carousel (phone only; desktop has the glimpse below instead) */}
+        <section className="mt-6 md:hidden">
           <div
             ref={trackRef}
-            className="flex gap-4 pb-4 overflow-x-auto snap-x snap-mandatory touch-pan-x touch-pan-y [scrollbar-width:none] md:h-full md:gap-0 md:pb-0 md:overflow-visible md:snap-none md:will-change-transform md:motion-reduce:overflow-x-auto"
+            className="flex gap-4 pb-4 overflow-x-auto snap-x snap-mandatory touch-pan-x touch-pan-y [scrollbar-width:none]"
           >
             {SLIDES.map((src) => (
-              <div
-                key={src}
-                className="shrink-0 w-[75vw] snap-center md:w-auto md:min-w-[50vw] md:my-auto"
-              >
+              <div key={src} className="shrink-0 w-[75vw] snap-center">
                 <img src={src} alt="" className="h-auto" />
               </div>
             ))}
           </div>
         </section>
 
-        {/* A glimpse into DEVS (desktop only, like the original design) */}
+        {/* A glimpse into DEVS (desktop only) */}
         <section className="hidden md:flex flex-col items-center gap-6 my-60">
           <h2 className="mb-10 text-5xl font-silkscreen whitespace-nowrap">
             &lt; A Glimpse Into DEVS /&gt;
