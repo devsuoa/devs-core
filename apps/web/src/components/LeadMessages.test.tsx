@@ -48,9 +48,7 @@ test("the wheel lists each team once; picking one scrolls to its first card", ()
   const wheel = screen.getByRole("navigation", { name: "Teams" });
   const items = [...wheel.querySelectorAll("button")].map((b) => b.textContent);
   expect(items).toEqual(["Co-Presidents", "Tech"]);
-  expect(wheel.querySelector("[aria-current]")?.textContent).toBe("Co-Presidents");
 
   fireEvent.click(screen.getByRole("button", { name: "Tech" }));
   expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByText("Hi there").closest("li"));
-  expect(wheel.querySelector("[aria-current]")?.textContent).toBe("Tech");
 });

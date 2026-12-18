@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PickerWheel from "./PickerWheel";
+import { wheelPosition } from "../lib/pickerWheel";
 
 export type LeadMessage = {
   name: string;
@@ -20,33 +21,42 @@ type LeadMessagesProps = {
 
 /**
  * Message cards in a single column, with a team wheel to their right on desktop: picking a team
- * scrolls to its first card, and the wheel turns to the team of the card in the middle of the screen.
+ * scrolls to its first card, and the wheel turns with the page as you scroll.
  */
 const LeadMessages = ({ messages, className = "" }: LeadMessagesProps) => {
-  const [active, setActive] = useState(0);
+  const [position, setPosition] = useState(0);
   const cards = useRef<(HTMLLIElement | null)[]>([]);
-
-  useEffect(() => {
-    if (!("IntersectionObserver" in window)) return;
-    // A thin band across the middle of the screen: the card crossing it is the active one.
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) setActive(cards.current.indexOf(e.target as HTMLLIElement));
-        }
-      },
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
-    for (const card of cards.current) if (card) observer.observe(card);
-    return () => observer.disconnect();
-  }, [messages]);
-
   const cardTeams = messages.map((m) => m.team ?? m.name);
   const teams = [...new Set(cardTeams)];
+  const teamKey = cardTeams.join("\n");
+
+  // Turn the wheel with the page: once per frame while scrolling, from where the cards are.
+  useEffect(() => {
+    const itemOf = teamKey.split("\n").map((t, _, all) => [...new Set(all)].indexOf(t));
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const centers = cards.current.map((c) => {
+        const r = c?.getBoundingClientRect();
+        return r ? r.top + r.height / 2 : 0;
+      });
+      setPosition(wheelPosition(centers, window.innerHeight / 2, itemOf));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [teamKey]);
 
   const pick = (t: number) => {
     const i = cardTeams.indexOf(teams[t]);
-    setActive(i);
     cards.current[i]?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
@@ -54,7 +64,7 @@ const LeadMessages = ({ messages, className = "" }: LeadMessagesProps) => {
     <PickerWheel
       label="Teams"
       items={teams}
-      active={teams.indexOf(cardTeams[active])}
+      position={position}
       onPick={pick}
       className="hidden md:block sticky top-[calc(50%-132px)] w-56 lg:w-64 shrink-0"
     />
