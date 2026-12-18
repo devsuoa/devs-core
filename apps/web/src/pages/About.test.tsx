@@ -57,7 +57,7 @@ test("shows every section, the sponsor strip and its links", () => {
     "/join",
   ]);
   // This year's presidents and team leads, from the team data.
-  expect(screen.getAllByText("Alanna Santoso").length).toBe(2);
+  expect(screen.getAllByText("Alanna Santoso").length).toBe(2); // leads row and card
   expect(screen.getAllByText("Tech Lead").length).toBe(2); // leads row and message card
   // Each lead has a message, with a placeholder until it's written in the team data.
   expect(screen.getByText("A message from Alanna is on its way.")).toBeTruthy();

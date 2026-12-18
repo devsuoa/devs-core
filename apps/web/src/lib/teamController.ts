@@ -138,11 +138,14 @@ export function useTeamController() {
 export const sectionId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /** This year's presidents and team leads, for the About page, each with a link to their section. */
-export function currentLeads(): (Member & { teamHref: string })[] {
+export function currentLeads(): (Member & { team: string; teamHref: string })[] {
   return TEAMS[DEFAULT_YEAR].sections.flatMap((s) => {
-    const teamHref = `/team#${sectionId(s.title)}`;
+    const team = s.title;
+    const teamHref = `/team#${sectionId(team)}`;
     return s.team === "Presidents"
-      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, ""), teamHref }))
-      : s.members.filter((m) => m.lead).map((m) => ({ ...m, role: `${s.title} Lead`, teamHref }));
+      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, ""), team, teamHref }))
+      : s.members
+          .filter((m) => m.lead)
+          .map((m) => ({ ...m, role: `${s.title} Lead`, team, teamHref }));
   });
 }
