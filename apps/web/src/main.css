@@ -80,38 +80,15 @@ html {
   }
 }
 
-/* Lead message cards: the page background, brightened with purple and blue glows that drift. */
+/* Lead message cards: the page background behind each card. */
 .lead-card {
-  background-image:
-    radial-gradient(circle at 12% 18%, rgb(168 85 247 / 0.4), transparent 55%),
-    radial-gradient(circle at 88% 85%, rgb(59 130 246 / 0.35), transparent 55%),
-    url("/theme/background.png");
-  background-size:
-    160% 160%,
-    160% 160%,
-    cover;
+  background-image: url("/theme/background.png");
+  background-size: cover;
   background-position: center;
-  box-shadow: 0 0 28px rgb(129 140 248 / 0.25);
-  transition:
-    box-shadow 300ms,
-    transform 300ms;
+  transition: transform 300ms;
 }
 .lead-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 0 40px rgb(167 139 250 / 0.45);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .lead-card {
-    animation: lead-card-glow 12s ease-in-out infinite alternate;
-  }
-}
-@keyframes lead-card-glow {
-  to {
-    background-position:
-      100% 0%,
-      0% 100%,
-      center;
-  }
 }
 
 /* In the base layer, so a page's own Tailwind classes (widths, display) still win. */

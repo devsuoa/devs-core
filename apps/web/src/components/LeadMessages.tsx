@@ -28,7 +28,7 @@ const LeadMessages = ({ messages, className = "" }: LeadMessagesProps) => (
               <img
                 src={m.image}
                 alt=""
-                className="size-20 md:size-24 shrink-0 rounded-full border-2 border-indigo-300/80 object-cover shadow-[0_0_18px_rgba(165,180,252,0.45)]"
+                className="size-20 md:size-24 shrink-0 rounded-full border-2 border-indigo-300/80 object-cover"
               />
             ) : (
               <div className="size-20 md:size-24 shrink-0 rounded-full border-2 border-indigo-300/80" />
