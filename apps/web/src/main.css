@@ -52,7 +52,34 @@ html,
 body {
   overflow-x: hidden;
   max-width: 100vw;
-  /* background-color: #0d0a12; */
+}
+
+/* Dark under the background image, so the page isn't white until the image loads. On html only:
+   a body background would paint over body::before. */
+html {
+  background-color: #0d0a12;
+}
+
+/* In the base layer, so a page's own Tailwind classes (widths, display) still win. */
+@layer base {
+  /* Each page ends with its own footer: keep it at the bottom of the screen even when the page is
+     short, such as while it loads. */
+  main > footer,
+  main > :has(> footer) > footer {
+    margin-top: auto;
+  }
+  main > :has(> footer) {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  /* In a flex column, centred content (mx-auto) would shrink to fit: fill the width like before. */
+  main > *,
+  main > :has(> footer) > * {
+    width: -webkit-fill-available;
+    width: -moz-available;
+    width: stretch;
+  }
 }
 
 body {
@@ -143,10 +170,6 @@ html {
 }
 
 @media (max-width: 768px) {
-  html,
-  body {
-    background-color: #0d0a12;
-  }
   .pixel-input {
     font-size: 16px; /* Prevents iOS zoom on focus */
     padding: 14px 16px;

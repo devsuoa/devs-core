@@ -76,7 +76,7 @@ function App() {
         style={{ zIndex: 100000 }}
       />
       <CookieDisclaimer />
-      <main className="min-h-screen">
+      <main className="min-h-screen flex flex-col">
         <Routes>
           {/* Main pages */}
           <Route path="/" element={<Landing />} />
