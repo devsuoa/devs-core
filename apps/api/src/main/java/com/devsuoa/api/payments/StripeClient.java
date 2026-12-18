@@ -11,6 +11,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
 /** The Stripe calls the API needs, over Stripe's REST API. */
@@ -77,8 +78,12 @@ public class StripeClient {
             return true;
         } catch (HttpClientErrorException e) {
             // Stripe only expires open sessions: find out whether it expired or was paid.
-            JsonNode session = http.get().uri("/checkout/sessions/{id}", sessionId).retrieve().body(JsonNode.class);
-            return "expired".equals(session.path("status").asString());
+            try {
+                JsonNode session = http.get().uri("/checkout/sessions/{id}", sessionId).retrieve().body(JsonNode.class);
+                return "expired".equals(session.path("status").asString());
+            } catch (RestClientException lookupFailed) {
+                return false; // can't tell, so treat it as maybe paid rather than risk a second payment
+            }
         }
     }
 }

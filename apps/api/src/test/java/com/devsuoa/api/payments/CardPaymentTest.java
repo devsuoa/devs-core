@@ -385,6 +385,21 @@ class CardPaymentTest extends IntegrationTest {
     }
 
     @Test
+    void aRetryTheEventRefusesKeepsTheOpenCheckout() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID first = startCheckout(event, leader);
+        sql("update public.events set event_date = current_date - 2 where id = '" + event + "' returning 1", Integer.class);
+
+        checkout(event, "{\"leader_email\": \"" + leader + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("event_over"));
+
+        verify(stripe, never()).expireCheckoutSession(any());
+        assertThat(pendingStatus(first)).isEqualTo("pending:");
+    }
+
+    @Test
     void someoneInAnotherOpenCheckoutCantBePaidForAgain() throws Exception {
         UUID event = newPaidEvent(true, null);
         String leader = newMember();
