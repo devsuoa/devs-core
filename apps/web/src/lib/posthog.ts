@@ -17,6 +17,8 @@ if (posthogKey && posthogHost) {
     cross_subdomain_cookie: false,
     persistence: "localStorage+cookie",
     opt_out_capturing_by_default: true,
+    // Store nothing (no cookie) until Accept; Decline removes what was stored.
+    opt_out_persistence_by_default: true,
     before_send: beforeSend,
     // Not used, and these requests carry the first address seen without going through beforeSend.
     advanced_disable_feature_flags: true,
@@ -29,6 +31,9 @@ if (posthogKey && posthogHost) {
     enable_recording_console_log: false,
     session_recording: {
       maskAllInputs: true,
+      // Never record request/response bodies or headers (form data), whatever the dashboard says.
+      recordBody: false,
+      recordHeaders: false,
       maskTextSelector: "*",
       blockSelector: FORMS.join(),
       maskCapturedNetworkRequestFn: (request) => ({
