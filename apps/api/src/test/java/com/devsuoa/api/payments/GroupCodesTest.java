@@ -266,7 +266,40 @@ class GroupCodesTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("invalid_group_code"));
     }
 
+    @Test
+    void cancellingAnRsvpGivesItsCodeUseBack() throws Exception {
+        UUID event = event(false, true, 4, null);
+        String[] code = code(event, 1);
+        String leader = stranger();
+        rsvp(event, leader, code[1]).andExpect(status().isCreated());
+        assertThat(uses(code[0])).isEqualTo(1);
+
+        UUID id = sql("select id from public.events_rsvp where event_id = '" + event + "'", UUID.class);
+        mvc.perform(post("/api/admin/rsvps/" + id + "/cancel").header("Authorization", bearer(ADMIN)))
+                .andExpect(status().isNoContent());
+        assertThat(uses(code[0])).isZero();
+
+        rsvp(event, leader, code[1]).andExpect(status().isCreated());
+        assertThat(uses(code[0])).isEqualTo(1);
+    }
+
     // ---- lockout ----
+
+    @Test
+    void aCodeOnAnEventThatCantTakeTheRsvpIsntCountedAsAWrongGuess() throws Exception {
+        UUID paid = event(true, true, 4, null);
+        UUID past = event(false, true, 4, null);
+        sql("update public.events set event_date = current_date - 2 where id = '" + past + "' returning 1", Integer.class);
+        String ip = anyIp();
+
+        rsvpFrom(ip, paid, stranger(), "ZZZZZZ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment_required"));
+        rsvpFrom(ip, past, stranger(), "ZZZZZZ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("event_over"));
+        assertThat(sql("select count(*) from public.group_code_blocks where network = '" + ip + "'", Long.class)).isZero();
+    }
 
     @Test
     void threeWrongCodesBlockTheNetworkFor12HoursAndEachSaysTheTriesLeft() throws Exception {

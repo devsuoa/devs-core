@@ -322,6 +322,21 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
   const allowChromeDismiss = backdropTapDismiss && !narrowViewport;
   /** Only close on backdrop when press started and ended on overlay — extra guard when backdrop tap is enabled. */
   const backdropCloseGestureRef = useRef(false);
+  /** The "Response submitted" screen's auto-close, so reopening early can cancel it. */
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const clearSubmittedForm = () => {
+    setSubmitted(false);
+    setLeaderEmail("");
+    setGroupEmails([]);
+    setDietaryRequirements("");
+    setAnswers({});
+    setNeedsSignup(false);
+    setSignupValues(EMPTY_SIGNUP_VALUES);
+    setGroupCode("");
+  };
+
+  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     if (!open || initialLeaderEmail === undefined || initialLeaderEmail === "") return;
@@ -331,6 +346,14 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
   // Layout effect: reset before the reopened dialog paints, or the last state flashes for a frame.
   useLayoutEffect(() => {
     if (!open) return;
+    if (closeTimerRef.current !== undefined) {
+      // Reopened before the last RSVP's confirmation closed itself: start from a fresh form.
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = undefined;
+      clearSubmittedForm();
+    }
+    setSubmitted(false);
+    setError(null);
     setPaymentChoice("stripe");
     setBankProofFile(null);
     setNeedsSignup(false);
@@ -500,15 +523,9 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       setLoading(false);
       setSubmitted(true);
 
-      setTimeout(() => {
-        setSubmitted(false);
-        setLeaderEmail("");
-        setGroupEmails([]);
-        setDietaryRequirements("");
-        setAnswers({});
-        setNeedsSignup(false);
-        setSignupValues(EMPTY_SIGNUP_VALUES);
-        setGroupCode("");
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = undefined;
+        clearSubmittedForm();
         onClose();
       }, 3000);
     } catch (err) {

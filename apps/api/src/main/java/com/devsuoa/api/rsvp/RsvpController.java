@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -78,15 +79,13 @@ public class RsvpController {
     @PostMapping("/api/events/{eventId}/rsvps")
     @ResponseStatus(HttpStatus.CREATED)
     void create(@PathVariable UUID eventId, @Valid @RequestBody RsvpForm form) {
+        precheck(eventId, RsvpController::requireFree);
         UUID code = groupCode(eventId, form);
         tx.executeWithoutResult(s -> {
             actor.bind();
 
             EventRules event = rules.load(eventId);
-
-            if (RsvpRules.isPaid(event)) {
-                throw ApiException.badRequest("payment_required", "This event requires a payment.");
-            }
+            requireFree(event);
 
             List<String> cleanedEmails = check(eventId, form, event, code);
             rules.save(eventId, cleanedEmails, form.dietaryRequirements(), form.answers(), null, null, null, code, null);
@@ -101,6 +100,7 @@ public class RsvpController {
         // Check before uploading, so a refused RSVP stores nothing. The upload runs outside any
         // transaction, so it doesn't hold the event's lock; the save then checks again, as the
         // event may have filled up meanwhile.
+        precheck(eventId, RsvpController::requireBankTransfer);
         UUID code = groupCode(eventId, form);
         ImageFile image = ImageFile.from(proof);
         String fingerprint = sha256(image.bytes());
@@ -182,9 +182,7 @@ public class RsvpController {
     private List<String> checkBankTransfer(UUID eventId, RsvpForm form, UUID code) {
         actor.bind();
         EventRules event = rules.load(eventId);
-        if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
-            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
-        }
+        requireBankTransfer(event);
         return check(eventId, form, event, code);
     }
 
@@ -198,6 +196,7 @@ public class RsvpController {
         record Pending(UUID id, long amountCents, String leader, String title) {
         }
 
+        precheck(eventId, RsvpController::requireCard);
         UUID code = groupCode(eventId, form);
         replaceOpenCheckouts(eventId, form.leaderEmail());
 
@@ -206,9 +205,7 @@ public class RsvpController {
         Pending pending = tx.execute(s -> {
             actor.bind();
             EventRules event = rules.load(eventId);
-            if (!RsvpRules.isPaid(event)) {
-                throw ApiException.badRequest("payment_not_required", "This event is free.");
-            }
+            requireCard(event);
 
             List<String> cleanedEmails = check(eventId, form, event, code);
 
@@ -284,6 +281,32 @@ public class RsvpController {
 
     private List<String> check(UUID eventId, RsvpForm form, EventRules event, UUID code) {
         return rules.check(eventId, form.leaderEmail(), form.groupEmails(), form.answers(), event, code, null);
+    }
+
+    /**
+     * Refuses an RSVP the event can't take (hidden, over, wrong kind of payment) before a typed
+     * code counts as a guess or an open checkout is cancelled. The save checks again.
+     */
+    private void precheck(UUID eventId, Consumer<EventRules> kind) {
+        tx.executeWithoutResult(s -> kind.accept(rules.load(eventId)));
+    }
+
+    private static void requireFree(EventRules event) {
+        if (RsvpRules.isPaid(event)) {
+            throw ApiException.badRequest("payment_required", "This event requires a payment.");
+        }
+    }
+
+    private static void requireCard(EventRules event) {
+        if (!RsvpRules.isPaid(event)) {
+            throw ApiException.badRequest("payment_not_required", "This event is free.");
+        }
+    }
+
+    private static void requireBankTransfer(EventRules event) {
+        if (!RsvpRules.isPaid(event) || !event.bankTransferEnabled()) {
+            throw ApiException.badRequest("bank_transfer_unavailable", "This event doesn't accept bank transfers.");
+        }
     }
 
     /** The group code's id if one was typed in (checked and counted against guessing), else null. */

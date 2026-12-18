@@ -172,6 +172,8 @@ The PostHog client is configured with:
 - **`ui_host`:** UI endpoint (same as API host for CORS compatibility)
 - **`cross_subdomain_cookie`:** Disabled for single-domain tracking
 - **`persistence`:** Uses both localStorage and cookies for reliable tracking
+- **`opt_out_persistence_by_default`:** Nothing is stored (no cookie) until the visitor clicks Accept; Decline removes it
+- **`recordBody` / `recordHeaders`:** Off, so recordings never hold form data, even if turned on in the PostHog dashboard
 
 ## What we never send
 

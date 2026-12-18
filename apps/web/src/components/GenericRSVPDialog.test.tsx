@@ -147,3 +147,33 @@ test("answer choices are hidden from analytics", () => {
   );
   expect(screen.getByText("Halal").closest(FORMS.join())).toBeTruthy();
 });
+
+test("reopening during the confirmation shows a fresh form that the old timer doesn't close", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const onClose = vi.fn();
+    const props = {
+      onClose,
+      groupRSVPEnabled: false,
+      groupRSVPMaxEmails: null,
+      rsvpQuestions: [],
+      onConfirm: async () => {},
+    };
+    const { rerender } = render(<GenericRSVPDialog open {...props} />);
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: "lead@example.test" },
+    });
+    fireEvent.click(screen.getByText("confirm"));
+    expect(await screen.findByText("Response submitted")).toBeTruthy();
+
+    rerender(<GenericRSVPDialog open={false} {...props} />);
+    rerender(<GenericRSVPDialog open {...props} />);
+    expect(screen.queryByText("Response submitted")).toBeNull();
+    expect((screen.getByLabelText(/email address/i) as HTMLInputElement).value).toBe("");
+
+    vi.advanceTimersByTime(3000);
+    expect(onClose).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
