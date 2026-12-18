@@ -134,11 +134,15 @@ export function useTeamController() {
   };
 }
 
-/** This year's presidents and team leads, for the About page. */
-export function currentLeads(): Member[] {
-  return TEAMS[DEFAULT_YEAR].sections.flatMap((s) =>
-    s.team === "Presidents"
-      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, "") }))
-      : s.members.filter((m) => m.lead).map((m) => ({ ...m, role: `${s.title} Lead` })),
-  );
+/** The id of a section on the Team page, e.g. "Co-Presidents" -> "co-presidents", for /team#co-presidents. */
+export const sectionId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** This year's presidents and team leads, for the About page, each with a link to their section. */
+export function currentLeads(): (Member & { teamHref: string })[] {
+  return TEAMS[DEFAULT_YEAR].sections.flatMap((s) => {
+    const teamHref = `/team#${sectionId(s.title)}`;
+    return s.team === "Presidents"
+      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, ""), teamHref }))
+      : s.members.filter((m) => m.lead).map((m) => ({ ...m, role: `${s.title} Lead`, teamHref }));
+  });
 }

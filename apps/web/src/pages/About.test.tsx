@@ -44,10 +44,15 @@ test("shows every section, the sponsor strip and its links", () => {
   }
   expect(screen.getByAltText("Atlassian")).toBeTruthy();
   const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-  expect(links.filter((href) => href?.startsWith("/"))).toEqual(["/sponsors", "/team", "/join"]);
+  expect(links).toContain("/team#tech");
+  expect(links.filter((href) => href?.startsWith("/") && !href.startsWith("/team#"))).toEqual([
+    "/sponsors",
+    "/team",
+    "/join",
+  ]);
   // This year's presidents and team leads, from the team data.
-  expect(screen.getByText("Alanna Santoso")).toBeTruthy();
-  expect(screen.getByText("Tech Lead")).toBeTruthy();
+  expect(screen.getAllByText("Alanna Santoso").length).toBe(2);
+  expect(screen.getAllByText("Tech Lead").length).toBe(2); // leads row and message card
   // Each lead has a message, with a placeholder until it's written in the team data.
   expect(screen.getByText("A message from Alanna is on its way.")).toBeTruthy();
 });

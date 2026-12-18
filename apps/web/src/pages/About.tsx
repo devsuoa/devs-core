@@ -16,6 +16,7 @@ const LEADS = currentLeads();
 const MESSAGES = LEADS.map((m) => ({
   ...m,
   message: m.message ?? `A message from ${m.name.split(" ")[0]} is on its way.`,
+  link: { to: m.teamHref, label: "View Team" },
 }));
 const PILL =
   "h-12 w-72 rounded-lg border-2 border-white flex items-center justify-center font-pixelify text-lg";
