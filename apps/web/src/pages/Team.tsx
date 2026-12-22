@@ -8,7 +8,7 @@ import { Team as TeamEnum } from "../components/MemberIcon";
 import BinaryBackground from "../components/BinaryBackground";
 import { motion } from "framer-motion";
 import { Navigate } from "react-router-dom";
-import { Section, useTeamController } from "../lib/teamController";
+import { Section, sectionId, useTeamController } from "../lib/teamController";
 
 // Full class names are spelled out so Tailwind can detect them.
 const MOBILE_LAYOUT: Record<number, string[]> = {
@@ -81,7 +81,7 @@ const TeamSection: React.FC<SectionProps> = ({
   const childArray = React.Children.toArray(children);
 
   return (
-    <section className="px-10 pb-10 text-center">
+    <section id={sectionId(title)} className="px-10 pb-10 text-center scroll-mt-28">
       {title && (
         <motion.h2
           className="text-white text-2xl font-pixelify mb-4"

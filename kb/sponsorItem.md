@@ -25,4 +25,3 @@ import SponsorItem from "./components/SponsorItem";
 ## Related
 
 - [Sponsor Card](sponsorCard.md)
-- [Sponsor Tape](sponsorTape.md)

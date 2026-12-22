@@ -39,7 +39,11 @@ function PageViewTracker() {
   const location = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    // Links like /team#tech go to that part of the page; everything else starts at the top.
+    const target =
+      location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
     if (isInitialized) {
       posthog.set_config({ disable_session_recording: isAdminPage() });
       posthog.capture("$pageview", {
@@ -76,7 +80,7 @@ function App() {
         style={{ zIndex: 100000 }}
       />
       <CookieDisclaimer />
-      <main className="min-h-screen">
+      <main className="min-h-screen flex flex-col">
         <Routes>
           {/* Main pages */}
           <Route path="/" element={<Landing />} />
