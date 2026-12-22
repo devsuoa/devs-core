@@ -215,7 +215,8 @@ public class RsvpRules {
         }
 
         // Or on a card payment that's still open: paying for them again would charge twice. (Starting
-        // a new checkout replaces the leader's own open one first, see RsvpController.checkout.)
+        // a new checkout from the same browser replaces the leader's own open one first, see
+        // RsvpController.replaceOpenCheckouts.)
         List<String> paying = jdbc.sql("""
                 select distinct lower(e) from public.event_rsvp_pending_payments p, unnest(p.group_emails || p.leader_email) e
                 where p.event_id = :eventId and p.status = 'pending' and p.created_at > now() - cast(:hold as interval)
