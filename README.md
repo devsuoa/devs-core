@@ -1,5 +1,11 @@
 # DEVS Website
 
+[![Deploy](https://img.shields.io/github/actions/workflow/status/devsuoa/devs-core/deploy.yml?branch=main&label=deploy)](https://github.com/devsuoa/devs-core/actions/workflows/deploy.yml)
+[![Last commit](https://img.shields.io/github/last-commit/devsuoa/devs-core)](https://github.com/devsuoa/devs-core/commits/main)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/devsuoa/devs-core)](https://github.com/devsuoa/devs-core/pulse)
+[![Contributors](https://img.shields.io/github/contributors/devsuoa/devs-core)](https://github.com/devsuoa/devs-core/graphs/contributors)
+[![Top language](https://img.shields.io/github/languages/top/devsuoa/devs-core)](https://github.com/devsuoa/devs-core)
+
 This repository contains the source code for the **DEVS (Developers Society) website** and the API behind it:
 
 - `apps/web`: the website, built with **React, TypeScript, Tailwind CSS, and Vite**
@@ -14,8 +20,17 @@ The project follows a component-first approach with shared design and developmen
 
 Find all documentation, including a setup guide in the [Knowledge Base](kb/home.md).
 
-## Dependency Graph
+## Architecture
 
-Every module in the website (`apps/web/src`) and what it imports. It isn't rebuilt automatically: run `pnpm graph` to update it.
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/devsuoa/devs-core?utm_source=readme&utm_medium=badge)
 
-[![Dependency graph of apps/web/src](kb/assets/dependency-graph.svg)](kb/assets/dependency-graph.svg)
+An interactive diagram of the repo, drawn by GitDiagram. For every website file and what it
+imports, see the [dependency graph](kb/assets/dependency-graph.svg) (`pnpm graph` updates it).
+
+## By the Numbers
+
+|       Website code        |      API code      |         Tests          | API endpoints | Pages | Migrations | Docs |
+| :-----------------------: | :----------------: | :--------------------: | :-----------: | :---: | :--------: | :--: |
+| 15.5k lines of TypeScript | 4.3k lines of Java | 363 (102 web, 261 API) |      57       |  29   |     17     |  30  |
+
+189 commits and 40 merged pull requests since October 2025. Counted in December 2026.
