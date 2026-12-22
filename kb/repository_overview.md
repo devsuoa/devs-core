@@ -202,7 +202,7 @@ Today the contact and sponsor forms call the Supabase Edge Function `send-email`
 
 ## Analytics
 
-PostHog is initialised in `src/lib/posthog.ts` with **`VITE_PUBLIC_POSTHOG_KEY`** and **`VITE_PUBLIC_POSTHOG_HOST`**. Capturing is **opt-out by default** until cookie consent is read from `localStorage`. See [Analytics](analytics.md).
+PostHog is initialised in `src/lib/posthog.ts` with **`VITE_PUBLIC_POSTHOG_KEY`** and **`VITE_PUBLIC_POSTHOG_HOST`**. It is downloaded and started only after cookie consent is accepted, so it isn't in the first download. See [Analytics](analytics.md).
 
 ## Marketing portal
 

@@ -6,7 +6,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import "./main.css";
 import App from "./App";
-import "./lib/posthog";
+import { analyticsReady } from "./lib/posthog";
 
 // After a deploy, an open tab asks for page files that no longer exist. Reload to get the new ones,
 // at most once every 10 seconds so a file that is really missing can't cause a reload loop.
@@ -43,6 +43,12 @@ Promise.all([
   new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   ),
+  // The loading screen stays up until analytics runs, so a returning visitor's first clicks are
+  // tracked. Capped at 2 seconds so a slow or failed download can't hold the site back.
+  Promise.race([
+    analyticsReady.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]),
 ]).then(() => {
   window.dispatchEvent(new Event("app-ready"));
 });

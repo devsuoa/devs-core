@@ -4,10 +4,10 @@ import GenericRSVPDialog from "./GenericRSVPDialog";
 import { GroupNotRegisteredError } from "../lib/eventsRSVPController";
 import { ApiError } from "../lib/api";
 import { showSiteToast } from "./SiteToast";
-import { posthog } from "../lib/posthog";
+import { capture } from "../lib/posthog";
 import { FORMS } from "../lib/analyticsPrivacy";
 
-vi.mock("../lib/posthog", () => ({ posthog: { capture: vi.fn() } }));
+vi.mock("../lib/posthog", () => ({ capture: vi.fn() }));
 vi.mock("./SiteToast", () => ({ showSiteToast: vi.fn() }));
 
 beforeEach(() => {
@@ -121,7 +121,7 @@ test("a failed RSVP tells analytics the form's structure, not what was typed", a
   fireEvent.change(screen.getByLabelText(/dietary/i), { target: { value: "halal" } });
   fireEvent.click(screen.getByText("confirm"));
   expect(await screen.findByText("Some fields are invalid.")).toBeTruthy();
-  expect(posthog.capture).toHaveBeenLastCalledWith("rsvp_failed", {
+  expect(capture).toHaveBeenLastCalledWith("rsvp_failed", {
     error: "Some fields are invalid.",
     reason: "ApiError",
     invalidFields: ["leaderEmail"],
