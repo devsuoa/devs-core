@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RateLimitFilterTest {
 
     private static DevsProperties limit(int perMinute) {
-        return new DevsProperties(null, null, null, null, null, null, null, new DevsProperties.RateLimit(perMinute));
+        return new DevsProperties(null, null, null, null, null, null, new DevsProperties.RateLimit(perMinute));
     }
 
     private static int post(RateLimitFilter filter, String rawUri) throws Exception {

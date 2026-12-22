@@ -12,7 +12,6 @@ public record DevsProperties(
         Schema schema,
         Supabase supabase,
         Storage storage,
-        Email email,
         Stripe stripe,
         RateLimit rateLimit) {
 
@@ -21,8 +20,6 @@ public record DevsProperties(
     public record Supabase(String url, String jwtSecret, String serviceRoleKey) {}
 
     public record Storage(String mode, String localDir, String publicBaseUrl) {}
-
-    public record Email(String mode, String resendApiKey, String from, String contactTo) {}
 
     public record Stripe(String secretKey, String webhookSecret, BigDecimal cardFeePercent, BigDecimal cardFeeFixed) {}
 

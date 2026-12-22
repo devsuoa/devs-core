@@ -71,7 +71,6 @@ services:
       STORAGE_MODE: local
       STORAGE_LOCAL_DIR: /data/storage
       STORAGE_PUBLIC_BASE_URL: http://localhost:8080
-      EMAIL_MODE: log
     volumes:
       - api-storage:/data/storage
 

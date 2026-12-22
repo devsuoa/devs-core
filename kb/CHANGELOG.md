@@ -6,6 +6,7 @@ What changed on `main`, newest first, grouped by month.
 
 ## December 2026
 
+- Removed the unused Resend package from the website and the unused email settings from the API. Site email moves to PostHog next. (DV-182)
 - Rewrote the docs: 30 files became 15, shorter and checked against the code. Added `AGENTS.md`, and every PR now adds a line to this changelog. (DV-181)
 - doc: swap the README's dependency graph for a GitDiagram badge and stats (#41) — [bfbdcce](https://github.com/devsuoa/devs-core/commit/bfbdcce) (2026-12-23)
 - improve: keep the events list for 5 minutes instead of fetching it on every visit (#40) — [c51646c](https://github.com/devsuoa/devs-core/commit/c51646c) (2026-12-23)

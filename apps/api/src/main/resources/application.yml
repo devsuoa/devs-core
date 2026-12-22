@@ -60,12 +60,6 @@ devs:
     mode: ${STORAGE_MODE:supabase}
     local-dir: ${STORAGE_LOCAL_DIR:/data/storage}
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
-  email:
-    # "resend" sends real mail, "log" only logs it.
-    mode: ${EMAIL_MODE:log}
-    resend-api-key: ${RESEND_API_KEY:}
-    from: ${EMAIL_FROM:DEVS Website <noreply@devsuoa.com>}
-    contact-to: ${CONTACT_EMAIL_TO:contact@devsuoa.com}
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
