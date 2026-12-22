@@ -78,7 +78,7 @@ Pages hidden by a feature flag send visitors to the 404 page with `<Navigate to=
 
 ## Routing map
 
-Routes are defined in `src/App.tsx`. Approximate grouping:
+Routes are defined in `src/App.tsx`. Every page except the landing page is loaded with `React.lazy`, so its code downloads only when someone opens it; keep new pages lazy too. Approximate grouping:
 
 ### Public and marketing
 
@@ -136,7 +136,7 @@ Flags live in `src/config/feature-flags.json` and are read through **`isFeatureE
 
 ## Data access
 
-Pages get their data from the **Java API** through `api()` in `src/lib/api.ts`, which adds the logged-in user's token. In dev, Vite proxies `/api` to the local API; on Firebase Hosting, `/api/**` is routed to the API on Cloud Run (`firebase.json`).
+Pages get their data from the **Java API** through `api()` in `src/lib/api.ts`, which adds the logged-in user's token to `/api/admin/**` and `/api/me` calls (the only ones that need it). In dev, Vite proxies `/api` to the local API; on Firebase Hosting, `/api/**` is routed to the API on Cloud Run (`firebase.json`).
 
 **Status (December 2026):** most features now use the API. The rest are being rebuilt, one page at a time.
 

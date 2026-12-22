@@ -1,5 +1,3 @@
-import { supabase } from "./supabase";
-
 export interface EmailData {
   to: string;
   subject: string;
@@ -8,6 +6,8 @@ export interface EmailData {
 
 export async function sendEmail({ to, subject, html }: EmailData) {
   try {
+    // Loaded on send, so the sponsors page doesn't download Supabase up front.
+    const { supabase } = await import("./supabase");
     const { data, error } = await supabase.functions.invoke("send-email", {
       body: { to, subject, html },
     });

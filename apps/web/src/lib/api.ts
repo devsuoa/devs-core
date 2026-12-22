@@ -1,4 +1,3 @@
-import { supabase } from "./supabase";
 import { devToken } from "./devLogin";
 
 /**
@@ -31,11 +30,15 @@ type RequestOptions = {
   form?: FormData;
 };
 
-async function authHeader(): Promise<Record<string, string>> {
+async function authHeader(path: string): Promise<Record<string, string>> {
+  // Only these need a login (see SecurityConfig). Skipping the rest keeps Supabase out of the
+  // download for public pages.
+  if (!/^\/api\/(admin\/|me(\?|$))/.test(path)) return {};
   if (import.meta.env.DEV) {
     const local = devToken();
     if (local) return { Authorization: `Bearer ${local}` };
   }
+  const { supabase } = await import("./supabase");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -45,7 +48,7 @@ async function send(
   path: string,
   { method = "GET", body, form }: RequestOptions,
 ): Promise<Response> {
-  const headers = await authHeader();
+  const headers = await authHeader(path);
   let payload: BodyInit | undefined;
   if (form) {
     payload = form;
