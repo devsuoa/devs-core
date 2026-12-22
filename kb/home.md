@@ -39,7 +39,6 @@ This is to help understand components and guidelines to ensure everyone is on th
 - [Sponsor Card Component](sponsorCard.md)
 - [Sponsor Form Component](sponsorForm.md)
 - [Sponsor Item Component](sponsorItem.md)
-- [Sponsor Tape Component](sponsorTape.md)
 - [Task Tracker UI Components](task_tracker_components.md)
 
 ### Pages

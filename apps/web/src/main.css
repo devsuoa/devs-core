@@ -80,15 +80,54 @@ html {
   }
 }
 
-/* Lead message cards: the page background behind each card. */
-.lead-card {
-  background-image: url("/theme/background.png");
-  background-size: cover;
-  background-position: center;
-  transition: transform 300ms;
+/* A retro window (PixelWindow). The frame is four offset shadows, which leaves the corners
+   notched like a pixel drawing, plus a soft glow like the brand's window frames. */
+.pixel-window {
+  --frame: #787acd;
+  background: rgb(13 10 18 / 0.78);
+  box-shadow:
+    0 -3px 0 0 var(--frame),
+    0 3px 0 0 var(--frame),
+    -3px 0 0 0 var(--frame),
+    3px 0 0 0 var(--frame),
+    0 0 36px -6px rgb(137 98 232 / 0.5);
 }
-.lead-card:hover {
-  transform: translateY(-3px);
+
+/* The blue-pink-blue stripes on DEVA's screen. */
+.brand-stripes {
+  background: linear-gradient(90deg, #787acd 0 33.3%, #d780ba 33.3% 66.6%, #787acd 66.6%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-caret {
+    animation: pixel-caret 1s steps(1) infinite;
+  }
+}
+@keyframes pixel-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Fills as the page scrolls, where the browser supports scroll-linked animation. */
+.scroll-progress {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    display: block;
+    transform-origin: left;
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 /* In the base layer, so a page's own Tailwind classes (widths, display) still win. */
@@ -343,16 +382,6 @@ html {
   border: 2px solid white;
   height: 100%;
   width: 100%;
-}
-
-@theme {
-  --animate-sponsor-scroll: sponsor-scroll 25s linear infinite;
-
-  @keyframes sponsor-scroll {
-    to {
-      transform: translate3d(-50%, 0, 0);
-    }
-  }
 }
 
 @keyframes fadeIn {

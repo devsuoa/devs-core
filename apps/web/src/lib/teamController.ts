@@ -137,15 +137,42 @@ export function useTeamController() {
 /** The id of a section on the Team page, e.g. "Co-Presidents" -> "co-presidents", for /team#co-presidents. */
 export const sectionId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+/** Each team's colour, keyed by a section's `team`: photo borders on the Team page, cards on About. */
+export const TEAM_COLOURS: Record<string, string> = {
+  Presidents: "#6E80DA",
+  "Senior Advisor": "#EE6EFF",
+  Admin: "#9D4CB7",
+  Tech: "#622ACB",
+  Social: "#6E80DA",
+  Industry: "#EFEFEF",
+  Comps: "#9060F0",
+  Marketing: "#EB75C5",
+};
+
 /** This year's presidents and team leads, for the About page, each with a link to their section. */
-export function currentLeads(): (Member & { team: string; teamHref: string })[] {
+export function currentLeads(): (Member & {
+  team: string;
+  teamHref: string;
+  president: boolean;
+  colour: string;
+})[] {
   return TEAMS[DEFAULT_YEAR].sections.flatMap((s) => {
     const team = s.title;
     const teamHref = `/team#${sectionId(team)}`;
-    return s.team === "Presidents"
-      ? s.members.map((m) => ({ ...m, role: s.title.replace(/s$/, ""), team, teamHref }))
-      : s.members
-          .filter((m) => m.lead)
-          .map((m) => ({ ...m, role: `${s.title} Lead`, team, teamHref }));
+    const president = s.team === "Presidents";
+    const colour = TEAM_COLOURS[s.team] ?? "#EFEFEF";
+    const role = president ? s.title.replace(/s$/, "") : `${s.title} Lead`;
+    return s.members
+      .filter((m) => president || m.lead)
+      .map((m) => ({ ...m, role, team, teamHref, president, colour }));
   });
+}
+
+/** How many execs this year's team has, and how many teams they work in (presidents and advisors aside). */
+export function currentTeamSize() {
+  const { sections } = TEAMS[DEFAULT_YEAR];
+  return {
+    execs: sections.reduce((n, s) => n + s.members.length, 0),
+    teams: sections.filter((s) => s.team !== "Presidents" && s.team !== "Senior Advisor").length,
+  };
 }
