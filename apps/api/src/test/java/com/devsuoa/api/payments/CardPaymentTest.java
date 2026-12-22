@@ -30,6 +30,9 @@ import org.springframework.test.web.servlet.ResultActions;
  */
 class CardPaymentTest extends IntegrationTest {
 
+    /** The checkout code of the browser that starts checkouts in these tests. */
+    private static final String BROWSER = "browser-a-0f6c";
+
     @Autowired MockMvc mvc;
     @MockitoBean StripeClient stripe;
 
@@ -66,10 +69,20 @@ class CardPaymentTest extends IntegrationTest {
 
     /** Starts a checkout for {@code email} and returns the pending payment's id. */
     private UUID startCheckout(UUID event, String email) throws Exception {
+        return startCheckout(event, email, null);
+    }
+
+    /** Starts a checkout for {@code email} from the browser holding {@code browserCode}. */
+    private UUID startCheckout(UUID event, String email, String browserCode) throws Exception {
         when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
-        checkout(event, "{\"leader_email\": \"" + email + "\"}").andExpect(status().isOk());
+        checkout(event, fromBrowser("{\"leader_email\": \"" + email + "\"}", browserCode)).andExpect(status().isOk());
         return sql("select id from public.event_rsvp_pending_payments where event_id = '" + event
                 + "' and leader_email = '" + email + "'", UUID.class);
+    }
+
+    /** Adds the browser's checkout code to a JSON body, as the site sends it. */
+    private static String fromBrowser(String json, String browserCode) {
+        return browserCode == null ? json : json.replaceFirst("}$", ", \"checkout_code\": \"" + browserCode + "\"}");
     }
 
     private ResultActions paid(UUID pendingId) throws Exception {
@@ -353,12 +366,13 @@ class CardPaymentTest extends IntegrationTest {
     void startingAgainReplacesTheOpenCheckoutSoNobodyPaysTwice() throws Exception {
         UUID event = newPaidEvent(false, null);
         String leader = newMember();
-        UUID first = startCheckout(event, leader);
+        UUID first = startCheckout(event, leader, BROWSER);
         String firstSession = storedSession(first);
         when(stripe.expireCheckoutSession(firstSession)).thenReturn(true);
 
         when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
-        checkout(event, "{\"leader_email\": \"" + leader.toUpperCase() + "\"}").andExpect(status().isOk());
+        checkout(event, fromBrowser("{\"leader_email\": \"" + leader.toUpperCase() + "\"}", BROWSER))
+                .andExpect(status().isOk());
 
         verify(stripe).expireCheckoutSession(firstSession);
         assertThat(pendingStatus(first)).isEqualTo("failed:replaced");
@@ -372,10 +386,10 @@ class CardPaymentTest extends IntegrationTest {
     void anEarlierCheckoutThatWasAlreadyPaidIsNotReplaced() throws Exception {
         UUID event = newPaidEvent(false, null);
         String leader = newMember();
-        UUID first = startCheckout(event, leader);
+        UUID first = startCheckout(event, leader, BROWSER);
         when(stripe.expireCheckoutSession(storedSession(first))).thenReturn(false); // Stripe: already paid
 
-        checkout(event, "{\"leader_email\": \"" + leader + "\"}")
+        checkout(event, fromBrowser("{\"leader_email\": \"" + leader + "\"}", BROWSER))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("payment_in_progress"));
 
@@ -388,15 +402,35 @@ class CardPaymentTest extends IntegrationTest {
     void aRetryTheEventRefusesKeepsTheOpenCheckout() throws Exception {
         UUID event = newPaidEvent(false, null);
         String leader = newMember();
-        UUID first = startCheckout(event, leader);
+        UUID first = startCheckout(event, leader, BROWSER);
         sql("update public.events set event_date = current_date - 2 where id = '" + event + "' returning 1", Integer.class);
 
-        checkout(event, "{\"leader_email\": \"" + leader + "\"}")
+        checkout(event, fromBrowser("{\"leader_email\": \"" + leader + "\"}", BROWSER))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("event_over"));
 
         verify(stripe, never()).expireCheckoutSession(any());
         assertThat(pendingStatus(first)).isEqualTo("pending:");
+    }
+
+    @Test
+    void someoneElseWithTheEmailCantCancelTheCheckout() throws Exception {
+        UUID event = newPaidEvent(false, null);
+        String leader = newMember();
+        UUID first = startCheckout(event, leader, BROWSER);
+
+        // Another browser, or a request with no code at all, only gets told a payment is open.
+        for (String otherBrowser : new String[] {"another-browser", null}) {
+            checkout(event, fromBrowser("{\"leader_email\": \"" + leader + "\"}", otherBrowser))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("payment_in_progress"));
+        }
+
+        verify(stripe, never()).expireCheckoutSession(any());
+        assertThat(pendingStatus(first)).isEqualTo("pending:");
+        // Only a hash of the code is kept.
+        assertThat(sql("select browser_code_sha256 from public.event_rsvp_pending_payments where id = '" + first + "'",
+                String.class)).matches("[0-9a-f]{64}").doesNotContain(BROWSER);
     }
 
     @Test

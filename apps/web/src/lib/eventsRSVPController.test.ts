@@ -99,6 +99,24 @@ test("a card checkout sends the person to Stripe's checkout_url", async () => {
   expect(assign).toHaveBeenCalledWith("https://stripe.test/pay");
 });
 
+test("a card checkout sends this browser's code, the same one every time", async () => {
+  localStorage.clear();
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json({ checkout_url: "https://stripe.test/pay" }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+
+  await startPaidEventCheckout(payload);
+  await startPaidEventCheckout(payload);
+
+  const codes = fetchMock.mock.calls.map(
+    ([, init]) => JSON.parse(String(init?.body)).checkout_code,
+  );
+  expect(codes[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(codes[1]).toBe(codes[0]);
+});
+
 test("a refused card checkout doesn't redirect", async () => {
   stubFetch(problem(409, "not_enough_spots"));
   const assign = vi.fn();

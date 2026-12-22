@@ -69,7 +69,9 @@ public class RsvpController {
             @Size(max = 500) String dietaryRequirements,
             @Size(max = 50) List<@Email String> groupEmails,
             JsonNode answers,
-            @Size(max = 16) String groupCode) {
+            @Size(max = 16) String groupCode,
+            // A random code the browser keeps, for card checkouts: see replaceOpenCheckouts.
+            @Size(max = 64) String checkoutCode) {
     }
 
     /** Where to send the person to pay. */
@@ -133,15 +135,22 @@ public class RsvpController {
      * could pay twice. Expire their open ones at Stripe first, so they can't be paid; if one already
      * was, refuse (its RSVP is on the way).
      */
-    private void replaceOpenCheckouts(UUID eventId, String leaderEmail) {
+    /**
+     * Cancels the leader's open checkouts for this event that this browser started, so starting again
+     * doesn't leave two payable. Someone else's open checkout, or one from another browser, is left
+     * alone: the rules then refuse the new one until it's paid or expires. Without this, anyone who
+     * knew a person's email could cancel their checkout mid-payment.
+     */
+    private void replaceOpenCheckouts(UUID eventId, String leaderEmail, String browserCode) {
+        if (browserCode == null) return;
         record Open(UUID id, String sessionId) {
         }
         List<Open> open = jdbc.sql("""
                 select id, stripe_checkout_session_id from public.event_rsvp_pending_payments
                 where event_id = :eventId and lower(leader_email) = lower(trim(:leader)) and status = 'pending'
-                  and created_at > now() - cast(:hold as interval)
+                  and created_at > now() - cast(:hold as interval) and browser_code_sha256 = :browserCode
                 """)
-                .param("eventId", eventId).param("leader", leaderEmail)
+                .param("eventId", eventId).param("leader", leaderEmail).param("browserCode", browserCode)
                 .param("hold", StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes")
                 .query((rs, n) -> new Open(rs.getObject("id", UUID.class), rs.getString("stripe_checkout_session_id")))
                 .list();
@@ -198,7 +207,9 @@ public class RsvpController {
 
         precheck(eventId, RsvpController::requireCard);
         UUID code = groupCode(eventId, form);
-        replaceOpenCheckouts(eventId, form.leaderEmail());
+        String browserCode = form.checkoutCode() == null || form.checkoutCode().isBlank()
+                ? null : sha256(form.checkoutCode().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        replaceOpenCheckouts(eventId, form.leaderEmail(), browserCode);
 
         // Check and save the pending row in one short transaction, so the Stripe call below
         // doesn't hold a database connection open.
@@ -213,10 +224,11 @@ public class RsvpController {
             // The code's use is taken when the webhook saves the RSVP, after it checks the code again.
             UUID id = jdbc.sql("""
                     insert into public.event_rsvp_pending_payments
-                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers, group_code_id, amount_cents)
+                        (event_id, leader_email, dietary_requirements, group_emails, rsvp_answers, group_code_id,
+                         amount_cents, browser_code_sha256)
                     values (:eventId, :leader, :dietary,
                             array(select jsonb_array_elements_text(cast(:groupEmails as jsonb))),
-                            cast(:answers as jsonb), :groupCodeId, :amount)
+                            cast(:answers as jsonb), :groupCodeId, :amount, :browserCode)
                     returning id
                     """)
                     .param("eventId", eventId)
@@ -226,6 +238,7 @@ public class RsvpController {
                     .param("answers", form.answers() == null ? "{}" : json.write(form.answers()))
                     .param("groupCodeId", code)
                     .param("amount", amount)
+                    .param("browserCode", browserCode)
                     .query(UUID.class)
                     .single();
 

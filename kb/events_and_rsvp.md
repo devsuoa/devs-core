@@ -51,7 +51,7 @@ Visitors who RSVP before they are **members** get **`NotMemberError`** (the API'
 
 **Card price:** price × seats, plus the card fee (`STRIPE_CARD_FEE_PERCENT` + `STRIPE_CARD_FEE_FIXED`), the same formula `cardProcessingFee.ts` shows in the popup. With group RSVP off it's always one seat (DV-145).
 
-**Open card payments:** a checkout holds its seats until it's paid or Stripe expires it (31 minutes). Starting a new checkout expires the leader's open one at Stripe first, so nobody pays twice.
+**Open card payments:** a checkout holds its seats until it's paid or Stripe expires it (31 minutes). Starting a new checkout **from the same browser** expires the leader's open one at Stripe first, so nobody pays twice. The browser keeps a random code in localStorage and sends it with each checkout; the API stores only its hash. From another browser the new checkout is refused (`payment_in_progress`) until the open one is paid or expires, so nobody can cancel someone else's checkout with just their email.
 
 **If a paid RSVP can't be saved:** the webhook re-runs the checks before saving. If one fails, the pending payment is marked `failed` with the reason (e.g. `not_enough_spots`, or `amount_mismatch` if Stripe took a different amount) so an admin can refund it. Only the session the checkout created can complete it. Stripe retries webhooks, and a repeat delivery changes nothing.
 

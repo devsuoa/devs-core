@@ -151,6 +151,29 @@ export async function rsvpWithBankTransfer(payload: RSVPSubmissionPayload, proof
   }
 }
 
+const CHECKOUT_CODE_KEY = "devs-checkout-code";
+
+/**
+ * A random code this browser keeps and sends with each card checkout. Starting again only cancels
+ * an open checkout that came from the same browser, so nobody else can cancel it with just the
+ * person's email. Kept in localStorage, so other tabs share it. Essential: it's never used for
+ * tracking.
+ */
+export function browserCheckoutCode(): string | undefined {
+  try {
+    let code = localStorage.getItem(CHECKOUT_CODE_KEY);
+    if (!code) {
+      code = crypto.randomUUID();
+      localStorage.setItem(CHECKOUT_CODE_KEY, code);
+    }
+    return code;
+  } catch {
+    // Storage blocked (some private modes): the checkout still works, it just can't replace an
+    // open one, so the person finishes that or waits for it to expire.
+    return undefined;
+  }
+}
+
 /**
  * Paid events, paid by card: sends the person to Stripe. The RSVP is saved once Stripe tells the
  * API the payment went through, and Stripe sends them back to /events?rsvp_paid=1.
@@ -160,7 +183,7 @@ export async function startPaidEventCheckout(payload: RSVPSubmissionPayload) {
   try {
     ({ checkout_url: checkoutUrl } = await api<{ checkout_url: string }>(
       `/api/events/${payload.eventId}/rsvps/checkout`,
-      { method: "POST", body: toRequestBody(payload) },
+      { method: "POST", body: { ...toRequestBody(payload), checkout_code: browserCheckoutCode() } },
     ));
   } catch (err) {
     throw toRSVPError(err);
