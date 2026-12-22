@@ -216,6 +216,17 @@ export function fetchPaymentProofUrl(rsvpId: string): Promise<string> {
   return apiFileUrl(`/api/admin/rsvps/${encodeURIComponent(rsvpId)}/payment-proof`);
 }
 
+/**
+ * One quoted CSV cell. Names and dietary needs are typed by the public, and Excel or Sheets run a
+ * cell starting with = + - @ (or a tab or return before one) as a formula, so those get a leading '
+ * that shows it as plain text.
+ */
+export function csvCell(value: unknown): string {
+  const text = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function downloadEventAttendeesCSV(
   eventTitle: string,
   eventDate: string | null,
@@ -245,9 +256,7 @@ export function downloadEventAttendeesCSV(
     a.present ? "Yes" : "No",
   ]);
 
-  const csvContent = [headers, ...rows]
-    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
+  const csvContent = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
 
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

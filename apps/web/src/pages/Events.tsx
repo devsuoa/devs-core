@@ -77,12 +77,13 @@ const Events = () => {
     email: string;
   } | null>(null);
 
-  // Stripe Checkout success: show confirmation after return (webhook completes RSVP in background)
+  // Back from Stripe Checkout. The RSVP is saved by Stripe's webhook afterwards, and it can still be
+  // refused (event full, code used up), so this confirms the payment only, not the spot.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get("rsvp_paid") !== "1") return;
 
-    showSiteToast("RSVP submitted. See you at the event!", {
+    showSiteToast("Payment received. We're confirming your spot now.", {
       variant: "success",
       position: "top-center",
     });
