@@ -117,12 +117,12 @@ The public events page may use the shared **[Pagination](pagination.md)** compon
 | Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`                                                                            |
 | RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                                                                                           |
 | Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                                                                                            |
-| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`                                                                                                                            |
+| RSVP UI                               | `src/components/GenericRSVPDialog.tsx`, with its parts in `src/components/rsvp/` (payment, sign-up, questions)                                                    |
 | Site toast (RSVP prompts)             | `src/components/SiteToast.tsx` — see [Site toast](siteToast.md)                                                                                                   |
 | RSVP client                           | `src/lib/eventsRSVPController.ts`, `src/lib/eventRsvpTypes.ts`                                                                                                    |
-| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx`, `src/lib/manageEventsController.ts`                                                                                           |
+| Admin CRUD                            | `src/pages/admin/ManageEvents.tsx` (parts in `manageEvents/`), `src/lib/manageEventsController.ts`                                                                |
 | Attendees                             | `src/pages/admin/EventsDashboard.tsx`, `src/lib/eventsDashboardController.ts`                                                                                     |
-| Event to-do                           | `src/pages/admin/EventTodo.tsx`, `src/lib/eventTodoController.ts`                                                                                                 |
+| Event to-do                           | `src/pages/admin/EventTodo.tsx` (parts in `eventTodo/`), `src/lib/eventTodoController.ts`                                                                         |
 | API                                   | `apps/api/.../events/`, `rsvp/` (`RsvpController`, `RsvpRules`, `AdminRsvpController`), `payments/StripeWebhookController.java`, `todos/EventTodoController.java` |
 
 KB component docs: [Events Card](eventsCard.md), [Generic RSVP Dialog](genericRSVPDialog.md), [Site toast](siteToast.md).

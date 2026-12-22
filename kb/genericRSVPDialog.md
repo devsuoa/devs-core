@@ -46,7 +46,7 @@ Primarily from **`EventsCard`** on the public events flow. The parent passes `on
 }
 ```
 
-`RSVPSignupValues` is exported from `GenericRSVPDialog` and mirrors the questions on the standalone `/join` page (first name, last name, gender, university, UPI, student ID, year, and one or more degree+major blocks). When `signupInfo` is present, the parent must create the member record (e.g. `submitSignupForm(...)`) **before** completing the RSVP. The dialog does not run the signup itself.
+`RSVPSignupValues` is exported from `rsvp/signupForm.ts` (with `validateSignupValues`) and mirrors the questions on the standalone `/join` page (first name, last name, gender, university, UPI, student ID, year, and one or more degree+major blocks). When `signupInfo` is present, the parent must create the member record (e.g. `submitSignupForm(...)`) **before** completing the RSVP. The dialog does not run the signup itself.
 
 ## Behaviour summary
 
