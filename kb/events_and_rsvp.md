@@ -102,7 +102,7 @@ Admins pick an event to open its planning panel. **Data:** `src/lib/eventTodoCon
 
 ## Pagination and scale
 
-Upcoming and past events are each an **`EventSection`** (`src/components/EventSection.tsx`): a paged card grid with the shared **[Pagination](pagination.md)** component, swipe paging on touch screens and a tag filter on desktop. The public events page and the admin event to-do page both use it. Admin tables may use other patterns—check the page implementation.
+`useEvents` (`src/lib/eventsController.ts`) keeps the list for 5 minutes while the tab is open, so going back to `/events` doesn't fetch it again; a page reload always does. Upcoming and past events are each an **`EventSection`** (`src/components/EventSection.tsx`): a paged card grid with the shared **[Pagination](pagination.md)** component, swipe paging on touch screens and a tag filter on desktop. The public events page and the admin event to-do page both use it. Admin tables may use other patterns—check the page implementation.
 
 ## Security considerations
 
