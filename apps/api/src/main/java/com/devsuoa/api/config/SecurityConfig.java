@@ -46,6 +46,7 @@ public class SecurityConfig {
             new String[] {"GET", "/api/degrees"},
             new String[] {"GET", "/api/degrees/{degreeId}/majors"},
             new String[] {"POST", "/api/members"},
+            new String[] {"POST", "/api/contact"},
             new String[] {"POST", "/api/events/{eventId}/rsvps"},
             new String[] {"POST", "/api/events/{eventId}/rsvps/bank-transfer"},
             new String[] {"POST", "/api/events/{eventId}/rsvps/checkout"},

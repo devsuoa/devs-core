@@ -60,6 +60,14 @@ devs:
     mode: ${STORAGE_MODE:supabase}
     local-dir: ${STORAGE_LOCAL_DIR:/data/storage}
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
+  email:
+    # A PostHog project secret key with the transactional_email:write scope. Empty: the contact
+    # form answers "email isn't set up".
+    posthog-key: ${POSTHOG_EMAIL_KEY:}
+    posthog-host: ${POSTHOG_API_HOST:https://us.posthog.com}
+    # Empty: PostHog's default sender for the project.
+    from: ${EMAIL_FROM:}
+    contact-to: ${CONTACT_EMAIL_TO:contact@devsuoa.com}
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import PixelatedButton from "./PixelatedButton";
-import { sendEmail } from "../lib/emailController";
+import { api, ApiError } from "../lib/api";
 import { showSiteToast } from "./SiteToast";
 
 type FormType = "sponsor" | "contact";
@@ -21,33 +21,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Configuration based on form type
-  const config = {
-    sponsor: {
-      nameLabel: "COMPANY NAME",
-      emailSubject: (name: string) => `Sponsorship Inquiry from ${name}`,
-      emailBody: (name: string, email: string, message: string) => `
-        <h2>New Sponsorship Inquiry</h2>
-        <p><strong>Company:</strong> ${name}</p>
-        <p><strong>Email:</strong> ${email}</p>
-        <p><strong>Message:</strong></p>
-        <p>${message}</p>
-      `,
-    },
-    contact: {
-      nameLabel: "NAME",
-      emailSubject: (name: string) => `Contact Form Submission from ${name}`,
-      emailBody: (name: string, email: string, message: string) => `
-        <h2>New Contact Form Submission</h2>
-        <p><strong>Name:</strong> ${name}</p>
-        <p><strong>Email:</strong> ${email}</p>
-        <p><strong>Message:</strong></p>
-        <p>${message}</p>
-      `,
-    },
-  };
-
-  const currentConfig = config[formType];
+  const nameLabel = formType === "sponsor" ? "COMPANY NAME" : "NAME";
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({
@@ -61,12 +35,8 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
     setIsSubmitting(true);
 
     try {
-      // Send email to team
-      await sendEmail({
-        to: "contact@devsuoa.com",
-        subject: currentConfig.emailSubject(formData.name),
-        html: currentConfig.emailBody(formData.name, formData.email, formData.message),
-      });
+      // The API emails the team only, as plain text.
+      await api("/api/contact", { method: "POST", body: { kind: formType, ...formData } });
 
       showSiteToast("Thank you! We'll get back to you soon.", {
         variant: "success",
@@ -75,7 +45,11 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
 
       setFormData({ name: "", email: "", message: "" });
     } catch (error) {
-      showSiteToast("Failed to send message. Please try again.", {
+      const message =
+        error instanceof ApiError && error.status < 500
+          ? error.message
+          : "Failed to send message. Please try again.";
+      showSiteToast(message, {
         variant: "error",
         autoClose: 4000,
       });
@@ -94,7 +68,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
           {/* Name / Company Name */}
           <div>
             <label className="block text-white font-silkscreen text-sm mb-2 text-center">
-              {currentConfig.nameLabel}
+              {nameLabel}
             </label>
             <div className="flex justify-center">
               <input
