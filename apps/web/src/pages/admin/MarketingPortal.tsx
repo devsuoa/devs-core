@@ -3,8 +3,69 @@ import { Link } from "react-router-dom";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
-import { MAX_LENGTH, useMarketingPortal } from "../../lib/marketingPortalController";
+import { MAX_LENGTH, MarketingForm, useMarketingPortal } from "../../lib/marketingPortalController";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
+import { PageMessage } from "../../components/PageMessage";
+
+type TextFieldName = Exclude<keyof MarketingForm, "postType">;
+
+/** One labelled form field: a text, date or multi-line input, required unless told otherwise. */
+const Field: React.FC<{
+  name: TextFieldName;
+  label: string;
+  form: MarketingForm;
+  setField: (name: TextFieldName, value: string) => void;
+  type?: "text" | "date";
+  multiline?: boolean;
+  maxLength?: number;
+  placeholder?: string;
+  required?: boolean;
+}> = ({
+  name,
+  label,
+  form,
+  setField,
+  type = "text",
+  multiline,
+  maxLength,
+  placeholder,
+  required = true,
+}) => {
+  const props = {
+    id: name,
+    maxLength,
+    value: form[name],
+    placeholder,
+    required,
+  };
+  return (
+    <div>
+      <label htmlFor={name} className="block mb-4">
+        {label}
+        {required && <span className="text-red-400">*</span>}
+      </label>
+      {multiline ? (
+        <textarea
+          {...props}
+          onChange={(e) => setField(name, e.target.value)}
+          className="pixel-input w-full min-h-[100px] resize-y"
+        />
+      ) : (
+        <input
+          {...props}
+          type={type}
+          onChange={(e) => setField(name, e.target.value)}
+          className="pixel-input w-full"
+        />
+      )}
+    </div>
+  );
+};
+
+const POST_TYPES = [
+  ["event", "Event"],
+  ["sponsorship", "Sponsorship"],
+] as const;
 
 /**
  * The marketing portal page for submitting marketing requests for events or sponsorship posts.
@@ -14,52 +75,13 @@ import { useAdminDashboard } from "../../lib/adminDashboardController";
  */
 const MarketingPortal: React.FC = () => {
   const { loading, authorized } = useAdminDashboard();
-  const {
-    postType,
-    showDialog,
-    eventName,
-    eventDate,
-    eventStartTime,
-    eventEndTime,
-    eventLocation,
-    eventDescription,
-    sponsorName,
-    sponsorshipPostDate,
-    sponsorshipEventName,
-    sponsorshipLinks,
-    sponsorshipDescription,
-    marketingDescription,
-    preWrittenCaptions,
-    setPostType,
-    setEventName,
-    setEventDate,
-    setEventStartTime,
-    setEventEndTime,
-    setEventLocation,
-    setEventDescription,
-    setSponsorName,
-    setSponsorshipPostDate,
-    setSponsorshipEventName,
-    setSponsorshipLinks,
-    setSponsorshipDescription,
-    setMarketingDescription,
-    setPreWrittenCaptions,
-    handleSubmit,
-    closeDialog,
-    isSubmitting,
-  } = useMarketingPortal();
+  const { form, setField, showDialog, closeDialog, handleSubmit, isSubmitting } =
+    useMarketingPortal();
+  const { postType } = form;
+  const field = { form, setField };
 
   if (loading) {
-    return (
-      <>
-        <Header />
-        <PageTitle title="Marketing Requests" className="mt-[5vh]" />
-        <div className="flex items-center justify-center min-h-[50vh]">
-          <p className="font-pixelify text-white">Loading...</p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage title="Marketing Requests">Loading...</PageMessage>;
   }
 
   if (!authorized) {
@@ -118,77 +140,41 @@ const MarketingPortal: React.FC = () => {
                     <span className="text-red-400">*</span>
                   </label>
                   <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                    <label
-                      className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer touch-manipulation transition-colors ${
-                        postType === "event"
-                          ? "border-white bg-white/10"
-                          : "border-white/40 hover:border-white/60"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="postType"
-                        value="event"
-                        checked={postType === "event"}
-                        onChange={(e) => setPostType(e.target.value as "event" | "sponsorship")}
-                        className="sr-only"
-                        required
-                      />
-                      <span className="text-sm sm:text-base text-white">Event</span>
-                    </label>
-                    <label
-                      className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer touch-manipulation transition-colors ${
-                        postType === "sponsorship"
-                          ? "border-white bg-white/10"
-                          : "border-white/40 hover:border-white/60"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="postType"
-                        value="sponsorship"
-                        checked={postType === "sponsorship"}
-                        onChange={(e) => setPostType(e.target.value as "event" | "sponsorship")}
-                        className="sr-only"
-                        required
-                      />
-                      <span className="text-sm sm:text-base text-white">Sponsorship</span>
-                    </label>
+                    {POST_TYPES.map(([value, label]) => (
+                      <label
+                        key={value}
+                        className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer touch-manipulation transition-colors ${
+                          postType === value
+                            ? "border-white bg-white/10"
+                            : "border-white/40 hover:border-white/60"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="postType"
+                          value={value}
+                          checked={postType === value}
+                          onChange={() => setField("postType", value)}
+                          className="sr-only"
+                          required
+                        />
+                        <span className="text-sm sm:text-base text-white">{label}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
 
                 {/* Event Fields */}
                 {postType === "event" && (
                   <div className="space-y-8 sm:space-y-10">
-                    <div>
-                      <label htmlFor="eventName" className="block mb-4">
-                        Name of the Event<span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="eventName"
-                        maxLength={MAX_LENGTH.name}
-                        type="text"
-                        value={eventName}
-                        onChange={(e) => setEventName(e.target.value)}
-                        className="pixel-input w-full"
-                        placeholder="Example: DEVS x SESA Hackathon"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="eventDate" className="block mb-4">
-                        Date of Event<span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="eventDate"
-                        type="date"
-                        value={eventDate}
-                        onChange={(e) => setEventDate(e.target.value)}
-                        className="pixel-input w-full"
-                        required
-                      />
-                    </div>
+                    <Field
+                      {...field}
+                      name="eventName"
+                      label="Name of the Event"
+                      maxLength={MAX_LENGTH.name}
+                      placeholder="Example: DEVS x SESA Hackathon"
+                    />
+                    <Field {...field} name="eventDate" label="Date of Event" type="date" />
 
                     <div>
                       <label htmlFor="eventStartTime" className="block mb-4">
@@ -199,8 +185,8 @@ const MarketingPortal: React.FC = () => {
                           id="eventStartTime"
                           type="time"
                           aria-label="Start time"
-                          value={eventStartTime}
-                          onChange={(e) => setEventStartTime(e.target.value)}
+                          value={form.eventStartTime}
+                          onChange={(e) => setField("eventStartTime", e.target.value)}
                           className="pixel-input w-full sm:flex-1"
                           required
                         />
@@ -209,160 +195,89 @@ const MarketingPortal: React.FC = () => {
                           id="eventEndTime"
                           type="time"
                           aria-label="End time"
-                          value={eventEndTime}
-                          onChange={(e) => setEventEndTime(e.target.value)}
+                          value={form.eventEndTime}
+                          onChange={(e) => setField("eventEndTime", e.target.value)}
                           className="pixel-input w-full sm:flex-1"
                           required
                         />
                       </div>
                     </div>
 
-                    <div>
-                      <label htmlFor="eventLocation" className="block mb-4">
-                        Location of Event<span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="eventLocation"
-                        maxLength={MAX_LENGTH.location}
-                        type="text"
-                        value={eventLocation}
-                        onChange={(e) => setEventLocation(e.target.value)}
-                        className="pixel-input w-full"
-                        placeholder="Example: 201-311 (new arts)"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="eventDescription" className="block mb-4">
-                        Description of Event
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="eventDescription"
-                        maxLength={MAX_LENGTH.text}
-                        type="text"
-                        value={eventDescription}
-                        onChange={(e) => setEventDescription(e.target.value)}
-                        className="pixel-input w-full"
-                        required
-                      />
-                    </div>
+                    <Field
+                      {...field}
+                      name="eventLocation"
+                      label="Location of Event"
+                      maxLength={MAX_LENGTH.location}
+                      placeholder="Example: 201-311 (new arts)"
+                    />
+                    <Field
+                      {...field}
+                      name="eventDescription"
+                      label="Description of Event"
+                      maxLength={MAX_LENGTH.text}
+                    />
                   </div>
                 )}
 
                 {/* Sponsorship Fields */}
                 {postType === "sponsorship" && (
                   <div className="space-y-8 sm:space-y-10">
-                    <div>
-                      <label htmlFor="sponsorName" className="block mb-4">
-                        Name of the Sponsor
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="sponsorName"
-                        maxLength={MAX_LENGTH.name}
-                        type="text"
-                        value={sponsorName}
-                        onChange={(e) => setSponsorName(e.target.value)}
-                        className="pixel-input w-full"
-                        placeholder="Example: IMC, Optiver, Visa..."
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="sponsorshipPostDate" className="block mb-4">
-                        Date it needs to be posted by?
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="sponsorshipPostDate"
-                        type="date"
-                        value={sponsorshipPostDate}
-                        onChange={(e) => setSponsorshipPostDate(e.target.value)}
-                        className="pixel-input w-full"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="sponsorshipEventName" className="block mb-4">
-                        Name of the Sponsorship Event
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        id="sponsorshipEventName"
-                        maxLength={MAX_LENGTH.name}
-                        type="text"
-                        value={sponsorshipEventName}
-                        onChange={(e) => setSponsorshipEventName(e.target.value)}
-                        className="pixel-input w-full"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="sponsorshipLinks" className="block mb-4">
-                        Related Hyperlinks
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <textarea
-                        id="sponsorshipLinks"
-                        maxLength={MAX_LENGTH.links}
-                        value={sponsorshipLinks}
-                        onChange={(e) => setSponsorshipLinks(e.target.value)}
-                        className="pixel-input w-full min-h-[100px] resize-y"
-                        placeholder="Links they want us to include on our social media"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="sponsorshipDescription" className="block mb-4">
-                        Description of the Sponsorship
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <textarea
-                        id="sponsorshipDescription"
-                        maxLength={MAX_LENGTH.text}
-                        value={sponsorshipDescription}
-                        onChange={(e) => setSponsorshipDescription(e.target.value)}
-                        className="pixel-input w-full min-h-[100px] resize-y"
-                        required
-                      />
-                    </div>
+                    <Field
+                      {...field}
+                      name="sponsorName"
+                      label="Name of the Sponsor"
+                      maxLength={MAX_LENGTH.name}
+                      placeholder="Example: IMC, Optiver, Visa..."
+                    />
+                    <Field
+                      {...field}
+                      name="sponsorshipPostDate"
+                      label="Date it needs to be posted by?"
+                      type="date"
+                    />
+                    <Field
+                      {...field}
+                      name="sponsorshipEventName"
+                      label="Name of the Sponsorship Event"
+                      maxLength={MAX_LENGTH.name}
+                    />
+                    <Field
+                      {...field}
+                      name="sponsorshipLinks"
+                      label="Related Hyperlinks"
+                      multiline
+                      maxLength={MAX_LENGTH.links}
+                      placeholder="Links they want us to include on our social media"
+                    />
+                    <Field
+                      {...field}
+                      name="sponsorshipDescription"
+                      label="Description of the Sponsorship"
+                      multiline
+                      maxLength={MAX_LENGTH.text}
+                    />
                   </div>
                 )}
 
                 {/* Common Fields */}
                 {postType && (
                   <div className="space-y-8 sm:space-y-10 mt-8 sm:mt-10">
-                    <div>
-                      <label htmlFor="marketingDescription" className="block mb-4">
-                        Description/Purpose of Marketing
-                      </label>
-                      <textarea
-                        id="marketingDescription"
-                        maxLength={MAX_LENGTH.text}
-                        value={marketingDescription}
-                        onChange={(e) => setMarketingDescription(e.target.value)}
-                        className="pixel-input w-full min-h-[100px] resize-y"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="preWrittenCaptions" className="block mb-4">
-                        Pre written captions by sponsors : (if any)
-                      </label>
-                      <textarea
-                        id="preWrittenCaptions"
-                        maxLength={MAX_LENGTH.text}
-                        value={preWrittenCaptions}
-                        onChange={(e) => setPreWrittenCaptions(e.target.value)}
-                        className="pixel-input w-full min-h-[100px] resize-y"
-                      />
-                    </div>
+                    <Field
+                      {...field}
+                      name="marketingDescription"
+                      label="Description/Purpose of Marketing"
+                      multiline
+                      maxLength={MAX_LENGTH.text}
+                      required={false}
+                    />
+                    <Field
+                      {...field}
+                      name="preWrittenCaptions"
+                      label="Pre written captions by sponsors : (if any)"
+                      multiline
+                      maxLength={MAX_LENGTH.text}
+                      required={false}
+                    />
                   </div>
                 )}
 

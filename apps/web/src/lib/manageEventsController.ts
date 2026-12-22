@@ -1,49 +1,17 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { RSVPQuestion } from "./eventRsvpTypes";
+import { PublicEvent } from "./eventsController";
 import { prepareImageForUpload } from "./imageProcessing";
 
-export interface Event {
-  id: string;
-  title: string;
-  description: string | null;
-  image_url: string | null;
-  tag: string | null;
-  event_date: string;
-  event_time: string | null;
-  location: string | null;
-  register_url: string | null;
-  is_active: boolean;
-  max_attendees: number | null;
-  group_rsvp_enabled: boolean;
-  group_rsvp_max_emails: number | null;
-  payment_enabled: boolean;
-  charge_amount: number | null;
-  bank_transfer_enabled: boolean;
+/** An event as the admin API returns it: the public fields plus two old columns. */
+export type Event = PublicEvent & {
   /** Legacy DB columns; always cleared on save — account details are site-wide. */
   bank_account_name: string | null;
   bank_account_number: string | null;
-  rsvp_questions: RSVPQuestion[];
-}
+};
 
-export interface EventFormData {
-  title: string;
-  description: string | null;
-  image_url: string | null;
-  tag: string | null;
-  event_date: string;
-  event_time: string | null;
-  location: string | null;
-  register_url: string | null;
-  is_active: boolean;
-  max_attendees: number | null;
-  group_rsvp_enabled: boolean;
-  group_rsvp_max_emails: number | null;
-  payment_enabled: boolean;
-  charge_amount: number | null;
-  bank_transfer_enabled: boolean;
-  rsvp_questions: RSVPQuestion[];
-}
+/** What the admin form edits and saves: every public field but the id. */
+export type EventFormData = Omit<PublicEvent, "id">;
 
 /** Admin events, newest first. Loads once `enabled` (the admin check has passed). */
 export const useEventsManagement = (enabled = true) => {

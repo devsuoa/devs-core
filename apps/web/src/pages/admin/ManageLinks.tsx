@@ -1,9 +1,10 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useState } from "react";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { PageTitle } from "../../components/PageTitle";
 import CloseConfirmDialog from "../../components/CloseConfirmDialog";
 import { showSiteToast } from "../../components/SiteToast";
+import { useImagePicker } from "../../lib/useImagePicker";
 import { useAdminDashboard } from "../../lib/adminDashboardController";
 import {
   useLinksManagement,
@@ -32,6 +33,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { PageMessage } from "../../components/PageMessage";
 
 const EMPTY_FORM: LinkFormData = {
   title: "",
@@ -59,27 +61,17 @@ const ImageDropZone: React.FC<{
   imageUrl: string | null;
   onUpload: (url: string) => void;
 }> = ({ imageUrl, onUpload }) => {
-  const [uploading, setUploading] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const handleFile = useCallback(
-    async (file: File) => {
-      if (!file.type.startsWith("image/")) {
-        showSiteToast("Only image files are supported.", { variant: "error" });
-        return;
-      }
-      setUploading(true);
+  const picker = useImagePicker(
+    async (file) => {
       try {
         onUpload(await uploadLinkIcon(file));
       } catch (err: unknown) {
         showError(err, "Image upload failed.");
-      } finally {
-        setUploading(false);
       }
     },
-    [onUpload],
+    (message) => showSiteToast(message, { variant: "error" }),
   );
+  const uploading = picker.busy;
 
   return (
     <div>
@@ -87,19 +79,9 @@ const ImageDropZone: React.FC<{
         type="button"
         aria-label={imageUrl ? "Replace custom icon" : "Upload custom icon"}
         disabled={uploading}
-        className={`pixel-input w-full min-h-[100px] p-4 border-dashed flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${dragOver ? "opacity-70" : ""}`}
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const file = e.dataTransfer.files[0];
-          if (file) handleFile(file);
-        }}
+        className={`pixel-input w-full min-h-[100px] p-4 border-dashed flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors ${picker.dragOver ? "opacity-70" : ""}`}
+        onClick={picker.open}
+        {...picker.dropProps}
       >
         {uploading ? (
           <span className="font-pixelify text-xs text-white/70">Uploading...</span>
@@ -117,17 +99,7 @@ const ImageDropZone: React.FC<{
           </>
         )}
       </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) handleFile(file);
-          e.target.value = "";
-        }}
-      />
+      <input {...picker.inputProps} />
     </div>
   );
 };
@@ -238,18 +210,7 @@ const ManageLinks: React.FC = () => {
   );
 
   if (authLoading || (authorized && loading)) {
-    return (
-      <>
-        <Header />
-        <PageTitle title="Manage Links" className="mt-[5vh]" />
-        <div className="flex items-center justify-center min-h-[50vh]">
-          <p role="status" className="font-pixelify text-white">
-            Loading...
-          </p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage title="Manage Links">Loading...</PageMessage>;
   }
 
   if (!authorized) return null;

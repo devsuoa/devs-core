@@ -1,4 +1,5 @@
 import React from "react";
+import { PixelOption } from "./PixelOption";
 import { RSVPQuestion } from "../../lib/eventRsvpTypes";
 import { RSVPAnswers } from "../../lib/eventsRSVPController";
 
@@ -43,58 +44,41 @@ export const QuestionFields: React.FC<{
                 const inputId = `${question.id}-${option}`;
 
                 return (
-                  <label
+                  <PixelOption
                     key={inputId}
-                    htmlFor={inputId}
-                    className={`font-rethink text-xs tracking-wide flex items-center gap-3 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
-                      checked
-                        ? "border-white bg-white/12 text-white"
-                        : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
-                    } ${loading ? "pointer-events-none opacity-60" : ""}`}
-                  >
-                    <input
-                      id={inputId}
-                      type={question.type === "single_select" ? "radio" : "checkbox"}
-                      name={question.id}
-                      checked={checked}
-                      className="sr-only"
-                      disabled={loading}
-                      onChange={(e) => {
-                        if (question.type === "single_select") {
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [question.id]: option,
-                          }));
-                          return;
-                        }
+                    id={inputId}
+                    type={question.type === "single_select" ? "radio" : "checkbox"}
+                    name={question.id}
+                    checked={checked}
+                    disabled={loading}
+                    onChange={(isChecked) => {
+                      if (question.type === "single_select") {
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [question.id]: option,
+                        }));
+                        return;
+                      }
 
-                        setAnswers((prev) => {
-                          const existing = Array.isArray(prev[question.id])
-                            ? (prev[question.id] as string[])
-                            : [];
-                          if (e.target.checked) {
-                            return {
-                              ...prev,
-                              [question.id]: [...existing, option],
-                            };
-                          }
+                      setAnswers((prev) => {
+                        const existing = Array.isArray(prev[question.id])
+                          ? (prev[question.id] as string[])
+                          : [];
+                        if (isChecked) {
                           return {
                             ...prev,
-                            [question.id]: existing.filter((item) => item !== option),
+                            [question.id]: [...existing, option],
                           };
-                        });
-                      }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={`inline-flex h-5 w-5 items-center justify-center border-2 ${
-                        question.type === "single_select" ? "rounded-full" : "rounded-sm"
-                      } ${checked ? "border-white bg-white text-black" : "border-white/60 bg-transparent"}`}
-                    >
-                      {checked ? (question.type === "single_select" ? "•" : "✓") : ""}
-                    </span>
-                    <span>{option}</span>
-                  </label>
+                        }
+                        return {
+                          ...prev,
+                          [question.id]: existing.filter((item) => item !== option),
+                        };
+                      });
+                    }}
+                  >
+                    {option}
+                  </PixelOption>
                 );
               })}
             </div>

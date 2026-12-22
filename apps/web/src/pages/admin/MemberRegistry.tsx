@@ -13,6 +13,7 @@ import {
 } from "../../lib/memberRegistryController";
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { PageMessage } from "../../components/PageMessage";
 
 const COLORS = ["#6E80DA", "#FF8C42", "#4CAF50", "#E91E63", "#00BCD4"];
 
@@ -88,16 +89,7 @@ const MemberRegistry: React.FC = () => {
   }, [members]);
 
   if (loading) {
-    return (
-      <>
-        <Header />
-        <PageTitle title="Member Registry" className="mt-[5vh]" />
-        <div className="flex items-center justify-center min-h-[50vh]">
-          <p className="font-silkscreen text-[1.25rem] text-white">Loading...</p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage title="Member Registry">Loading...</PageMessage>;
   }
 
   if (!authorized) {

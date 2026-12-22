@@ -15,6 +15,7 @@ import { EventList } from "./manageEvents/EventList";
 import { EventDetailsFields } from "./manageEvents/EventDetailsFields";
 import { EventPreview } from "./manageEvents/EventPreview";
 import { formatTime, parseTime } from "../../lib/marketingPortalController";
+import { PageMessage } from "../../components/PageMessage";
 
 type Tab = "view" | "add" | "edit" | "codes";
 type FormTab = "add" | "edit";
@@ -102,16 +103,7 @@ const ManageEvents: React.FC = () => {
   if (!authLoading && !authorized) return null;
 
   if (authLoading || loading) {
-    return (
-      <>
-        <Header />
-        <PageTitle title="Manage Events" className="mt-[5vh]" />
-        <div className="flex justify-center min-h-[50vh]">
-          <p className="font-sans text-white">Loading...</p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage title="Manage Events">Loading...</PageMessage>;
   }
 
   const snapshot = (data: EventFormData, start: string, end: string) =>
