@@ -1,81 +1,42 @@
 # Marketing Portal
 
-The **Marketing Portal** (`/admin/marketing-request`) is the form execs use to ask the marketing team for an event or sponsorship post. Each request is saved in the database and added as a task on the marketing team's board.
+`/admin/marketing-request` is where execs ask the marketing team for a post. Each request is saved and added as a task on the marketing team's board.
 
-## Purpose
+| Part       | Where                                                                       |
+| ---------- | --------------------------------------------------------------------------- |
+| Form       | `apps/web/src/pages/admin/MarketingPortal.tsx`                              |
+| Form logic | `apps/web/src/lib/marketingPortalController.ts` (`useMarketingPortal`)      |
+| API        | `apps/api/src/main/java/com/devsuoa/api/marketing/MarketingController.java` |
 
-- Submit marketing requests
-- Give the marketing team a task for each request, due on the date the post is needed
+## The two kinds of post
 
-## System Architecture
+**Event post:**
 
-```
-Browser form ──POST /api/admin/marketing-requests──▶ Java API (marketing/)
-                                                      ├─ save to marketing_requests ┐ one transaction
-                                                      └─ add a task to tasks        ┘
-             ◀──────── 201 { id, task_id } ────────────────┘
-```
+- event name and date;
+- start and end time, saved as text like `6:00pm - 8:00pm`;
+- location and description.
 
-| Part       | Where                                                                             |
-| ---------- | --------------------------------------------------------------------------------- |
-| Form       | `apps/web/src/pages/admin/MarketingPortal.tsx`                                    |
-| Form logic | `apps/web/src/lib/marketingPortalController.ts` (calls `api()` from `lib/api.ts`) |
-| API        | `apps/api/src/main/java/com/devsuoa/api/marketing/MarketingController.java`       |
+**Sponsorship post:**
 
-## Post Types
+- sponsor name;
+- the date it must be posted by;
+- event name, links and description.
 
-The portal supports two distinct post types, each with different field requirements:
+Both kinds can also have a purpose and pre-written captions (optional).
 
-### Event Posts
+## What happens on submit
 
-Event posts are used for marketing requests related to club events. They require:
+1. The form sends only the chosen kind's fields to `POST /api/admin/marketing-requests`.
+2. The API refuses:
+   - an unknown kind;
+   - fields over their length limits;
+   - badly shaped dates;
+   - a missing event date or post-by date.
+3. In one step, the API saves the request and adds a task for the `marketing` team. The task goes in **To do**, due on the event date or the post-by date. Both show in the audit log.
+4. On success the form clears and shows "Request submitted!". On an error it keeps what was typed and shows the API's message.
 
-- Event name
-- Event date
-- Event time: a start and an end time, picked with the browser's own time picker. It's saved as text, e.g. `6:00pm - 8:00pm`
-- Event location
-- Event description
+## Things to know
 
-### Sponsorship Posts
-
-Sponsorship posts are used for marketing requests related to sponsor content. They require:
-
-- Sponsor name
-- The date it needs to be posted by (the task's due date)
-- Sponsorship event name
-- Related hyperlinks
-- Sponsorship description
-
-### Common Fields
-
-Both post types share these optional fields:
-
-- Description/purpose of marketing
-- Pre-written captions (if provided by sponsors)
-
-The database still has columns the form no longer fills (`event_suggestions`, `sponsorship_email_date`). The API leaves them empty.
-
-## Request Submission Flow
-
-1. **Login.** The page calls `useAdminDashboard()`, which checks `/api/me`. Anyone who isn't an admin is sent to `/admin/login`. The API also requires an admin for every `/api/admin/**` call.
-2. **Send.** The form sends only the chosen post type's fields, in snake_case (`post_type`, `event_name`, `event_date`, …), to `POST /api/admin/marketing-requests`.
-3. **Checks.** The API rejects:
-   - a type other than `event` or `sponsorship`;
-   - fields over their limits (names 200, time 100, location 300, links 5000, descriptions and captions 10,000), which give 400 `invalid_input`;
-   - dates not shaped like `2026-10-26`, which give 400 `invalid_date`;
-   - a missing event date (event) or post-by date (sponsorship), which gives 400 `date_required`.
-4. **Save.** In one transaction, the API saves the request (with `created_by` set to the exec) and adds a task. The task goes to the `marketing` team, in `todo`, at the bottom of the column. It's due on the event date, or the date the sponsor post must go out by. Both writes appear in the audit log.
-5. **Result.** On success the form clears. On an error it keeps everything the exec typed and shows the API's message.
-
-## Security Considerations
-
-1. **Only admins can submit.** The browser can't write to `marketing_requests` or `tasks` directly; only the API's `api_app` login can.
-2. **Sensitive information.** Pre-written captions and sponsor links may contain sensitive data, so don't copy them anywhere public.
-
-## Future Enhancements
-
-- [ ] Form field validation feedback (real-time error messages)
-- [ ] Draft saving functionality (save incomplete forms)
-- [ ] Request history view (view previously submitted requests)
-- [ ] Email notifications to submitter when task is created
-- [ ] Request status tracking (pending, in-progress, completed)
+- Only execs can submit. The browser can't write to the database directly.
+- Captions and sponsor links can be private, so don't copy them anywhere public.
+- The table still has two old columns the form no longer fills (`event_suggestions`, `sponsorship_email_date`).

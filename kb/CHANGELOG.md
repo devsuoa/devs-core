@@ -1,14 +1,48 @@
 # Changelog
 
-All notable changes to this project are recorded here from **commit messages on the `main` branch**. Entries are grouped by month (newest first). This is not a semantic versioning release log unless a future release process adopts it.
+What changed on `main`, newest first, grouped by month.
 
-> **AI documentation notice:** This file was assembled from `git log` with automated formatting assistance and **may contain errors** (e.g. missing merges, wrong ordering). See [Documentation disclaimer](disclaimer.md).
+**Every PR adds a line here**, as its own commit (`doc: update the changelog`) before it's pushed. Say what changed in 2 sentences at most, and end with the task ID. Older lines are commit titles.
 
-## How to read this
+## December 2026
 
-- Each bullet is the **subject line** of one commit on `main`.
-- **Chore** / deployment-only commits are included for a complete history; skim as needed.
-- For full diffs, follow the commit link.
+- Rewrote the docs: 30 files became 15, shorter and checked against the code. Added `AGENTS.md`, and every PR now adds a line to this changelog. (DV-181)
+- doc: swap the README's dependency graph for a GitDiagram badge and stats (#41) — [bfbdcce](https://github.com/devsuoa/devs-core/commit/bfbdcce) (2026-12-23)
+- improve: keep the events list for 5 minutes instead of fetching it on every visit (#40) — [c51646c](https://github.com/devsuoa/devs-core/commit/c51646c) (2026-12-23)
+- improve: download PostHog only after cookies are accepted (#39) — [500de2b](https://github.com/devsuoa/devs-core/commit/500de2b) (2026-12-23)
+- improve: load each page's code only when it is opened (#38) — [a2b4039](https://github.com/devsuoa/devs-core/commit/a2b4039) (2026-12-23)
+- improve: share repeated website code, about 900 fewer lines (#37) — [6830da8](https://github.com/devsuoa/devs-core/commit/6830da8) (2026-12-23)
+- improve: split the four largest website files into smaller parts (#36) — [b3cc1ea](https://github.com/devsuoa/devs-core/commit/b3cc1ea) (2026-12-23)
+- fix: only the browser that started a card checkout can replace it (#35) — [86e5737](https://github.com/devsuoa/devs-core/commit/86e5737) (2026-12-23)
+- chore: bump the java-minor-and-patch group in /apps/api with 2 updates (#33) — [57b6234](https://github.com/devsuoa/devs-core/commit/57b6234) (2026-12-23)
+- chore: bump maven from 3.9-eclipse-temurin-25 to 3.10.2-eclipse-temurin-27 in /apps/api in the base-images group (#32) — [bf2242c](https://github.com/devsuoa/devs-core/commit/bf2242c) (2026-12-23)
+- chore: bump the actions group with 6 updates (#34) — [394d2c9](https://github.com/devsuoa/devs-core/commit/394d2c9) (2026-12-23)
+- fix: CSV formulas, a CSP, pinned images and actions, Dependabot (#31) — [a257d3e](https://github.com/devsuoa/devs-core/commit/a257d3e) (2026-12-23)
+- improve: redesign the About page (#30) — [649797d](https://github.com/devsuoa/devs-core/commit/649797d) (2026-12-23)
+- fix: group code uses, event checks, analytics consent and RSVP dialog (#29) — [bc6b04d](https://github.com/devsuoa/devs-core/commit/bc6b04d) (2026-12-19)
+- chore: skip the test Docker image on deploys (#28) — [a6a1864](https://github.com/devsuoa/devs-core/commit/a6a1864) (2026-12-18)
+- chore: deploy dev automatically when main changes (#27) — [c945cbc](https://github.com/devsuoa/devs-core/commit/c945cbc) (2026-12-18)
+- fix: let refunded people RSVP again and other audit fixes (#26) — [904b894](https://github.com/devsuoa/devs-core/commit/904b894) (2026-12-18)
+- fix: stop sending personal details to analytics (#25) — [9aadc74](https://github.com/devsuoa/devs-core/commit/9aadc74) (2026-12-18)
+- fix: update npm packages to clear all 76 dependabot alerts (#24) — [f45e4b8](https://github.com/devsuoa/devs-core/commit/f45e4b8) (2026-12-18)
+- fix: read the visitor's IP behind Firebase Hosting (DV-176) (#23) — [974d806](https://github.com/devsuoa/devs-core/commit/974d806) (2026-12-18)
+- feat: group codes, backend security fixes and Manage Events tabs (#22) — [85fde3a](https://github.com/devsuoa/devs-core/commit/85fde3a) (2026-12-17)
+- feat: rebuild events page and RSVP popup (DV-161) (#21) — [1772ddd](https://github.com/devsuoa/devs-core/commit/1772ddd) (2026-12-15)
+- doc: update docs for the route rebuilds (#20) — [16210c5](https://github.com/devsuoa/devs-core/commit/16210c5) (2026-12-12)
+- feat: rebuild task tracker and tasks API (DV-171) (#16) — [b1c4bb3](https://github.com/devsuoa/devs-core/commit/b1c4bb3) (2026-12-12)
+- feat: rebuild event attendees page and admin RSVP API (DV-169) (#14) — [f5d9bc2](https://github.com/devsuoa/devs-core/commit/f5d9bc2) (2026-12-12)
+- feat: rebuild event to-do page and todos API (DV-170) (#15) — [97585f6](https://github.com/devsuoa/devs-core/commit/97585f6) (2026-12-12)
+- feat: rebuild admin dashboard and member list (DV-173) (#17) — [a7fa495](https://github.com/devsuoa/devs-core/commit/a7fa495) (2026-12-12)
+- feat: rebuild small routes (DV-174) (#18) — [edc99f9](https://github.com/devsuoa/devs-core/commit/edc99f9) (2026-12-12)
+- feat: rebuild manage events page and admin events API (DV-168) (#13) — [5a8271e](https://github.com/devsuoa/devs-core/commit/5a8271e) (2026-12-12)
+- feat: rebuild home and landing pages (DV-167) (#12) — [e450059](https://github.com/devsuoa/devs-core/commit/e450059) (2026-12-12)
+- feat: rebuild about page (DV-165) (#11) — [db70c86](https://github.com/devsuoa/devs-core/commit/db70c86) (2026-12-12)
+- feat: rebuild team page (DV-164) (#10) — [65cbac1](https://github.com/devsuoa/devs-core/commit/65cbac1) (2026-12-12)
+- chore: rebuild the dependency graph on main (#19) — [48d9206](https://github.com/devsuoa/devs-core/commit/48d9206) (2026-12-12)
+- feat: rebuild links and manage links pages (DV-163) (#9) — [c8c918f](https://github.com/devsuoa/devs-core/commit/c8c918f) (2026-12-12)
+- feat: rebuild join page and members API (DV-162) — [4845354](https://github.com/devsuoa/devs-core/commit/4845354) (2026-12-12)
+- chore: add vitest for website tests (#7) — [0a78acb](https://github.com/devsuoa/devs-core/commit/0a78acb) (2026-12-12)
+- feat: rebuild marketing request on the Java API (DV-172) (#6) — [ec7c278](https://github.com/devsuoa/devs-core/commit/ec7c278) (2026-12-06)
 
 ## November 2026
 

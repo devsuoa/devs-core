@@ -1,53 +1,32 @@
-# Home
+# DEVS Knowledge Base
 
-Welcome to the Knowledge Base (KB) for the DEVS website and its Java API.
-This is to help understand components and guidelines to ensure everyone is on the same page.
+Docs for the DEVS website and its Java API. New here? Start with [Project Setup](setup.md), then the [Repository overview](repository_overview.md).
 
-> **AI documentation notice:** Some KB material (including repository-wide docs) was **generated or assisted by AI** and **may contain errors**. Always verify against the codebase. Full wording: [Documentation disclaimer](disclaimer.md).
+Some of these docs were written with AI help. If something here doesn't match the code, the code is right; please fix the doc.
 
-# Contents
+## Start here
 
-### Repository
+- [Project Setup](setup.md): get it running on your computer
+- [Repository overview](repository_overview.md): what's where, and every page
+- [Commits, Branches and PRs](commit_guidelines.md)
+- [Design Guidelines](universal_design_guidelines.md)
 
-- [Repository overview](repository_overview.md)
-- [Changelog](CHANGELOG.md)
-- [Events & RSVP](events_and_rsvp.md)
-- [Documentation disclaimer](disclaimer.md)
+## Building things
 
-### Guidelines
-
-- [Commit & Branching Guidelines](commit_guidelines.md)
-- [Universal Design Guidelines](universal_design_guidelines.md)
-- [Setup Guidelines](setup.md)
+- [Components](components.md): shared UI to reuse
+- [Feature Flags and the 404 page](feature_flags.md)
 - [Database Migrations](database_migrations.md)
-- [DEVS API](../apps/api/README.md)
-- [Feature Flags](feature_flags.md)
+- [The API](../apps/api/README.md)
+- [Analytics](analytics.md)
 
-### Components
+## Features
 
-- [Cookie Disclaimer Component](cookiesDisclaimer.md)
-- [Events Card Component](eventsCard.md)
-- [Footer Component](footer.md)
-- [Generic RSVP Dialog Component](genericRSVPDialog.md)
-- [Header Component](header.md)
-- [Member Icon Component](memberIcon.md)
-- [Page Title Component](pagetitle.md)
-- [Pagination Component](pagination.md)
-- [Pixelated Button Component](pixelatedButton.md)
-- [Site Toast Component](siteToast.md)
-- [Social Links Component](socialLinks.md)
-- [Sponsor Card Component](sponsorCard.md)
-- [Sponsor Form Component](sponsorForm.md)
-- [Sponsor Item Component](sponsorItem.md)
-- [Task Tracker UI Components](task_tracker_components.md)
-
-### Pages
-
-- [Auth](auth.md)
+- [Events & RSVP](events_and_rsvp.md)
+- [Auth](auth.md): exec logins
 - [Links](links.md)
 - [Marketing Portal](marketingPortal.md)
-- [Page Not Found](pageNotFound.md)
+- [Task Tracker](task_tracker.md)
 
-### Other
+## History
 
-- [Analytics](analytics.md)
+- [Changelog](CHANGELOG.md)
