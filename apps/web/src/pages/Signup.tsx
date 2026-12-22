@@ -15,7 +15,7 @@ import { DegreeOrMajor } from "../lib/degreeData";
 
 import { SocialLinks } from "../components/SocialLinks";
 import { showSiteToast } from "../components/SiteToast";
-import { posthog } from "../lib/posthog";
+import { capture } from "../lib/posthog";
 import { emailStatus, filled } from "../lib/analyticsPrivacy";
 import { submitSignupForm } from "../lib/signupController";
 import { getMemberFlow, setSignupComplete } from "../lib/eventRsvpMemberFlowStorage";
@@ -201,17 +201,15 @@ const Signup: React.FC = () => {
         !studentId ||
         formattedDegrees.length === 0
       ) {
-        if (posthog && posthog.capture) {
-          posthog.capture("signup_failed", {
-            reason: "Incorrect User Input",
-            gender: filled(selectedGender),
-            university: filled(selectedUniversity),
-            year: filled(selectedYear),
-            studentId: filled(studentId),
-            formattedDegreesLength: formattedDegrees.length,
-            email: emailStatus(email),
-          });
-        }
+        capture("signup_failed", {
+          reason: "Incorrect User Input",
+          gender: filled(selectedGender),
+          university: filled(selectedUniversity),
+          year: filled(selectedYear),
+          studentId: filled(studentId),
+          formattedDegreesLength: formattedDegrees.length,
+          email: emailStatus(email),
+        });
         if (!selectedGender) showSiteToast("Please select a gender", { variant: "error" });
         else if (!selectedUniversity)
           showSiteToast("Please select a university", { variant: "error" });
@@ -247,15 +245,13 @@ const Signup: React.FC = () => {
       setLogin(true);
     } catch (error) {
       const duplicate = error instanceof ApiError && error.code === "already_member";
-      if (posthog && posthog.capture) {
-        posthog.capture("signup_failed", {
-          reason: duplicate ? "Duplicate Signup" : "Unknown Error",
-          email: emailStatus(email),
-          studentId: filled(studentId),
-          invalidFields: error instanceof ApiError ? Object.keys(error.fields ?? {}) : [],
-          ...(duplicate ? {} : { error: error instanceof Error ? error.message : String(error) }),
-        });
-      }
+      capture("signup_failed", {
+        reason: duplicate ? "Duplicate Signup" : "Unknown Error",
+        email: emailStatus(email),
+        studentId: filled(studentId),
+        invalidFields: error instanceof ApiError ? Object.keys(error.fields ?? {}) : [],
+        ...(duplicate ? {} : { error: error instanceof Error ? error.message : String(error) }),
+      });
       if (duplicate) {
         showSiteToast("You're already signed up!", { variant: "error" });
       } else {

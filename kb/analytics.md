@@ -54,7 +54,7 @@ VITE_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
 
 ### 1. Initialization
 
-The PostHog client is initialized in `src/lib/posthog.ts` when the application starts:
+`src/lib/posthog.ts` downloads and starts PostHog only after the visitor clicks Accept (or on later visits once they have). Visitors who decline or never choose don't download it at all. For visitors who accepted before, the loading screen stays up until PostHog runs (at most 2 seconds more), so their first clicks are tracked:
 
 - Reads environment variables (`VITE_PUBLIC_POSTHOG_KEY` and `VITE_PUBLIC_POSTHOG_HOST`)
 - Automatically adds `https://` protocol if not provided
@@ -130,19 +130,19 @@ PostHog automatically tracks:
 
 ## Custom Event Tracking
 
-You can track custom events throughout the application by importing the PostHog instance:
+Track custom events with `capture`, which does nothing until analytics is running (`getAnalytics()` returns the PostHog instance, or `null` before Accept):
 
 ```typescript
-import { posthog } from "./lib/posthog";
+import { capture } from "./lib/posthog";
 
 // Track a custom event
-posthog.capture("button_clicked", {
+capture("button_clicked", {
   button_name: "Marketing Portal",
   page: "/admin/dashboard",
 });
 
 // Track with user properties
-posthog.capture("form_submitted", {
+capture("form_submitted", {
   form_type: "marketing_request",
   post_type: "event",
 });

@@ -1,4 +1,4 @@
-import { posthog } from "./posthog";
+import { getAnalytics, startAnalytics } from "./posthog";
 
 const COOKIE_CONSENT_KEY = "cookieConsent";
 
@@ -16,17 +16,18 @@ export function getCookieConsent(): CookieConsentStatus {
 }
 
 /**
- * Accept cookies: persist consent and opt in to PostHog data collection.
+ * Accept cookies: persist consent, then download and start PostHog.
  */
-export function acceptCookies(): void {
+export function acceptCookies(): Promise<void> {
   localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
-  posthog.opt_in_capturing();
+  return startAnalytics();
 }
 
 /**
- * Decline cookies: persist consent and opt out of PostHog data collection.
+ * Decline cookies: persist consent. PostHog never loads; if it already runs, it stops and deletes
+ * what it stored.
  */
 export function declineCookies(): void {
   localStorage.setItem(COOKIE_CONSENT_KEY, "declined");
-  posthog.opt_out_capturing();
+  getAnalytics()?.opt_out_capturing();
 }

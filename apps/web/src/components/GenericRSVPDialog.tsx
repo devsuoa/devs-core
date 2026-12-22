@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { posthog } from "../lib/posthog";
+import { capture } from "../lib/posthog";
 import { emailStatus, filled } from "../lib/analyticsPrivacy";
 import { createPortal } from "react-dom";
 import {
@@ -256,18 +256,15 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
       }
 
       const reason = failureReason(err);
-
-      if (posthog && posthog.capture) {
-        posthog.capture("rsvp_failed", {
-          error: err instanceof Error ? err.message : String(err),
-          reason,
-          invalidFields: err instanceof ApiError ? Object.keys(err.fields ?? {}) : [],
-          leaderEmail: emailStatus(leaderEmail),
-          groupEmails: groupEmails.map(emailStatus),
-          dietaryRequirements: filled(dietaryRequirements),
-          answers: Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, filled(a)])),
-        });
-      }
+      capture("rsvp_failed", {
+        error: err instanceof Error ? err.message : String(err),
+        reason,
+        invalidFields: err instanceof ApiError ? Object.keys(err.fields ?? {}) : [],
+        leaderEmail: emailStatus(leaderEmail),
+        groupEmails: groupEmails.map(emailStatus),
+        dietaryRequirements: filled(dietaryRequirements),
+        answers: Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, filled(a)])),
+      });
 
       setError(failureMessage(reason, err));
     }

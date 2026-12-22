@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import { capture } from "../lib/posthog";
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { useActiveLinks, getFaviconUrl, Link } from "../lib/linksController";
@@ -63,7 +63,7 @@ const LinkCard: React.FC<{ link: Link; position: number }> = ({ link, position }
     target="_blank"
     rel="noopener noreferrer"
     onClick={() => {
-      posthog.capture(
+      capture(
         "link_clicked",
         {
           link_id: link.id,

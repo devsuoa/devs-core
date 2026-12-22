@@ -13,7 +13,7 @@ const CookieDisclaimer = () => {
   }, []);
 
   const handleAccept = () => {
-    acceptCookies();
+    void acceptCookies();
     setIsVisible(false);
   };
 
