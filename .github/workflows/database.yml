@@ -30,7 +30,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -67,7 +67,7 @@ jobs:
       FLYWAY_USER: ${{ secrets.FLYWAY_USER }}
       FLYWAY_PASSWORD: ${{ secrets.FLYWAY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Migrate
         run: |
@@ -91,7 +91,7 @@ jobs:
       FLYWAY_USER: ${{ secrets.FLYWAY_USER }}
       FLYWAY_PASSWORD: ${{ secrets.FLYWAY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Check production has been baselined
         run: |

@@ -1,0 +1,25 @@
+# Dependabot opens a PR when something pinned here has a newer version. The API's base images
+# (apps/api/Dockerfile) and the workflows' actions are pinned to exact digests and commits so nothing
+# changes without review; this keeps those pins from going stale and missing security fixes.
+# Each group comes as one PR a week. Titles start "chore:" to match the commit guidelines.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]
