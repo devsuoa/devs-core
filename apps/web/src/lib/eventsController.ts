@@ -50,25 +50,43 @@ export const formatEventDate = (dateStr: string) => {
   return `${weekday} ${day}${suffix} ${month}`;
 };
 
+// Kept while the tab is open, so going back to /events doesn't fetch again. Reloading the page
+// always fetches fresh events.
+const CACHE_MS = 5 * 60 * 1000;
+let cache: { at: number; request: Promise<PublicEvent[]>; data?: PublicEvent[] } | null = null;
+
+const cachedEvents = () => (cache && Date.now() - cache.at < CACHE_MS ? cache : null);
+
+function loadEvents(): Promise<PublicEvent[]> {
+  const fresh = cachedEvents();
+  if (fresh) return fresh.request;
+  const entry: NonNullable<typeof cache> = {
+    at: Date.now(),
+    request: api<PublicEvent[]>("/api/events"),
+  };
+  entry.request.then(
+    (data) => (entry.data = data),
+    // A failed load isn't kept: the next visit tries again.
+    () => cache === entry && (cache = null),
+  );
+  cache = entry;
+  return entry.request;
+}
+
 export const useEvents = () => {
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState<PublicEvent[]>(() => cachedEvents()?.data ?? []);
+  const [loading, setLoading] = useState(() => !cachedEvents()?.data);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchEvents = async () => {
-      setLoading(true);
-      try {
-        const data = await api<PublicEvent[]>("/api/events");
-        setEvents(data);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't load events.");
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    loadEvents()
+      .then((data) => active && setEvents(data))
+      .catch((e) => active && setError(e instanceof Error ? e.message : "Couldn't load events."))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
     };
-
-    fetchEvents();
   }, []);
 
   const todayUTC = new Date();
