@@ -1,0 +1,38 @@
+# Dependabot opens a PR when something listed here has a newer version: the API's base images
+# (apps/api/Dockerfile, pinned by digest), the Java API's libraries (apps/api/pom.xml) and the
+# workflows' actions (pinned to commits). Nothing changes without review, and the pins don't go stale
+# and miss security fixes. Each group comes as one PR a week. Titles start "chore:" to match the
+# commit guidelines.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  # The Java API's libraries, including the Spring Boot parent, which sets the versions of most of the
+  # rest (Tomcat, Jackson, Spring Security). Minor and patch updates come as one PR; major ones alone.
+  - package-ecosystem: maven
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      java-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]

@@ -10,21 +10,6 @@
       href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Press+Start+2P&family=Rethink+Sans:ital,wght@0,400..800;1,400..800&family=Silkscreen:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script src="https://kit.fontawesome.com/76a2b567c8.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.26/dist/lenis.css" />
-    <script src="https://unpkg.com/lenis@1.3.26/dist/lenis.min.js"></script>
-    <script>
-      new Lenis({
-        autoRaf: true,
-        autoToggle: true,
-        anchors: true,
-        allowNestedScroll: true,
-        naiveDimensions: true,
-        stopInertiaOnNavigate: true,
-        lerp: 0.15,
-        wheelMultiplier: 1.2,
-      });
-    </script>
     <title>Developers Society</title>
     <style>
       #boot-loader {
@@ -106,30 +91,7 @@
       </div>
       <p class="boot-loader__label">Loading</p>
     </div>
-    <script>
-      (function () {
-        var loader = document.getElementById("boot-loader");
-        if (!loader) return;
-        var hidden = false;
-        function hideLoader() {
-          if (hidden) return;
-          hidden = true;
-          loader.classList.add("boot-loader--ready");
-          setTimeout(function () {
-            loader.classList.add("boot-loader--hidden");
-            loader.addEventListener(
-              "transitionend",
-              function () {
-                loader.remove();
-              },
-              { once: true },
-            );
-          }, 250);
-        }
-        window.addEventListener("app-ready", hideLoader, { once: true });
-        setTimeout(hideLoader, 8000);
-      })();
-    </script>
+    <script src="/boot-loader.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
