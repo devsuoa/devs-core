@@ -5,6 +5,7 @@ import { fetchMe } from "../../lib/api";
 import Header from "../../components/Header";
 import { PageTitle } from "../../components/PageTitle";
 import Footer from "../../components/Footer";
+import { PageMessage } from "../../components/PageMessage";
 
 /** Every admin page. Keep in step with the /admin routes in App.tsx. */
 const ADMIN_PAGES = [
@@ -33,16 +34,7 @@ const AdminDashboard: React.FC = () => {
   }, [authorized]);
 
   if (loading) {
-    return (
-      <>
-        <Header />
-        <PageTitle title="Admin Dashboard" className="mt-[5vh]" />
-        <div className="flex items-center justify-center h-[80vh]">
-          <p className="font-pixelify text-white">Loading...</p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage title="Admin Dashboard">Loading...</PageMessage>;
   }
 
   if (!authorized) {

@@ -102,7 +102,7 @@ Admins pick an event to open its planning panel. **Data:** `src/lib/eventTodoCon
 
 ## Pagination and scale
 
-The public events page may use the shared **[Pagination](pagination.md)** component for long lists. Admin tables may use similar patterns or MUI tables—check the page implementation for the current approach.
+Upcoming and past events are each an **`EventSection`** (`src/components/EventSection.tsx`): a paged card grid with the shared **[Pagination](pagination.md)** component, swipe paging on touch screens and a tag filter on desktop. The public events page and the admin event to-do page both use it. Admin tables may use other patterns—check the page implementation.
 
 ## Security considerations
 
@@ -114,7 +114,7 @@ The public events page may use the shared **[Pagination](pagination.md)** compon
 
 | Area                                  | Primary files                                                                                                                                                     |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public list                           | `src/pages/Events.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`                                                                            |
+| Public list                           | `src/pages/Events.tsx`, `src/components/EventSection.tsx`, `src/lib/eventsController.ts`, `src/components/EventsCard.tsx`                                         |
 | RSVP member flow (storage)            | `src/lib/eventRsvpMemberFlowStorage.ts`                                                                                                                           |
 | Join (prefill / post-signup redirect) | `src/pages/Signup.tsx`                                                                                                                                            |
 | RSVP UI                               | `src/components/GenericRSVPDialog.tsx`, with its parts in `src/components/rsvp/` (payment, sign-up, questions)                                                    |

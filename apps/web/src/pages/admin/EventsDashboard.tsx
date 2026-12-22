@@ -14,6 +14,7 @@ import {
   fetchPaymentProofUrl,
   AttendeeRow,
 } from "../../lib/eventsDashboardController";
+import { PageMessage } from "../../components/PageMessage";
 
 /** Shows a bank transfer screenshot. The image is an object URL, freed when this closes. */
 const ProofViewer: React.FC<{ attendee: AttendeeRow; onClose: () => void }> = ({
@@ -163,15 +164,7 @@ const EventsDashboard: React.FC = () => {
   }, [grouped, query]);
 
   if (authLoading || (authorized && loading)) {
-    return (
-      <>
-        <Header />
-        <div className="flex justify-center mt-[20vh] min-h-[80vh]">
-          <p className="font-pixelify text-white">Loading...</p>
-        </div>
-        <Footer />
-      </>
-    );
+    return <PageMessage>Loading...</PageMessage>;
   }
 
   if (!authorized) return null;

@@ -1,4 +1,5 @@
 import React from "react";
+import { PixelOption } from "./PixelOption";
 import { DegreeOrMajor, fetchMajorsForDegree } from "../../lib/degreeData";
 import {
   GENDER_OPTIONS,
@@ -37,32 +38,10 @@ const SignupOption: React.FC<{
   onChange: () => void;
   disabled?: boolean;
   label: string;
-}> = ({ name, checked, onChange, disabled, label }) => (
-  <label
-    className={`font-rethink text-xs tracking-wide flex items-center gap-2 rounded-md border-2 px-3 py-2 transition cursor-pointer ${
-      checked
-        ? "border-white bg-white/12 text-white"
-        : "border-white/40 bg-transparent text-white/85 hover:border-white/70"
-    } ${disabled ? "pointer-events-none opacity-60" : ""}`}
-  >
-    <input
-      type="radio"
-      name={name}
-      checked={checked}
-      onChange={onChange}
-      disabled={disabled}
-      className="sr-only"
-    />
-    <span
-      aria-hidden="true"
-      className={`inline-flex h-4 w-4 items-center justify-center border-2 rounded-full ${
-        checked ? "border-white bg-white text-black" : "border-white/60 bg-transparent"
-      }`}
-    >
-      {checked ? "•" : ""}
-    </span>
-    <span>{label}</span>
-  </label>
+}> = ({ label, ...props }) => (
+  <PixelOption small {...props}>
+    {label}
+  </PixelOption>
 );
 
 /** Sign-up details for an RSVP email that isn't a member yet. Checked by validateSignupValues. */

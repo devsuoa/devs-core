@@ -72,9 +72,8 @@ const FIELD_LABELS: Record<string, string> = {
   preWrittenCaptions: "Pre written captions",
 };
 
-export interface MarketingFormState {
+export interface MarketingForm {
   postType: "event" | "sponsorship" | "";
-  showDialog: boolean;
   // Event fields
   eventName: string;
   eventDate: string;
@@ -93,81 +92,60 @@ export interface MarketingFormState {
   preWrittenCaptions: string;
 }
 
-export interface MarketingFormSetters {
-  setPostType: (value: "event" | "sponsorship" | "") => void;
-  setShowDialog: (value: boolean) => void;
-  setEventName: (value: string) => void;
-  setEventDate: (value: string) => void;
-  setEventStartTime: (value: string) => void;
-  setEventEndTime: (value: string) => void;
-  setEventLocation: (value: string) => void;
-  setEventDescription: (value: string) => void;
-  setSponsorName: (value: string) => void;
-  setSponsorshipPostDate: (value: string) => void;
-  setSponsorshipEventName: (value: string) => void;
-  setSponsorshipLinks: (value: string) => void;
-  setSponsorshipDescription: (value: string) => void;
-  setMarketingDescription: (value: string) => void;
-  setPreWrittenCaptions: (value: string) => void;
-}
+export const EMPTY_MARKETING_FORM: MarketingForm = {
+  postType: "",
+  eventName: "",
+  eventDate: "",
+  eventStartTime: "",
+  eventEndTime: "",
+  eventLocation: "",
+  eventDescription: "",
+  sponsorName: "",
+  sponsorshipPostDate: "",
+  sponsorshipEventName: "",
+  sponsorshipLinks: "",
+  sponsorshipDescription: "",
+  marketingDescription: "",
+  preWrittenCaptions: "",
+};
 
-export function buildMarketingRequestBody(state: MarketingFormState): MarketingRequestBody | null {
-  if (!state.postType) return null;
+export function buildMarketingRequestBody(form: MarketingForm): MarketingRequestBody | null {
+  if (!form.postType) return null;
   return {
-    post_type: state.postType,
-    ...(state.postType === "event" && {
-      event_name: state.eventName,
-      event_date: state.eventDate,
-      event_time: `${formatTime(state.eventStartTime)} - ${formatTime(state.eventEndTime)}`,
-      event_location: state.eventLocation,
-      event_description: state.eventDescription,
+    post_type: form.postType,
+    ...(form.postType === "event" && {
+      event_name: form.eventName,
+      event_date: form.eventDate,
+      event_time: `${formatTime(form.eventStartTime)} - ${formatTime(form.eventEndTime)}`,
+      event_location: form.eventLocation,
+      event_description: form.eventDescription,
     }),
-    ...(state.postType === "sponsorship" && {
-      sponsor_name: state.sponsorName,
-      sponsorship_post_date: state.sponsorshipPostDate,
-      sponsorship_event_name: state.sponsorshipEventName,
-      sponsorship_links: state.sponsorshipLinks,
-      sponsorship_description: state.sponsorshipDescription,
+    ...(form.postType === "sponsorship" && {
+      sponsor_name: form.sponsorName,
+      sponsorship_post_date: form.sponsorshipPostDate,
+      sponsorship_event_name: form.sponsorshipEventName,
+      sponsorship_links: form.sponsorshipLinks,
+      sponsorship_description: form.sponsorshipDescription,
     }),
-    marketing_description: state.marketingDescription,
-    pre_written_captions: state.preWrittenCaptions,
+    marketing_description: form.marketingDescription,
+    pre_written_captions: form.preWrittenCaptions,
   };
 }
 
-function clearMarketingForm(setters: MarketingFormSetters) {
-  setters.setPostType("");
-  setters.setEventName("");
-  setters.setEventDate("");
-  setters.setEventStartTime("");
-  setters.setEventEndTime("");
-  setters.setEventLocation("");
-  setters.setEventDescription("");
-  setters.setSponsorName("");
-  setters.setSponsorshipPostDate("");
-  setters.setSponsorshipEventName("");
-  setters.setSponsorshipLinks("");
-  setters.setSponsorshipDescription("");
-  setters.setMarketingDescription("");
-  setters.setPreWrittenCaptions("");
-}
-
-export async function handleMarketingSubmit(
-  e: React.FormEvent,
-  state: MarketingFormState,
-  setters: MarketingFormSetters,
+/** Sends the request. Returns whether it was saved; on failure shows why and keeps the form. */
+export async function submitMarketingRequest(
+  form: MarketingForm,
   onUnauthorized: () => void,
-) {
-  e.preventDefault();
-
-  if (state.postType === "event" && state.eventEndTime <= state.eventStartTime) {
+): Promise<boolean> {
+  if (form.postType === "event" && form.eventEndTime <= form.eventStartTime) {
     showSiteToast("The end time must be after the start time.", { variant: "error" });
-    return;
+    return false;
   }
 
-  const body = buildMarketingRequestBody(state);
+  const body = buildMarketingRequestBody(form);
   if (!body) {
     showSiteToast("Choose a post type first.", { variant: "error" });
-    return;
+    return false;
   }
 
   try {
@@ -175,15 +153,14 @@ export async function handleMarketingSubmit(
       method: "POST",
       body,
     });
+    return true;
   } catch (error) {
     // Keep everything the user typed so they can try again.
     if (error instanceof ApiError && error.status >= 500) {
       // The API is down or broke (the dev proxy also answers 500 when the API isn't running).
       showSiteToast(
         "Something went wrong on our side. Your answers are still here, so try again in a minute.",
-        {
-          variant: "error",
-        },
+        { variant: "error" },
       );
     } else if (error instanceof ApiError) {
       const badFields = Object.keys(error.fields ?? {}).map((f) => FIELD_LABELS[f] ?? f);
@@ -196,44 +173,21 @@ export async function handleMarketingSubmit(
         variant: "error",
       });
     }
-    return;
+    return false;
   }
-
-  setters.setShowDialog(true);
-  clearMarketingForm(setters);
-}
-
-export function closeMarketingDialog(setShowDialog: (value: boolean) => void) {
-  setShowDialog(false);
 }
 
 export function useMarketingPortal() {
   const navigate = useNavigate();
-  const [postType, setPostType] = useState<"event" | "sponsorship" | "">("");
+  const [form, setForm] = useState<MarketingForm>(EMPTY_MARKETING_FORM);
   const [showDialog, setShowDialog] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // State only updates on the next render, so quick repeat clicks would all see `false`.
   // The ref changes at once, so only the first click sends.
   const submittingRef = useRef(false);
 
-  // Event fields
-  const [eventName, setEventName] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [eventStartTime, setEventStartTime] = useState("");
-  const [eventEndTime, setEventEndTime] = useState("");
-  const [eventLocation, setEventLocation] = useState("");
-  const [eventDescription, setEventDescription] = useState("");
-
-  // Sponsorship fields
-  const [sponsorName, setSponsorName] = useState("");
-  const [sponsorshipPostDate, setSponsorshipPostDate] = useState("");
-  const [sponsorshipEventName, setSponsorshipEventName] = useState("");
-  const [sponsorshipLinks, setSponsorshipLinks] = useState("");
-  const [sponsorshipDescription, setSponsorshipDescription] = useState("");
-
-  // Common fields
-  const [marketingDescription, setMarketingDescription] = useState("");
-  const [preWrittenCaptions, setPreWrittenCaptions] = useState("");
+  const setField = <K extends keyof MarketingForm>(name: K, value: MarketingForm[K]) =>
+    setForm((prev) => ({ ...prev, [name]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); // also for ignored repeat clicks, or the browser would reload the page
@@ -241,52 +195,14 @@ export function useMarketingPortal() {
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await handleMarketingSubmit(
-        e,
-        {
-          postType,
-          eventName,
-          eventDate,
-          eventStartTime,
-          eventEndTime,
-          eventLocation,
-          eventDescription,
-          sponsorName,
-          sponsorshipPostDate,
-          sponsorshipEventName,
-          sponsorshipLinks,
-          sponsorshipDescription,
-          marketingDescription,
-          preWrittenCaptions,
-          showDialog,
-        },
-        {
-          setPostType,
-          setShowDialog,
-          setEventName,
-          setEventDate,
-          setEventStartTime,
-          setEventEndTime,
-          setEventLocation,
-          setEventDescription,
-          setSponsorName,
-          setSponsorshipPostDate,
-          setSponsorshipEventName,
-          setSponsorshipLinks,
-          setSponsorshipDescription,
-          setMarketingDescription,
-          setPreWrittenCaptions,
-        },
-        () => navigate("/admin/login"),
-      );
+      if (await submitMarketingRequest(form, () => navigate("/admin/login"))) {
+        setShowDialog(true);
+        setForm(EMPTY_MARKETING_FORM);
+      }
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
     }
-  };
-
-  const closeDialog = () => {
-    closeMarketingDialog(setShowDialog);
   };
 
   useEffect(() => {
@@ -300,37 +216,11 @@ export function useMarketingPortal() {
   }, [showDialog]);
 
   return {
-    postType,
+    form,
+    setField,
     showDialog,
-    eventName,
-    eventDate,
-    eventStartTime,
-    eventEndTime,
-    eventLocation,
-    eventDescription,
-    sponsorName,
-    sponsorshipPostDate,
-    sponsorshipEventName,
-    sponsorshipLinks,
-    sponsorshipDescription,
-    marketingDescription,
-    preWrittenCaptions,
-    setPostType,
-    setEventName,
-    setEventDate,
-    setEventStartTime,
-    setEventEndTime,
-    setEventLocation,
-    setEventDescription,
-    setSponsorName,
-    setSponsorshipPostDate,
-    setSponsorshipEventName,
-    setSponsorshipLinks,
-    setSponsorshipDescription,
-    setMarketingDescription,
-    setPreWrittenCaptions,
+    closeDialog: () => setShowDialog(false),
     handleSubmit,
-    closeDialog,
     isSubmitting,
   };
 }

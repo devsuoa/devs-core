@@ -23,7 +23,6 @@ Website, as declared in `apps/web/package.json`:
 - **Framer Motion**, **GSAP** – motion and animation
 - **@dnd-kit** – drag-and-drop (e.g. task UI)
 - **react-toastify** – toast notifications; branded messages use **[Site toast](siteToast.md)** (`SiteToast.tsx`)
-- **react-paginate** – pagination primitives (see also the custom [Pagination](pagination.md) component)
 - **recharts** – charts where used
 - **posthog-js** – product analytics (optional; gated by env and cookie consent)
 - **resend** – present as a dependency but unused; email is sent by the API (see [Email](#email))
@@ -207,7 +206,7 @@ PostHog is initialised in `src/lib/posthog.ts` with **`VITE_PUBLIC_POSTHOG_KEY`*
 
 ## Marketing portal
 
-`handleMarketingSubmit` in `src/lib/marketingPortalController.ts` sends the form to the Java API (`POST /api/admin/marketing-requests`), which saves it in **`marketing_requests`** and adds a task for the marketing team. See [Marketing Portal](marketingPortal.md).
+`submitMarketingRequest` in `src/lib/marketingPortalController.ts` sends the form to the Java API (`POST /api/admin/marketing-requests`), which saves it in **`marketing_requests`** and adds a task for the marketing team. See [Marketing Portal](marketingPortal.md).
 
 ## Build, preview, deploy
 
