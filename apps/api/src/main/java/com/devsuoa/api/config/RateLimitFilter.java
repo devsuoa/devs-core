@@ -18,7 +18,7 @@ import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Caps how often one IP can call the public write endpoints (sign up, RSVP, contact form),
+ * Caps how often one IP can call the public POST endpoints (sign up, RSVP, contact form, Wrapped),
  * which is what bots and enumeration scripts hammer. Counts reset every minute.
  *
  * <p>This is per instance and in memory. That is enough for one API instance; run it behind
@@ -43,6 +43,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         boolean publicWrite = path.equals("/api/members")
                 || path.equals("/api/contact")
+                || path.equals("/api/wrapped")
                 || (path.startsWith("/api/events/") && path.contains("/rsvps"));
         return !publicWrite;
     }
