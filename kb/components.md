@@ -171,7 +171,7 @@ Hide any icon with `instagram={false}`, `facebook={false}` or `linkedin={false}`
 
 The form on the Sponsors and Contact pages. `formType` is `"sponsor"` (the default) or `"contact"`, which changes the labels and the email.
 
-It sends to `contact@devsuoa.com` through the Supabase `send-email` function (`lib/emailController.ts`). It shows a toast when sent or if it fails.
+It posts to `/api/contact`. The API emails the team's address only (`contact@devsuoa.com`), as plain text, through PostHog. It shows a toast when sent or if it fails.
 
 ## Other
 

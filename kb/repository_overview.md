@@ -7,9 +7,9 @@ A map of the repo: what's where, how the pieces talk to each other, and every pa
 - **Website** (`apps/web`): React, TypeScript, Tailwind and Vite. It's served by Firebase Hosting.
 - **API** (`apps/api`): Java and Spring Boot, on Google Cloud Run. It's the only thing that reads or writes the database. Firebase sends every `/api/**` request to it.
 - **Database:** Postgres on Supabase. Changes are SQL files in `db/migrations` ([Database Migrations](database_migrations.md)).
-- **Supabase** also handles exec logins ([Auth](auth.md)), stores uploaded files (through the API) and sends the contact and sponsor emails (the `send-email` function).
+- **Supabase** also handles exec logins ([Auth](auth.md)), and stores uploaded files (through the API).
 - **Stripe** takes card payments ([Events & RSVP](events_and_rsvp.md)).
-- **PostHog** records analytics, only after a visitor accepts cookies ([Analytics](analytics.md)).
+- **PostHog** records analytics, only after a visitor accepts cookies ([Analytics](analytics.md)). The API also sends email through it, e.g. the contact and sponsor forms.
 
 Every merge to `main` runs the tests, then updates the dev database, the API and the website on [dev.devsuoa.org](https://dev.devsuoa.org) (`.github/workflows/deploy.yml`). It's the official, up-to-date site.
 
@@ -100,7 +100,6 @@ Each feature keeps its API calls and logic in one file. When you add to a featur
 | `taskTrackerController.ts`                                                            | Task board                                       |
 | `marketingPortalController.ts`                                                        | Marketing requests                               |
 | `auditLogController.ts`                                                               | Audit log                                        |
-| `emailController.ts`                                                                  | Contact and sponsor emails                       |
 | `posthog.ts`, `analyticsPrivacy.ts`, `cookieConsentController.ts`                     | Analytics and cookie consent                     |
 | `featureFlags.ts`, `pageNotFoundController.ts`                                        | Feature flags and the 404 page                   |
 | `useImagePicker.ts`, `useMediaQuery.ts`                                               | Shared hooks                                     |

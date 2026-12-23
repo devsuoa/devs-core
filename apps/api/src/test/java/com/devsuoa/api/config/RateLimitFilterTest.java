@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RateLimitFilterTest {
 
     private static DevsProperties limit(int perMinute) {
-        return new DevsProperties(null, null, null, null, null, null, new DevsProperties.RateLimit(perMinute));
+        return new DevsProperties(null, null, null, null, null, null, null, new DevsProperties.RateLimit(perMinute));
     }
 
     private static int post(RateLimitFilter filter, String rawUri) throws Exception {
@@ -30,6 +30,7 @@ class RateLimitFilterTest {
         assertThat(post(filter, "/api/%6dembers")).isEqualTo(429);
         assertThat(post(filter, "/api/members;x=1")).isEqualTo(429);
         assertThat(post(filter, "/api/%65vents/abc/rsvps")).isEqualTo(429);
+        assertThat(post(filter, "/api/%63ontact")).isEqualTo(429);
     }
 
     @Test
