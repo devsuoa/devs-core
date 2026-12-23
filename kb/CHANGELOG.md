@@ -6,6 +6,7 @@ What changed on `main`, newest first, grouped by month.
 
 ## December 2026
 
+- Moved DEVS Wrapped over from the old site: a year in review for each member at `/wrapped`. It now gets its numbers from the API, and cancelled RSVPs don't count. (DV-154)
 - The sponsor and contact forms now send through the API and PostHog, only to the team's address, as plain text and at most 50 a day. Before, anyone could use the old email function to send any email to anyone. (DV-182)
 - Removed the unused Resend package from the website and the unused email settings from the API. Site email moves to PostHog next. (DV-182)
 - Rewrote the docs: 30 files became 15, shorter and checked against the code. Added `AGENTS.md`, and every PR now adds a line to this changelog. (DV-181)
