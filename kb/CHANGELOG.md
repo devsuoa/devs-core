@@ -6,7 +6,7 @@ What changed on `main`, newest first, grouped by month.
 
 ## December 2026
 
-- The sponsor and contact forms now send through the API and PostHog, only to the team's address and as plain text. Before, anyone could use the old email function to send any email to anyone. (DV-182)
+- The sponsor and contact forms now send through the API and PostHog, only to the team's address, as plain text and at most 50 a day. Before, anyone could use the old email function to send any email to anyone. (DV-182)
 - Removed the unused Resend package from the website and the unused email settings from the API. Site email moves to PostHog next. (DV-182)
 - Rewrote the docs: 30 files became 15, shorter and checked against the code. Added `AGENTS.md`, and every PR now adds a line to this changelog. (DV-181)
 - doc: swap the README's dependency graph for a GitDiagram badge and stats (#41) — [bfbdcce](https://github.com/devsuoa/devs-core/commit/bfbdcce) (2026-12-23)
