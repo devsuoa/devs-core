@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Optiver's 2026 Trade-A-Thon",
+    "event_id": "3e769361-52a9-40ce-9aee-2a995fe4d324",
+    "tag": "Industry",
+    "attendees": null
+  },
+  {
+    "name": "DEVS x SESA Beginners Hackathon",
+    "event_id": "35b08489-c967-4f15-b7db-90f927af2d93",
+    "tag": "Competitions",
+    "attendees": 50
+  },
+  {
+    "name": "Optiver's Volatility Lab",
+    "event_id": "45c03a6c-296c-4dbd-8619-77b24876db47",
+    "tag": "Industry",
+    "attendees": null
+  },
+  {
+    "name": "IMC's 2026 Tech Race",
+    "event_id": "3e30035f-a3b4-4dc8-af5f-38b92452dedb",
+    "tag": "Industry",
+    "attendees": 30
+  },
+  {
+    "name": "SESA x DEVS CV Checking Workshop",
+    "event_id": "5c14e552-3439-4e8b-a3ab-eb6922e32e24",
+    "tag": "Industry",
+    "attendees": 30
+  },
+  {
+    "name": "DEVS x UACC x SAP Case Competition Workshop",
+    "event_id": "c246873c-3007-4275-8400-ab86ea8e45d7",
+    "tag": "Industry",
+    "attendees": 51
+  },
+  {
+    "name": "OPTIVER x DEVS x BESA Guess Quest",
+    "event_id": "16c6e987-bc3d-43af-a931-ff509ab4075c",
+    "tag": "Industry",
+    "attendees": null
+  },
+  {
+    "name": "UOACS X DEVS Hackathon",
+    "event_id": "ef46f7d0-30da-4cb9-bfd0-63c496a0bbb7",
+    "tag": "Competitions",
+    "attendees": 72
+  },
+  {
+    "name": "PARTLY X DEVS x WDCC Hackathon 2026",
+    "event_id": "bb6234a1-2f94-42ea-813e-7601c44fe214",
+    "tag": "Competitions",
+    "attendees": 40
+  },
+  {
+    "name": "SESA x DEVS Overseas Internship Workshop",
+    "event_id": "30b4b892-1e72-4a44-add0-5d0cff07e73f",
+    "tag": "Industry",
+    "attendees": 30
+  }
+]

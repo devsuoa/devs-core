@@ -74,7 +74,7 @@ Then connect through the session pooler as `api_app.<project ref>`.
 
 ## How a request is handled
 
-1. CORS, security headers, and a per-IP rate limit on public writes (sign up, RSVP, contact).
+1. CORS, security headers, and a per-IP rate limit on public writes (sign up, RSVP, contact, Wrapped).
 2. A bearer token, if sent, must be a Supabase user access token for this project: valid
    signature, issuer, audience `authenticated`, role `authenticated`, not expired.
 3. The caller's role is read from `public.profiles` on every request. Nothing in the token or
@@ -99,6 +99,7 @@ Then connect through the session pooler as `api_app.<project ref>`.
   an `rsvp` JSON part and a `proof` screenshot, saved to the private `event-payments` bucket.
 - `POST /api/events/{eventId}/rsvps/checkout`: RSVP to a paid event by card. Returns a Stripe
   `checkout_url`; the RSVP is saved when the webhook says it's paid.
+- `POST /api/wrapped`: a member's [DEVS Wrapped](../../kb/wrapped.md) by email, 404 if there's no such member
 - `POST /api/webhooks/stripe` (Stripe-signed)
 - `GET /api/files/public/{bucket}/**`: only with `STORAGE_MODE=local`, standing in for Supabase's
   public image links. Payment screenshots are never served here.

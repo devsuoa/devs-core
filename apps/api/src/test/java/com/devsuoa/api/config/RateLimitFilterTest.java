@@ -31,6 +31,7 @@ class RateLimitFilterTest {
         assertThat(post(filter, "/api/members;x=1")).isEqualTo(429);
         assertThat(post(filter, "/api/%65vents/abc/rsvps")).isEqualTo(429);
         assertThat(post(filter, "/api/%63ontact")).isEqualTo(429);
+        assertThat(post(filter, "/api/wrapped")).isEqualTo(429);
     }
 
     @Test
