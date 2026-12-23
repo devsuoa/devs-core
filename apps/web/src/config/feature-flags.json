@@ -66,5 +66,9 @@
   {
     "name": "cookie_consent_is_enabled",
     "value": true
+  },
+  {
+    "name": "wrapped_page_is_enabled",
+    "value": true
   }
 ]

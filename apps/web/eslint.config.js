@@ -31,6 +31,11 @@ export default defineConfig([
     files: ["*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
+  {
+    // The slides keep shared styles next to their components. Costs only a full reload while editing.
+    files: ["src/wrapped/**"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
   // Must stay last: turns off rules that would fight Prettier's formatting.
   prettier,
 ]);

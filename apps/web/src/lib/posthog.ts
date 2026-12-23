@@ -6,6 +6,9 @@ const posthogHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST || "";
 
 const COOKIE_CONSENT_KEY = "cookieConsent";
 
+/** Fired on `window` once PostHog is running, for events that shouldn't be lost if it starts late. */
+export const ANALYTICS_STARTED = "analytics-started";
+
 let client: PostHog | null = null;
 let starting: Promise<void> | null = null;
 
@@ -59,6 +62,7 @@ export function startAnalytics(): Promise<void> {
     });
     posthog.opt_in_capturing();
     client = posthog;
+    window.dispatchEvent(new Event(ANALYTICS_STARTED));
   });
   return starting;
 }

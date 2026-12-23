@@ -1,0 +1,10 @@
+.wrapped-canvas-stage,
+.wrapped-canvas-stage *,
+.wrapped-canvas-stage *::before,
+.wrapped-canvas-stage *::after {
+  box-sizing: border-box;
+}
+
+[data-wrapped-leaving] [data-wrapped-text] {
+  visibility: hidden;
+}

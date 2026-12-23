@@ -35,6 +35,7 @@ const TaskTracker = lazy(() => import("./pages/admin/TaskTracker"));
 const QRCode = lazy(() => import("./pages/QRCode"));
 const AdminCMSAuditLog = lazy(() => import("./pages/admin/AdminCMSAuditLog"));
 const EventTodo = lazy(() => import("./pages/admin/EventTodo"));
+const Wrapped = lazy(() => import("./pages/Wrapped"));
 
 function PageViewTracker() {
   const location = useLocation();
@@ -98,6 +99,7 @@ function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/about" element={<About />} />
             <Route path="/sponsors" element={<Sponsors />} />
+            <Route path="/wrapped" element={<Wrapped />} />
 
             {/* Admin pages */}
             <Route path="/admin/login" element={<AdminLogin />} />
