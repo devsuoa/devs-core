@@ -36,6 +36,7 @@ Events sent today:
 - `signup_failed` (join form)
 - `rsvp_failed` (RSVP popup)
 - `link_clicked` (Links page)
+- `wrapped_…` ([DEVS Wrapped](wrapped.md))
 - page views
 
 ## Looking at the data

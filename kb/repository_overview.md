@@ -32,6 +32,7 @@ Inside `apps/web/src`:
 | `pages/`      | One file per page; `pages/admin/` for exec pages                |
 | `components/` | Shared UI ([Components](components.md))                         |
 | `lib/`        | API calls and page logic ("controllers")                        |
+| `wrapped/`    | The [DEVS Wrapped](wrapped.md) slides                           |
 | `config/`     | `feature-flags.json` ([Feature Flags](feature_flags.md))        |
 | `data/`       | Bundled data, e.g. the team list                                |
 
@@ -57,6 +58,7 @@ Inside `apps/web/src`:
 | `/about`                 | `About`                           |
 | `/sponsors`              | `Sponsors`                        |
 | `/contact`               | `Contact`                         |
+| `/wrapped`               | `Wrapped` ([Wrapped](wrapped.md)) |
 | `/privacy-policy`        | `PrivacyPolicy`                   |
 | `/terms`                 | `TermsAndConditions`              |
 | `/qr-code`               | `QRCode`: sends people to `/join` |
@@ -100,6 +102,7 @@ Each feature keeps its API calls and logic in one file. When you add to a featur
 | `taskTrackerController.ts`                                                            | Task board                                       |
 | `marketingPortalController.ts`                                                        | Marketing requests                               |
 | `auditLogController.ts`                                                               | Audit log                                        |
+| `wrapped*.ts`                                                                         | [DEVS Wrapped](wrapped.md)                       |
 | `posthog.ts`, `analyticsPrivacy.ts`, `cookieConsentController.ts`                     | Analytics and cookie consent                     |
 | `featureFlags.ts`, `pageNotFoundController.ts`                                        | Feature flags and the 404 page                   |
 | `useImagePicker.ts`, `useMediaQuery.ts`                                               | Shared hooks                                     |
