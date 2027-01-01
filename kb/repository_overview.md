@@ -11,7 +11,7 @@ A map of the repo: what's where, how the pieces talk to each other, and every pa
 - **Stripe** takes card payments ([Events & RSVP](events_and_rsvp.md)).
 - **PostHog** records analytics, only after a visitor accepts cookies ([Analytics](analytics.md)). The API also sends email through it, e.g. the contact and sponsor forms.
 
-Every merge to `main` runs the tests, then updates the dev database, the API and the website on [dev.devsuoa.org](https://dev.devsuoa.org) (`.github/workflows/deploy.yml`). It's the official, up-to-date site.
+Every merge to `main` runs the tests, then updates the dev database, the API and the website on [dev.devsuoa.org](https://dev.devsuoa.org) (`.github/workflows/deploy.yml`). It's the official, up-to-date site. Pushing a `v*` tag does the same for production.
 
 ## Folders
 

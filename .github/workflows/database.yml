@@ -3,9 +3,7 @@ name: Database
 on:
   pull_request:
     paths: ["db/**", ".github/workflows/database.yml"]
-  workflow_call: # deploy.yml, on every merge to main
-  push:
-    tags: ["v*"]
+  workflow_call: # deploy.yml, on every merge to main and every v* tag
 
 permissions:
   contents: read

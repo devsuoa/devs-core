@@ -1,12 +1,14 @@
-# Deploys every merge to main to dev.devsuoa.org: tests, then the dev database, the API, and the
-# website last. A failed step stops the ones after it. GitHub signs in to Google without a stored
-# key, and Google only accepts this repo's main branch.
+# Every merge to main deploys to dev (dev.devsuoa.org). A v* tag deploys to production.
+# Both run the tests, then the database, the API, and the website last. A failed step stops the
+# ones after it. GitHub signs in to Google without a stored key, and Google only accepts this
+# repo's main branch for dev and its v* tags for production.
 
-name: Deploy to dev
+name: Deploy
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore: ["kb/**", "**.md"]
 
 permissions:
@@ -14,11 +16,14 @@ permissions:
 
 # One deploy at a time; a newer merge waits for the running one.
 concurrency:
-  group: deploy-dev
+  group: deploy-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
   cancel-in-progress: false
 
 env:
-  PROJECT: devs-dev-2027
+  PROJECT: ${{ startsWith(github.ref, 'refs/tags/v') && 'devs-prod-92cbf' || 'devs-dev-2027' }}
+  PROJECT_NUMBER: ${{ startsWith(github.ref, 'refs/tags/v') && '882269660013' || '900019254681' }}
+  # Production changes to https://www.devsuoa.com once that domain points at Firebase.
+  SITE: ${{ startsWith(github.ref, 'refs/tags/v') && 'https://devs-prod-92cbf.web.app' || 'https://dev.devsuoa.org' }}
 
 jobs:
   test-api:
@@ -28,7 +33,7 @@ jobs:
   build-web:
     name: Test and build the website
     runs-on: ubuntu-latest
-    environment: dev
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,7 +57,7 @@ jobs:
           VITE_PUBLIC_POSTHOG_KEY: ${{ vars.VITE_PUBLIC_POSTHOG_KEY }}
           VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST }}
         run: |
-          : "${VITE_SUPABASE_URL:?is missing from the dev environment}" "${VITE_SUPABASE_ANON_KEY:?is missing from the dev environment}"
+          : "${VITE_SUPABASE_URL:?is missing from the GitHub environment}" "${VITE_SUPABASE_ANON_KEY:?is missing from the GitHub environment}"
           pnpm build
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -72,7 +77,7 @@ jobs:
     name: Deploy the API
     needs: database
     runs-on: ubuntu-latest
-    environment: dev
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
     permissions:
       contents: read
       id-token: write
@@ -81,8 +86,8 @@ jobs:
 
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
-          workload_identity_provider: projects/900019254681/locations/global/workloadIdentityPools/github/providers/devs-core
-          service_account: github-deploy@devs-dev-2027.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/devs-core
+          service_account: github-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
@@ -93,7 +98,7 @@ jobs:
     name: Deploy the website
     needs: deploy-api
     runs-on: ubuntu-latest
-    environment: dev
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
     permissions:
       contents: read
       id-token: write
@@ -107,12 +112,12 @@ jobs:
 
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
-          workload_identity_provider: projects/900019254681/locations/global/workloadIdentityPools/github/providers/devs-core
-          service_account: github-deploy@devs-dev-2027.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/devs-core
+          service_account: github-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
 
       - run: npx --yes firebase-tools@15.34.1 deploy --only hosting --project "$PROJECT" --non-interactive
 
       - name: Check the site and API answer
         run: |
-          curl -fsS --retry 5 --retry-all-errors -o /dev/null https://dev.devsuoa.org/
-          curl -fsS --retry 5 --retry-all-errors https://dev.devsuoa.org/api/health
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null "$SITE/"
+          curl -fsS --retry 5 --retry-all-errors "$SITE/api/health"

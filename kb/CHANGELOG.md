@@ -4,6 +4,10 @@ What changed on `main`, newest first, grouped by month.
 
 **Every PR adds a line here**, as its own commit (`doc: update the changelog`) before it's pushed. Say what changed in 2 sentences at most, and end with the task ID. Older lines are commit titles.
 
+## January 2027
+
+- Pushing a `v*` tag now deploys the database, API and website to production, with the same steps as dev. Only repo admins can create those tags, and merges to `main` still only go to dev. (DV-183)
+
 ## December 2026
 
 - Moved DEVS Wrapped over from the old site: a year in review for each member at `/wrapped`. It now gets its numbers from the API, and cancelled RSVPs don't count. (DV-154)
