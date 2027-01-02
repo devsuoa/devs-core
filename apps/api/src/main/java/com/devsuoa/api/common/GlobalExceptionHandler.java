@@ -26,10 +26,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-/**
- * Turns every exception into a small JSON problem: {@code {status, code, detail}}.
- * Stack traces, SQL and constraint names never reach the client; they go to the log.
- */
+/** Stack traces, SQL and constraint names must never reach the client; they go to the log. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

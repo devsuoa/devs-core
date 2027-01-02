@@ -52,7 +52,7 @@ const AdminLogin: React.FC = () => {
     setShowResetModal(true);
     setResetError("");
     setResetSuccess(false);
-    setResetEmail(email); // Pre-fill with login email if available
+    setResetEmail(email);
   };
 
   const closeResetModal = () => {
@@ -136,7 +136,6 @@ const AdminLogin: React.FC = () => {
         </div>
       </div>
 
-      {/* Password Reset Modal */}
       {showResetModal && (
         <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center px-4 z-50">
           <div className="w-full sm:max-w-[90%] md:max-w-[500px]">

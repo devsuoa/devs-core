@@ -26,7 +26,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The public join form. Rate-limited per IP by RateLimitFilter. */
 @RestController
 public class MembersController {
 
@@ -52,8 +51,8 @@ public class MembersController {
     }
 
     /**
-     * Joins the society. One transaction for the member and their degrees, so a failure leaves
-     * nothing half-written. An existing member gets 409 and their record is left untouched.
+     * One transaction for the member and their degrees, so a failure leaves nothing
+     * half-written.
      */
     @PostMapping("/api/members")
     @ResponseStatus(HttpStatus.CREATED)

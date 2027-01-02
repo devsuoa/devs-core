@@ -148,7 +148,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
 
   return (
     <>
-      {/* Mobile backdrop */}
       <div
         onClick={onClose}
         className="fixed inset-0 bg-black/60 z-40 sm:hidden"
@@ -156,7 +155,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
       />
 
       <aside className="fixed right-0 top-0 w-full sm:w-[520px] max-w-full h-full bg-[#07090f] border-l-2 border-[#6E80DA]/60 z-50 overflow-y-auto shadow-2xl flex flex-col">
-        {/* Sticky header */}
         <div className="sticky top-0 bg-[#07090f] border-b border-white/10 px-5 py-4 flex items-start justify-between gap-4 z-10">
           <div className="flex flex-col gap-0.5 min-w-0">
             <button
@@ -193,7 +191,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
           </div>
         ) : (
           <div className="flex flex-col gap-8 px-5 py-6">
-            {/* Checklist */}
             <section>
               <p className="text-xs text-white/40 font-sans uppercase tracking-widest mb-3">
                 Checklist
@@ -261,7 +258,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
               </div>
             </section>
 
-            {/* General Notes */}
             <section>
               <div className="flex items-center gap-3 mb-3">
                 <p className="text-xs text-white/40 font-sans uppercase tracking-widest">Notes</p>
@@ -276,7 +272,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
               />
             </section>
 
-            {/* Linked Documents */}
             <section>
               <p className="text-xs text-white/40 font-sans uppercase tracking-widest mb-3">
                 Linked Documents
@@ -340,7 +335,6 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
         )}
       </aside>
 
-      {/* Task detail sidebar stacked on top */}
       {activeTodo && (
         <TodoItemSidebar
           item={activeTodo}
@@ -353,5 +347,3 @@ export function EventTodoPanel({ event, onClose }: { event: PublicEvent; onClose
     </>
   );
 }
-
-// ── Main Page ──────────────────────────────────────────────────────────────────

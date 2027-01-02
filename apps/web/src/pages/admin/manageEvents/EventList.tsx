@@ -2,7 +2,6 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Event } from "../../../lib/manageEventsController";
 
-/** Every event, searchable, with its admin actions. The page decides what each action does. */
 export const EventList: React.FC<{
   events: Event[];
   error: string | null;

@@ -25,7 +25,6 @@ const Home: React.FC = () => {
         <Header />
       </div>
 
-      {/* HERO SECTION */}
       <section className="h-[85vh] items-center flex">
         <div className="flex flex-col md:flex-row w-full mb-0 px-4 md:px-[8vw] gap-8 md:gap-16 items-center">
           <div className="relative flex flex-col items-center flex-1 gap-6 md:gap-8">
@@ -77,7 +76,6 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* largest tech club */}
       <section id="next-section" className="w-full min-h-screen flex justify-center px-4 mt-8">
         <div className="flex flex-col lg:grid grid-cols-1 lg:p-0 p-4 lg:grid-cols-2 lg:gap-0 items-center justify-center w-full lg:pr-30 lg:pl-30 gap-12">
           <div
@@ -127,7 +125,6 @@ const Home: React.FC = () => {
             </button>
           </div>
 
-          {/* Text */}
           <div className="flex lg:pl-40 flex-col items-center  justify-center gap-8 max-w-xl text-center lg:max-w-2xl lg:text-left">
             <p className="text-white font-silkscreen text-lg md:text-2xl tracking-widest uppercase">
               NZ's Largest Tech Society
@@ -171,13 +168,11 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* sponsors */}
       <section className="w-full px-4 pt-5 flex flex-col items-center top-0">
         <h2 className="text-white font-silkscreen px-10 lg:px-0 text-center text-2xl lg:text-4xl mb-20 tracking-widest uppercase">
           proudly sponsored by
         </h2>
 
-        {/* Gold */}
         <p className="text-[#D09424] font-pixelify text-center mb-7 text-xl md:text-[2rem] pl-[1rem]">
           GOLD
         </p>
@@ -192,7 +187,6 @@ const Home: React.FC = () => {
           ))}
         </div>
 
-        {/* Silver */}
         <p className="text-[#D3D3D3] text-center mb-7 font-pixelify text-xl md:text-[2rem] pl-[1rem] mt-8 md:mt-[4rem]">
           SILVER
         </p>
@@ -203,7 +197,6 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Random Section */}
       <section className="w-full mt-50 flex justify-center">
         <div className="flex flex-col lg:flex-row justify-center lg:py-20 lg:px-20 py-15 px-15 w-[70vw] md:w-[70vw] h-full  border-2 border-[#6E80DA] rounded-[25px] px-0 gap-6 md:gap-10">
           <div className="flex flex-col max-w-xl text-center md:text-left items-center md:items-start justify-center gap-4">
@@ -225,7 +218,6 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* Sign up */}
       <section className="w-full py-12 mt-20 md:py-24 md:px-4 px-15 mb-30">
         <h2 className="text-white font-silkscreen text-2xl lg:text-4xl mb-20 uppercase text-center">
           ready to join the fun?

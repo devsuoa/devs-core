@@ -4,7 +4,6 @@ import { OutlinedText } from "./OutlinedText";
 import { CenteredText, Layer } from "./Placed";
 import { DISPLAY_FONT, TEXT_FONT } from "../theme/fonts";
 
-/** Horizontal center of the 866px-wide society stat card. */
 const CARD_CENTER_X = 433;
 
 const labelStyle: CSSProperties = {
@@ -30,12 +29,6 @@ interface SocietyStatCardProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-/**
- * "Label / big outlined number / caption" text for the society-wide count
- * slides (events held, joint events), laid out on the shared stat card —
- * the card itself is drawn by StoryController so it carries over between
- * these slides while only the text changes.
- */
 export function SocietyStatCard({ label, value, caption, ref }: SocietyStatCardProps) {
   return (
     <OnCard>

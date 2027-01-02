@@ -3,7 +3,6 @@ import EventsCard from "../../../components/EventsCard";
 import { Event, EventFormData } from "../../../lib/manageEventsController";
 import { formatTime } from "../../../lib/marketingPortalController";
 
-/** The event as it will look on the Events page, before it's saved. */
 export const EventPreview: React.FC<{
   formData: EventFormData;
   startTime: string;

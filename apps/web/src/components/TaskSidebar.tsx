@@ -257,7 +257,6 @@ export default function TaskSidebar({
 
   return (
     <>
-      {/* Mobile backdrop - tap to close */}
       <div onClick={requestClose} className="fixed inset-0 bg-black/60 z-40 " aria-hidden="true" />
       <aside className="fixed right-0 top-0 w-full sm:w-105 max-w-full h-full bg-black border-l-2 border-[#6E80DA] z-50 overflow-visible shadow-lg">
         <div className="relative h-full overflow-y-auto p-4 sm:p-6">

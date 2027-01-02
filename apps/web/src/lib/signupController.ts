@@ -1,7 +1,6 @@
 import { DegreeBlock } from "../pages/Signup";
 import { Gender, signupMember, University } from "./memberSignup";
 
-/** Throws ApiError from the API; code "already_member" means they're already signed up. */
 export async function submitSignupForm(payload: {
   email: string;
   firstName: string;

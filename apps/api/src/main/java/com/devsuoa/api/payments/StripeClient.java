@@ -14,7 +14,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
-/** The Stripe calls the API needs, over Stripe's REST API. */
 @Component
 public class StripeClient {
 
@@ -55,7 +54,6 @@ public class StripeClient {
         form.add("line_items[0][price_data][currency]", "nzd");
         form.add("line_items[0][price_data][unit_amount]", Long.toString(r.amountCents()));
         form.add("line_items[0][price_data][product_data][name]", r.description());
-        // Stripe's minimum. An abandoned session expires and its pending row is marked failed.
         form.add("expires_at", Long.toString(Instant.now().plus(CHECKOUT_LIFETIME).getEpochSecond()));
 
         JsonNode body = http.post()

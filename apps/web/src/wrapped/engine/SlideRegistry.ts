@@ -21,7 +21,6 @@ export interface SlideProps {
   durationMs: number;
 }
 
-/** How a slide enters, coming from the previous one. */
 export type TransitionKind = "dissolve" | "crt" | "parallax";
 
 /**
@@ -39,19 +38,10 @@ export interface SlideConfig {
   id: string;
   durationMs: number;
   component: SlideComponent;
-  /** How this slide enters, coming from the previous one. Omitted on the first slide. */
   transitionIn?: TransitionKind;
-  /**
-   * Elements this slide shares with its neighbours, and where they sit. Each
-   * is drawn once by the stage (engine/SharedElements) and morphs between
-   * consecutive slides' boxes instead of vanishing and reappearing.
-   *  - `card`: the stat card; slides put their text on it with <OnCard>.
-   *  - `truss`: the spotlight truss rig over the stage scenes.
-   */
   shared?: { card?: CardBox; truss?: CardBox };
 }
 
-// Card boxes, canvas px, from the Figma frames.
 const INTRO_CARD: CardBox = { left: 85, top: 643, width: 909, height: 579 };
 const SOCIETY_EVENTS_CARD: CardBox = { left: 107, top: 695, width: 866, height: 541 };
 const JOINT_EVENTS_CARD: CardBox = { left: 107, top: 689.5, width: 866, height: 541 };
@@ -62,11 +52,6 @@ const EXEC_GROWTH_CARD: CardBox = { left: 58, top: 768, width: 964, height: 364 
 const ATTENDEES_TRUSS: CardBox = { left: -14, top: -32, width: 1107, height: 919 };
 const POPULAR_CATEGORY_TRUSS: CardBox = { left: -306, top: -162, width: 1692, height: 1405 };
 
-/**
- * The society-wide slides, in story order. All designed slides play as one
- * contiguous run in the slideshow (see src/components/wrapped/slides/index.tsx),
- * so the shared card and truss can carry over between them.
- */
 export const SOCIETY_SLIDES = {
   intro: { id: "intro", durationMs: 4000, component: IntroSlide, shared: { card: INTRO_CARD } },
   eventsHeld: {
@@ -99,7 +84,7 @@ export const SOCIETY_SLIDES = {
   },
   execs: {
     id: "execs",
-    durationMs: 8000, // long enough for every exec's photo to drop and pile up
+    durationMs: 8000,
     component: ExecGrowthSlide,
     transitionIn: "dissolve",
     shared: { card: EXEC_GROWTH_CARD },
@@ -112,11 +97,6 @@ export const SOCIETY_SLIDES = {
   },
 } satisfies Record<string, SlideConfig>;
 
-/**
- * The personal slides, after the society run. The "about you" pivot powers on
- * like an old TV; every personal boundary after it is a two-speed parallax push.
- * The favourite-team and archetype slides pick their variant from the data.
- */
 export const PERSONAL_SLIDES = {
   aboutYou: { id: "about-you", durationMs: 4500, component: AboutYouSlide, transitionIn: "crt" },
   memberFor: {

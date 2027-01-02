@@ -10,9 +10,7 @@ import { preloadImages } from "./engine/preload";
 import { LiveClockProvider } from "./engine/Timeline";
 import type { SlideConfig } from "./engine/SlideRegistry";
 
-/** Comfortably past the longest transition before warming up upcoming slides. */
 const PREPARE_AFTER_MS = 1000;
-/** Slack past a transition's length before the outgoing slide is dropped regardless. */
 const FINISH_FALLBACK_MS = 1500;
 
 function prefersReducedMotion(): boolean {
@@ -21,18 +19,11 @@ function prefersReducedMotion(): boolean {
 
 type StageState = {
   current: number;
-  /** Each visit gets a fresh slide clock, including quick reversals. */
   visit: number;
-  /** The outgoing slide, kept mounted underneath while a transition plays. */
   previous: number | null;
   transition: SlideTransition | null;
 };
 
-/**
- * Scale for the fixed 1080x1920 canvas to fit its container's width, so the
- * whole design fits inside the Wrapped frame. On taller phones the stage is
- * centered in the extra vertical space.
- */
 function useFitWidthScale() {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
@@ -49,22 +40,12 @@ function useFitWidthScale() {
 }
 
 type Props = {
-  /** The run of designed slides, in story order. */
   slides: SlideConfig[];
-  /** Which of `slides` is showing; the slideshow owns navigation and autoplay. */
   index: number;
   data: WrappedData;
-  /** Freeze every slide's animation clock (the story is paused). */
   paused?: boolean;
 };
 
-/**
- * Plays the designed slides (src/wrapped/slides) on their fixed
- * 1080x1920 canvas, scaled to the Wrapped frame's width. A trimmed-down version
- * of the design repo's StoryController: navigation comes from the slideshow,
- * while this handles each boundary's transition, the shared stat card and
- * spotlight truss, and warming up the next slides' art.
- */
 export default function StoryStage({ slides, index, data, paused = false }: Props) {
   const { ref, scale } = useFitWidthScale();
   const [state, setState] = useState<StageState>({
@@ -115,7 +96,6 @@ export default function StoryStage({ slides, index, data, paused = false }: Prop
     return () => window.clearTimeout(timer);
   }, [previous, transition, finishTransition]);
 
-  /** Each slide's start on the run's timeline (sum of the durations before it). */
   const offsetsMs = useMemo(() => {
     let total = 0;
     return slides.map((s) => {

@@ -5,14 +5,11 @@ type Gradient = readonly [top: string, bottom: string];
 
 interface OutlinedTextProps {
   children: string;
-  /** Vertical fill gradient, top to bottom. */
   fill: Gradient;
-  /** Outside stroke: width in px beyond the glyph edge, plus its vertical gradient. */
   stroke?: { width: number; colors: Gradient };
   style?: CSSProperties;
 }
 
-/** Directions for the export outline: copies of the text on a ring around the glyphs. */
 const RING = Array.from({ length: 16 }, (_, i) => (i / 16) * 2 * Math.PI);
 
 const clipToText = (colors: Gradient): CSSProperties => ({
@@ -23,10 +20,8 @@ const clipToText = (colors: Gradient): CSSProperties => ({
 });
 
 /**
- * Gradient-filled display text with an optional gradient outline drawn
- * outside the glyphs (Figma's OUTSIDE stroke). CSS strokes are centered, so
- * the outline layer sits behind the fill at twice the width, leaving exactly
- * `stroke.width` visible past the glyph edge.
+ * CSS strokes are centered, so the outline layer sits behind the fill at twice the width,
+ * leaving exactly `stroke.width` visible past the glyph edge.
  */
 export function OutlinedText({ children, fill, stroke, style }: OutlinedTextProps) {
   const exporting = useExportMode();

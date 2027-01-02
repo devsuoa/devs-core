@@ -44,8 +44,6 @@ class GroupCodesTest extends IntegrationTest {
     @Autowired MockMvc mvc;
     @MockitoBean StripeClient stripe;
 
-    // ---- helpers ----
-
     private static int n() {
         return ThreadLocalRandom.current().nextInt(100_000, 999_999);
     }
@@ -77,7 +75,6 @@ class GroupCodesTest extends IntegrationTest {
                 .content("{\"use_limit\": " + limit + ", \"expires_at\": \"" + expires + "\"}"));
     }
 
-    /** Creates a code and returns {id, code}. */
     private String[] code(UUID event, int limit) throws Exception {
         String body = createCode(event, limit, OffsetDateTime.now().plusDays(1))
                 .andExpect(status().isCreated())
@@ -124,8 +121,6 @@ class GroupCodesTest extends IntegrationTest {
         return sql("select use_count from public.event_group_codes where id = '" + codeId + "'", Integer.class);
     }
 
-    // ---- admin panel ----
-
     @Test
     void adminsCreateRandomCodesUpToTenActive() throws Exception {
         UUID event = event(false, true, 4, null);
@@ -146,7 +141,6 @@ class GroupCodesTest extends IntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("too_many_codes"));
 
-        // Expiring one frees a slot; the expired one stays listed, inactive.
         mvc.perform(post("/api/admin/group-codes/" + first + "/expire").header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());
         createCode(event, 5, OffsetDateTime.now().plusDays(1)).andExpect(status().isCreated());
@@ -164,7 +158,7 @@ class GroupCodesTest extends IntegrationTest {
                 + " now() - interval '1 day' from generate_series(1, 98) i returning 1) select count(*) from made",
                 Long.class)).isEqualTo(98L);
 
-        code(event, 5); // the 99th
+        code(event, 5);
         createCode(event, 5, OffsetDateTime.now().plusDays(1))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("code_limit_reached"));
@@ -182,8 +176,6 @@ class GroupCodesTest extends IntegrationTest {
         createCode(event, 501, OffsetDateTime.now().plusDays(1)).andExpect(status().isBadRequest());
     }
 
-    // ---- without a code ----
-
     @Test
     void everyoneInTheGroupMustBeRegistered() throws Exception {
         UUID event = event(false, true, 5, null);
@@ -197,7 +189,6 @@ class GroupCodesTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("not_members"))
                 .andExpect(jsonPath("$.emails").value(Matchers.contains(a, b)));
 
-        // The leader is checked first, with the existing sign-up flow.
         rsvp(event, stranger(), null, a)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("not_a_member"));
@@ -217,15 +208,12 @@ class GroupCodesTest extends IntegrationTest {
                 .andExpect(jsonPath("$.emails").value(Matchers.contains(friend, leader)));
     }
 
-    // ---- with a code ----
-
     @Test
     void aCodeLetsAnUnregisteredGroupPastTheSizeLimitAndCapacity() throws Exception {
         UUID event = event(false, true, 2, 1);
         String[] code = code(event, 1);
         String leader = stranger();
 
-        // Typed in lowercase with spaces: still accepted.
         rsvp(event, leader, "  " + code[1].toLowerCase() + " ", stranger(), stranger(), stranger())
                 .andExpect(status().isCreated());
 
@@ -233,7 +221,6 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(sql("select group_code_id::text from public.events_rsvp where event_id = '" + event + "'", String.class))
                 .isEqualTo(code[0]);
 
-        // Its one use is gone.
         rsvp(event, stranger(), code[1])
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_group_code"));
@@ -283,8 +270,6 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(uses(code[0])).isEqualTo(1);
     }
 
-    // ---- lockout ----
-
     @Test
     void aCodeOnAnEventThatCantTakeTheRsvpIsntCountedAsAWrongGuess() throws Exception {
         UUID paid = event(true, true, 4, null);
@@ -315,7 +300,6 @@ class GroupCodesTest extends IntegrationTest {
         rsvpFrom(ip, event, stranger(), wrong)
                 .andExpect(jsonPath("$.code").value("invalid_group_code"))
                 .andExpect(jsonPath("$.detail").value("Wrong group code - 1 try remaining"));
-        // A right code doesn't count against the limit.
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
         panel(event).andExpect(jsonPath("$.lockout.blocked").value(0));
 
@@ -326,7 +310,6 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(sql("select blocked_until > now() + interval '11 hours 59 minutes' from public.group_code_blocks where network = '"
                 + ip + "'", Boolean.class)).isTrue();
 
-        // Blocked now: even the right code is refused, on every event, with the whole hours left.
         sql("update public.group_code_blocks set blocked_until = now() + interval '90 minutes' where network = '"
                 + ip + "' returning 1", Integer.class);
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isTooManyRequests())
@@ -334,12 +317,10 @@ class GroupCodesTest extends IntegrationTest {
         UUID other = event(false, true, 4, null);
         String otherCode = code(other, 5)[1];
         rsvpFrom(ip, other, stranger(), otherCode).andExpect(status().isTooManyRequests());
-        // Other networks aren't affected.
         rsvp(event, stranger(), code[1]).andExpect(status().isCreated());
 
         panel(event).andExpect(jsonPath("$.lockout.blocked").value(1))
                 .andExpect(jsonPath("$.lockout.blocked_until").isNotEmpty());
-        // The block covers every event, so every event's panel shows it and can clear it.
         panel(other).andExpect(jsonPath("$.lockout.blocked").value(1));
 
         mvc.perform(delete("/api/admin/events/" + other + "/group-code-lockout").header("Authorization", bearer(ADMIN)))
@@ -362,7 +343,6 @@ class GroupCodesTest extends IntegrationTest {
                 + " blocked_until = now() - interval '1 minute' where network = '" + ip + "' returning 1", Integer.class);
 
         rsvpFrom(ip, event, stranger(), code[1]).andExpect(status().isCreated());
-        // The old count went with it: a wrong code is the first again.
         rsvpFrom(ip, event, stranger(), "ZZZZZZ")
                 .andExpect(jsonPath("$.detail").value("Wrong group code - 2 tries remaining"));
     }
@@ -381,7 +361,6 @@ class GroupCodesTest extends IntegrationTest {
         UUID event = event(false, true, 4, null);
         String ip = anyIp();
         List<Integer> statuses = parallel(30, () -> rsvpFrom(ip, event, stranger(), "ZZZZZZ").andReturn().getResponse().getStatus());
-        // Only the first two are looked up and refused; the third blocks, and so is everything after.
         assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(MAX_WRONG_CODES - 1);
         assertThat(statuses.stream().filter(s -> s == 429).count()).isEqualTo(30 - (MAX_WRONG_CODES - 1));
     }
@@ -425,8 +404,6 @@ class GroupCodesTest extends IntegrationTest {
         }
     }
 
-    // ---- card payments ----
-
     @Test
     void aCardPaymentUsesTheCodeWhenStripeConfirmsIt() throws Exception {
         UUID event = event(true, true, 2, null);
@@ -460,7 +437,6 @@ class GroupCodesTest extends IntegrationTest {
                 .andExpect(status().isOk());
         UUID first = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
 
-        // The only use is being paid for: a second person can't start paying for it.
         mvc.perform(post("/api/events/" + event + "/rsvps/checkout").with(from(anyIp()))
                         .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
                 .andExpect(status().isConflict())
@@ -473,7 +449,6 @@ class GroupCodesTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body(stranger(), code[1])))
                 .andExpect(status().isOk());
 
-        // The newest checkout's payment still goes through: its own hold doesn't count against it.
         UUID second = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event
                 + "' and id <> '" + first + "'", UUID.class);
         StripeWebhooks.paid(mvc, second)
@@ -483,8 +458,6 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(uses(code[0])).isEqualTo(1);
     }
 
-    // ---- the database's own rules ----
-
     @Test
     void theDatabaseRefusesRsvpsThatSkipTheRules() throws Exception {
         UUID event = event(false, true, 4, null);
@@ -493,14 +466,12 @@ class GroupCodesTest extends IntegrationTest {
         String[] expired = code(event, 5);
         sql("update public.event_group_codes set expires_at = now() where id = '" + expired[0] + "' returning id", UUID.class);
 
-        // Not a member, no code.
         assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email) values ('" + event + "', '"
                 + stranger() + "') returning id", UUID.class)).hasMessageContaining("not a member");
         // Another event's code (the trigger refuses it; the (code, event) foreign key would too).
         assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event
                 + "', '" + stranger() + "', '" + otherCode[0] + "') returning id", UUID.class))
                 .hasMessageContaining("Group code is not valid");
-        // An expired code.
         assertThatThrownBy(() -> sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event
                 + "', '" + stranger() + "', '" + expired[0] + "') returning id", UUID.class))
                 .hasMessageContaining("Group code is not valid");
@@ -508,16 +479,12 @@ class GroupCodesTest extends IntegrationTest {
 
         String leader = member();
         String friend = member();
-        // Someone in the group isn't a member.
         assertThatThrownBy(() -> insertRsvp(event, leader, leader, stranger()))
                 .hasMessageContaining("Someone in the RSVP group is not a member");
-        // The same person twice (in any case), which would count as two seats.
         assertThatThrownBy(() -> insertRsvp(event, leader, leader, friend, friend.toUpperCase()))
                 .hasMessageContaining("names someone twice");
-        // A group that leaves out its leader.
         assertThatThrownBy(() -> insertRsvp(event, leader, friend))
                 .hasMessageContaining("must include its leader");
-        // Someone already on another RSVP for the event, as leader or in a group.
         insertRsvp(event, leader, leader, friend);
         String third = member();
         assertThatThrownBy(() -> insertRsvp(event, third, third, friend.toUpperCase()))
@@ -546,7 +513,6 @@ class GroupCodesTest extends IntegrationTest {
         assertThat(sql("select group_emails::text from public.events_rsvp where id = '" + rsvp + "'", String.class))
                 .isEqualTo("[\"" + renamedLeader + "\", \"" + renamedFriend + "\"]");
 
-        // A member on no RSVP can still be deleted.
         String unused = member();
         assertThat(sql("delete from public.members where email = '" + unused + "' returning email", String.class)).isEqualTo(unused);
     }
@@ -565,7 +531,7 @@ class GroupCodesTest extends IntegrationTest {
         // A free RSVP that used a code. No payment: an event with payments can't be deleted at all.
         sql("insert into public.events_rsvp (event_id, email, group_code_id) values ('" + event + "', '" + stranger()
                 + "', '" + code[0] + "') returning id", UUID.class);
-        rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest()); // makes a block row for the event
+        rsvp(event, stranger(), "ZZZZZZ").andExpect(status().isBadRequest());
 
         mvc.perform(delete("/api/admin/events/" + event).header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNoContent());

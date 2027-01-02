@@ -9,12 +9,6 @@ import { COLORS } from "../../../theme/fonts";
 import { clip, teamEvents } from "./shared";
 import type { Member } from "./shared";
 
-/**
- * Competitions: an arcade cabinet screen with scanlines — "1UP" and a
- * HI-SCORE that ticks up, a pixel trophy, and their comps events cleared one
- * by one like levels.
- */
-
 const BEZEL = { left: 114, top: 232, width: 852, height: 836 };
 const SCREEN_INSET = 26;
 const SCREEN_W = BEZEL.width - 2 * SCREEN_INSET;
@@ -93,7 +87,7 @@ export function CompsHero({ member, t }: { member: Member; t: number }) {
           ];
 
   const screenIn = easeOutCubic(progressBetween(t, 0, 500));
-  const power = clamp01((t - 250) / 250); // CRT power-on
+  const power = clamp01((t - 250) / 250);
   const trophyK = progressBetween(t, 450, 600);
   const cleared = rows.filter((_, i) => t >= ROW_START + i * ROW_EVERY + 200).length;
   const score = Math.round((total * cleared) / rows.length);
@@ -179,7 +173,6 @@ export function CompsHero({ member, t }: { member: Member; t: number }) {
               const label = clip(row.label, MAX_NAME);
               const typed = Math.min(label.length, Math.floor((t - start) / 22) + 1);
               const clearAt = start + 200;
-              // CLEAR flashes in, blinking twice before it holds.
               const sinceClear = t - clearAt;
               const clearOn =
                 sinceClear >= 0 && (sinceClear > 360 || Math.floor(sinceClear / 90) % 2 === 0);
@@ -214,7 +207,6 @@ export function CompsHero({ member, t }: { member: Member; t: number }) {
               );
             })}
           </div>
-          {/* Scanlines, rolling slowly. */}
           <div
             style={{
               position: "absolute",

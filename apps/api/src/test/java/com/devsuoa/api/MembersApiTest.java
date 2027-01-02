@@ -46,7 +46,6 @@ class MembersApiTest extends IntegrationTest {
         assertThat(sql("select upi from public.members where email = 'new.member@example.test'", String.class)).isEqualTo("tper1");
         assertThat(sql("select count(*) from public.student_major where student_id = 910000001", Long.class)).isEqualTo(1L);
 
-        // Same email (any case) or same student id: already a member, nothing changes.
         join("NEW.MEMBER@example.test", 910000099, COMP_SCI)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_member"));
         join("someone.else@example.test", 910000001, COMP_SCI)
@@ -88,7 +87,6 @@ class MembersApiTest extends IntegrationTest {
 
     @Test
     void joinRejectsBadInputAndLeavesNothingHalfWritten() throws Exception {
-        // A major the degree doesn't offer: the member row is rolled back too.
         join("bad.combo@example.test", 910000002, SOFT_ENG).andExpect(status().isConflict());
         assertThat(sql("select count(*) from public.members where student_id = 910000002", Long.class)).isZero();
 

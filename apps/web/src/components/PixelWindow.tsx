@@ -4,17 +4,11 @@ type PixelWindowProps = {
   /** Shown in the title bar, like a file name, e.g. "about.exe". Decoration only: hidden from screen readers. */
   title: string;
   children: ReactNode;
-  /** Frame colour, e.g. a team's colour. Defaults to the brand blue. */
   colour?: string;
   className?: string;
-  /** Classes for the area under the title bar. */
   bodyClassName?: string;
 };
 
-/**
- * A retro desktop window in the brand's style: white title bar with the purple
- * minimise, maximise and close marks, and a pixel frame with notched corners (see .pixel-window).
- */
 const PixelWindow = ({
   title,
   children,

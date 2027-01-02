@@ -9,7 +9,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The admin member list. Sign-up lives with the /join pod in this package. */
 @RestController
 public class AdminMembersController {
 
@@ -31,7 +30,6 @@ public class AdminMembersController {
         this.jdbc = jdbc;
     }
 
-    /** Every member, newest first, with their degrees and majors. */
     @GetMapping("/api/admin/members")
     List<Member> members() {
         return jdbc.sql("""

@@ -11,10 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Serves the public buckets when storage is a local folder, standing in for Supabase's
- * public object URLs. The payment proofs bucket is deliberately not servable here.
- */
+/** The payment proofs bucket is deliberately not servable here. */
 @RestController
 @ConditionalOnProperty(name = "devs.storage.mode", havingValue = "local")
 public class LocalFilesController {

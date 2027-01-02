@@ -8,14 +8,10 @@ const EASE = [0.65, 0, 0.35, 1] as const;
 
 interface SharedElementProps {
   state: SharedState;
-  /** Morph duration — the transition in progress. */
   durationS: number;
-  /** Whether the element is newly arriving (the slide before didn't have it). */
   appearing: boolean;
   zIndex: number;
-  /** How the element looks while absent: where it pops in from and shrinks/fades away to. */
   hidden: TargetAndTransition;
-  /** Timing for popping in, when it should differ from the morph (e.g. to fit a slide's own build-up). */
   appear?: { delayS: number; durationS: number };
   children: ReactNode;
 }
@@ -59,7 +55,6 @@ function SharedElement({
 
 type StoryElementProps = Omit<SharedElementProps, "zIndex" | "hidden" | "appear" | "children">;
 
-/** The stat card the society/intro slides put their text on (above it, via <OnCard>). */
 export function StoryCard(props: StoryElementProps) {
   return (
     <SharedElement {...props} zIndex={5} hidden={{ opacity: 0, scale: 0.92 }}>
@@ -83,7 +78,6 @@ export function StoryTruss(props: StoryElementProps) {
       appear={{ delayS: 1.0, durationS: 0.5 }}
     >
       <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-        {/* The art's lower ~29% is cropped off, as in Figma. */}
         <img
           src="/wrapped/shared/spotlight-truss.png"
           alt=""

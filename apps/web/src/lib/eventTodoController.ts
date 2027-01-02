@@ -33,7 +33,6 @@ const todoPath = (id: string) => `/api/admin/todos/${encodeURIComponent(id)}`;
 // The API also guards against seeding the default items twice.
 const _loadInFlight = new Map<string, Promise<EventTodoItem[]>>();
 
-/** The event's checklist. The API creates the default items the first time it's opened. */
 export function loadEventTodos(eventId: string): Promise<EventTodoItem[]> {
   const inflight = _loadInFlight.get(eventId);
   if (inflight) return inflight;
@@ -89,8 +88,6 @@ export async function deleteDocLink(id: string): Promise<void> {
   await api(`/api/admin/doc-links/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-// ── Comments ───────────────────────────────────────────────────────────────────
-
 export interface TodoComment {
   id: string;
   todo_item_id: string;
@@ -104,7 +101,6 @@ export function loadTodoComments(todoItemId: string): Promise<TodoComment[]> {
   return api<TodoComment[]>(`${todoPath(todoItemId)}/comments`);
 }
 
-/** The API records the logged-in exec as the author. */
 export function addTodoComment(todoItemId: string, message: string): Promise<TodoComment> {
   return api<TodoComment>(`${todoPath(todoItemId)}/comments`, {
     method: "POST",

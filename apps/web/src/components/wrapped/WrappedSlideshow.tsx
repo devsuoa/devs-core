@@ -28,16 +28,13 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
 
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  /** How far through its hold the current slide is (0..1), for the progress bar. */
   const [progress, setProgress] = useState({ index: 0, value: 0 });
-  /** Time the current slide has played, kept across pauses; reset when `index` changes. */
   const elapsed = useRef({ index: 0, ms: 0 });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const furthestSlide = useRef(-1);
 
-  // Crash detection: remember the slide showing, and forget it on a normal close.
   useEffect(() => {
     markWrappedSlide({
       period: data.period.label,
@@ -78,13 +75,10 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
   );
 
   const togglePlay = useCallback(() => {
-    // On the finished last slide, play restarts the story.
     if (!playing && index === lastIndex) goTo(0);
     setPlaying(!playing);
   }, [playing, index, lastIndex, goTo]);
 
-  // Auto-advance, and the progress bar's fill, off one clock. Pausing keeps
-  // the time played so far; navigating restarts it. Stops on the last slide.
   useEffect(() => {
     if (!playing) return;
     if (index >= lastIndex) {
@@ -185,7 +179,6 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
   return (
     <WrappedCanvas
       offscreen={
-        // Off-screen copy of the recap used only for PNG export (no controls).
         showExport && (
           <div
             aria-hidden="true"
@@ -201,7 +194,6 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
               className="relative overflow-hidden bg-black"
               style={{ width: WRAPPED_EXPORT_LAYOUT.width, height: WRAPPED_EXPORT_LAYOUT.height }}
             >
-              {/* The designed recap at its native 1080x1920, scaled to the export layout. */}
               <div
                 style={{
                   width: CANVAS_WIDTH,
@@ -219,7 +211,6 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
         )
       }
     >
-      {/* Slide + tap zones (left half = back, right half = next) */}
       <div
         className="absolute inset-0 pt-16"
         onClick={onTap}
@@ -240,7 +231,6 @@ export default function WrappedSlideshow({ data, onClose, onSlideReached }: Prop
         </WrappedActionsContext.Provider>
       </div>
 
-      {/* Controls overlay */}
       <div className="absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-3 pt-3">
         <div className="flex gap-1" aria-hidden="true">
           {slides.map((s, i) => {

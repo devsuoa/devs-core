@@ -19,10 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Marketing requests from execs (/admin/marketing-request). Each request is saved with a task on the
- * marketing team's board.
- */
 @RestController
 public class MarketingController {
 
@@ -68,7 +64,6 @@ public class MarketingController {
         boolean event = r.isEvent();
         LocalDate eventDate = date(r.eventDate());
         LocalDate postDate = date(r.sponsorshipPostDate());
-        // The task is due on the event date, or the date the sponsor post must go out by.
         LocalDate due = event ? eventDate : postDate;
         if (due == null) {
             throw ApiException.badRequest("date_required",
@@ -78,7 +73,6 @@ public class MarketingController {
         String taskId = "mkt-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String title = event ? nonBlank(r.eventName(), "Event") : nonBlank(r.sponsorName(), "Sponsor");
 
-        // The request and its task save together.
         UUID id = tx.execute(status -> {
             actor.bind();
             UUID requestId = jdbc.sql("""
@@ -149,13 +143,13 @@ public class MarketingController {
     public static final int MAX_TASK_ORDER = 100_000;
 
     /**
-     * Prefix + title, cut to {@link #MAX_TASK_NAME} with "…" when too long, so the task can still be
-     * edited on the task board. The request itself keeps the full name.
+     * Cut to fit, so the task can still be edited on the task board. The request itself keeps
+     * the full name.
      */
     public static String taskName(String prefix, String title) {
         String name = prefix + title;
         if (name.length() <= MAX_TASK_NAME) return name;
-        int end = MAX_TASK_NAME - prefix.length() - 1; // leave room for "…"
+        int end = MAX_TASK_NAME - prefix.length() - 1;
         // Don't cut an emoji (or other surrogate pair) in half.
         if (Character.isHighSurrogate(title.charAt(end - 1))) end--;
         return prefix + title.substring(0, end).stripTrailing() + "…";

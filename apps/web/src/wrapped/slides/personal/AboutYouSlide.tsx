@@ -19,29 +19,17 @@ import {
 } from "../../components/kit";
 import { COLORS } from "../../theme/fonts";
 
-/**
- * "Okay, enough about us" pivot into the personal slides: an overhead light
- * flickers on, its spotlight finds the mascot as she drops onto the stage and
- * waves, then "LET'S TALK / ABOUT YOU" stamps in. Every frame is a pure
- * function of the slide clock.
- */
-
-// ---------- Layout (canvas px) ----------
 const CX = 540;
-/** Where the cone starts (the top edge, from an off-screen light), and where it hits the floor. */
 const BEAM_TOP = 0;
 const FLOOR_Y = 1075;
 const BEAM_TOP_HALF = 46;
 const BEAM_FLOOR_HALF = 260;
 const MASCOT_SIZE = 560;
-/** wave.png's feet sit ~89% of the way down its square box. */
 const MASCOT_TOP = FLOOR_Y - MASCOT_SIZE * 0.89;
 const LINE_1 = "LET'S TALK";
 const LINE_2 = "ABOUT YOU";
 const WORD_SIZE = fitPixelWord(LINE_1, 108, 960);
 
-// ---------- Timing (ms) ----------
-/** Light flicker: [start, end) windows when the beam is on before it settles. */
 const FLICKER_ON: Array<[number, number]> = [
   [180, 260],
   [340, 380],
@@ -56,7 +44,6 @@ const BLURB_MS = 1500;
 const TAP_MS = 1850;
 const BLINK_PERIOD_MS = 900;
 const EXIT_MS = 700;
-/** Reduced motion: everything in its settled state. */
 const SETTLED_MS = 2600;
 
 function beamPower(t: number): number {
@@ -64,7 +51,6 @@ function beamPower(t: number): number {
   return FLICKER_ON.some(([a, b]) => t >= a && t < b) ? 0.75 : 0.08;
 }
 
-/** A word stamping in: drops from oversized, overshoots slightly, settles. */
 function stampStyle(t: number, start: number): CSSProperties {
   const p = progressBetween(t, start, STAMP_DUR);
   if (p <= 0) return { opacity: 0 };
@@ -106,12 +92,10 @@ function Spotlight({ power }: { power: number }) {
           <stop offset="1" stopColor="#B98AF0" stopOpacity="0" />
         </radialGradient>
       </defs>
-      {/* Cone down to the floor, then a fainter spill past it. */}
       <polygon
         points={`${tip},0 ${width - tip},0 ${width},${FLOOR_Y - BEAM_TOP} ${width + 40},${1920 - BEAM_TOP} ${-40},${1920 - BEAM_TOP} 0,${FLOOR_Y - BEAM_TOP}`}
         fill="url(#aby-beam)"
       />
-      {/* Pool of light on the floor. */}
       <ellipse
         cx={width / 2}
         cy={FLOOR_Y - BEAM_TOP}
@@ -136,7 +120,6 @@ export function AboutYouSlide({ data, durationMs }: SlideProps) {
 
   const power = beamPower(t);
 
-  // Mascot: falls into the spotlight, squashes on landing, then sways and waves.
   const drop = progressBetween(t, MASCOT_DROP.start, MASCOT_DROP.dur);
   const fallY = -900 * (1 - drop) ** 2;
   const sinceLand = t - (MASCOT_DROP.start + MASCOT_DROP.dur);
@@ -174,7 +157,6 @@ export function AboutYouSlide({ data, durationMs }: SlideProps) {
           </span>
         </SlideHeading>
 
-        {/* Glow on the floor under the mascot, brightest once she's landed. */}
         <div
           style={{
             position: "absolute",

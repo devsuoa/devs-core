@@ -30,15 +30,6 @@ import { CompsHero } from "./favourite-team/CompsHero";
 import { TechHero } from "./favourite-team/TechHero";
 import { MysteryHero, UndecidedHero } from "./favourite-team/FallbackHeroes";
 
-/**
- * "YOUR FAVOURITE TEAM WAS": a hero scene per team (industry lanyard, social
- * disco, comps arcade, tech terminal), the team name as a big extruded pixel
- * word, a "BASED ON YOUR N EVENTS" breakdown panel and a tagline. Falls back
- * to a "still deciding" state with no favourite, or a generic scene for a tag
- * that isn't one of the four teams. Every frame is a pure function of the
- * slide clock.
- */
-
 const TAGLINES: Record<WrappedTeam, string> = {
   industry: "Recruiters know your name by now.",
   social: "You came for the vibes. You stayed for the vibes.",
@@ -71,7 +62,6 @@ export function FavouriteTeamSlide({ data, durationMs }: SlideProps) {
   const rows = panelRows(member, team);
   const accent = team ? TEAM_ACCENT[team] : NEUTRAL_ACCENT;
 
-  // Fewer panel rows: slide the word + panel down so the page stays balanced.
   const shift = (MAX_ROWS - Math.max(1, rows.length)) * 22;
   const wordTop = WORD_TOP + shift;
   const panelTop = wordTop + TEAM_WORD_BLOCK + PANEL_GAP;

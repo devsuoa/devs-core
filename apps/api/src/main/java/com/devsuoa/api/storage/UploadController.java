@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Admin image uploads for the public buckets. Returns the URL to save on the event or link. */
 @RestController
 public class UploadController {
 

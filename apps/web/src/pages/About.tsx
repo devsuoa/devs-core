@@ -28,7 +28,6 @@ const TEAM = currentTeamSize();
 
 const TIERS = ["gold", "silver", "bronze"];
 const tierRank = (tier: string) => (TIERS.includes(tier) ? TIERS.indexOf(tier) : TIERS.length);
-/** Gold first, then silver, then bronze; the data's own order within a tier. */
 const SPONSORS = [...sponsors].sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
 
 const STATS = [
@@ -48,7 +47,6 @@ const REASONS = [
   { label: "meet new people", photo: SLIDE(5), colour: PURPLE },
 ];
 
-/** The page's sections, in order, for the taskbar. */
 const SECTIONS = [
   { id: "about", label: "About" },
   { id: "leaders", label: "Leaders" },
@@ -62,7 +60,6 @@ const animates = () =>
   "IntersectionObserver" in window &&
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Counts up from 0 the first time it scrolls into view. Screen readers get the final number only. */
 function CountUp({ to }: { to: number }) {
   const [el, setEl] = useState<HTMLSpanElement | null>(null);
   const [n, setN] = useState(() => (animates() ? 0 : to));
@@ -101,7 +98,6 @@ function CountUp({ to }: { to: number }) {
   );
 }
 
-/** A section title with a terminal prompt above it and the brand stripes under it. */
 function Heading({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div>
@@ -185,13 +181,11 @@ function LeadCard({ lead, large = false }: { lead: Lead; large?: boolean }) {
   );
 }
 
-/** A taskbar along the bottom of the screen (wide screens): the page's sections, the one in view lit. */
 function Taskbar() {
   const [active, setActive] = useState(SECTIONS[0].id);
 
   useEffect(() => {
     if (!("IntersectionObserver" in window)) return;
-    // A section counts as in view when it crosses the middle of the screen.
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: "-50% 0px -50% 0px" },
@@ -237,7 +231,6 @@ const About = () => {
       <BinaryBackground />
       <Header />
       <main className="min-h-screen pb-10">
-        {/* Intro: text beside a stack of event photos on wide screens, above them on phones */}
         <section
           id="about"
           className={`${WRAP} grid items-center gap-12 pt-14 md:pt-24 lg:grid-cols-12`}
@@ -282,7 +275,6 @@ const About = () => {
           </div>
         </section>
 
-        {/* The club in numbers, all from the site's data */}
         <ul className={`${WRAP} mt-16 grid grid-cols-2 gap-5 md:mt-24 lg:grid-cols-4`}>
           {STATS.map((s) => (
             <li key={s.label} className="pixel-window px-5 py-6 md:px-7 md:py-8">
@@ -294,7 +286,6 @@ const About = () => {
           ))}
         </ul>
 
-        {/* Leaders: the co-presidents, branching out to every team lead */}
         <section id="leaders" className={`${WRAP} mt-28 scroll-mt-10 md:mt-40`}>
           <Heading id="leaders">Who's in charge?</Heading>
           <p className="mt-6 max-w-3xl font-rethink text-base leading-relaxed text-white/85 md:text-xl">
@@ -313,7 +304,6 @@ const About = () => {
             ))}
           </ul>
 
-          {/* Org chart lines on wide screens: down from the presidents, across, and down to each lead */}
           <div aria-hidden="true" className="hidden lg:block">
             <div className="mx-auto h-10 w-[3px]" style={{ background: BLUE }} />
             <div
@@ -341,7 +331,6 @@ const About = () => {
           </ul>
         </section>
 
-        {/* Why join */}
         <section id="why-join" className={`${WRAP} mt-28 scroll-mt-10 md:mt-40`}>
           <Heading id="why-join">Why Join Us?</Heading>
           <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
@@ -362,7 +351,6 @@ const About = () => {
           </ol>
         </section>
 
-        {/* Sponsors: every logo at once */}
         <section
           id="sponsors"
           className={`${WRAP} mt-28 grid scroll-mt-10 items-center gap-10 md:mt-40 lg:grid-cols-12`}
@@ -409,7 +397,6 @@ const About = () => {
           </PixelWindow>
         </section>
 
-        {/* The exec team photo, beside DEVA on wide screens */}
         <section
           id="team"
           className={`${WRAP} mt-28 grid scroll-mt-10 gap-10 md:mt-40 lg:grid-cols-12`}
@@ -457,7 +444,6 @@ const About = () => {
           </PixelWindow>
         </section>
 
-        {/* Join */}
         <section id="join" className={`${WRAP} mt-28 scroll-mt-10 md:mt-40`}>
           <PixelWindow
             title="join.exe"

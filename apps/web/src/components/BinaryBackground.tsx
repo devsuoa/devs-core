@@ -191,7 +191,6 @@ export default function BinaryBackground() {
         style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
       />
 
-      {/* Radial vignette */}
       <div
         style={{
           position: "fixed",

@@ -9,7 +9,6 @@ public final class Urls {
 
     private Urls() {}
 
-    /** Throws unless {@code value} is null/blank or an absolute URL with one of {@code schemes}. */
     public static String requireScheme(String value, String field, Set<String> schemes) {
         if (value == null || value.isBlank()) return null;
         String trimmed = value.trim();

@@ -12,10 +12,8 @@ export const ANALYTICS_STARTED = "analytics-started";
 let client: PostHog | null = null;
 let starting: Promise<void> | null = null;
 
-/** PostHog once it is running (after Accept), otherwise null. */
 export const getAnalytics = () => client;
 
-/** Sends an event if analytics is running; before Accept it does nothing. */
 export const capture: PostHog["capture"] = (...args) => client?.capture(...args);
 
 /**
@@ -67,6 +65,5 @@ export function startAnalytics(): Promise<void> {
   return starting;
 }
 
-/** Resolves once analytics is running for a visitor who accepted before, or at once for anyone else. */
 export const analyticsReady =
   localStorage.getItem(COOKIE_CONSENT_KEY) === "accepted" ? startAnalytics() : Promise.resolve();

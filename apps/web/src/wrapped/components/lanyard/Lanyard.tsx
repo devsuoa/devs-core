@@ -48,7 +48,6 @@ export interface LanyardProps {
   intro?: boolean;
   className?: string;
   style?: CSSProperties;
-  /** Called when a pointer press lands on the card (before any drag or flip). */
   onCardPress?: () => void;
   /**
    * The part of the container to frame the card in, as fractions of its size.
@@ -537,7 +536,6 @@ const buildBandGeometry = (count: number) => {
   return geometry;
 };
 
-/** Touch devices (phones, tablets): render the lanyard lighter to save GPU memory. */
 const IS_COARSE_POINTER =
   typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 /** Highest drawing-buffer pixel ratio; above this the extra pixels cost memory, not sharpness. */
@@ -1237,7 +1235,6 @@ const Lanyard = ({
       const frameCenterY = view.height * (s.frame.y + s.frame.height / 2);
       const cameraX = (view.width / 2 - frameCenterX) * worldPerPx;
       const cameraY = (frameCenterY - view.height / 2) * worldPerPx;
-      /** World y of the container's top edge. */
       const containerTop = frameCenterY * worldPerPx;
       camera.aspect = view.width / view.height;
       const cameraZ = (view.height * worldPerPx) / 2 / Math.tan((FOV * Math.PI) / 360);

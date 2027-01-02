@@ -43,7 +43,6 @@ function clearCorrupted(): void {
   }
 }
 
-/** Called when redirecting from RSVP after the user is not yet a member. */
 export function setNeedSignupIntent(eventId: string, email: string): void {
   try {
     const payload: RsvpMemberFlowStored = {
@@ -57,7 +56,6 @@ export function setNeedSignupIntent(eventId: string, email: string): void {
   }
 }
 
-/** Read current flow without mutating (e.g. Signup prefill). */
 export function getMemberFlow(): RsvpMemberFlowStored | null {
   try {
     const parsed = parseStored(sessionStorage.getItem(STORAGE_KEY));
@@ -73,7 +71,6 @@ export function getMemberFlow(): RsvpMemberFlowStored | null {
   }
 }
 
-/** After successful member signup — same event id, email from submitted form. */
 export function setSignupComplete(eventId: string, email: string): void {
   try {
     const payload: RsvpMemberFlowStored = {

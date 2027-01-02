@@ -19,7 +19,6 @@ test("events are fetched once per 5 minutes, and a failed fetch isn't kept", asy
   await waitFor(() => expect(second.result.current.upcomingEvents).toHaveLength(1));
   expect(api).toHaveBeenCalledTimes(2);
 
-  // Coming back within 5 minutes: no request, and no loading screen.
   vi.setSystemTime(Date.now() + 4 * 60 * 1000);
   const third = renderHook(() => useEvents());
   expect(third.result.current.loading).toBe(false);

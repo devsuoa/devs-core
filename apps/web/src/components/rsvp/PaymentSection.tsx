@@ -5,10 +5,7 @@ import { SITE_BANK_ACCOUNT_NAME, SITE_BANK_ACCOUNT_NUMBER } from "../../lib/bank
 import { showSiteToast } from "../SiteToast";
 import { PixelOption } from "./PixelOption";
 
-/**
- * Payment choice for a paid event: card (Stripe) or bank transfer with a screenshot. The prices
- * shown here are for the person only; the API works out what is actually charged.
- */
+/** The prices shown here are for the person only; the API works out what is actually charged. */
 
 const PaymentProofDropZone: React.FC<{
   disabled: boolean;
@@ -84,7 +81,6 @@ const CopyIcon = () => (
   </svg>
 );
 
-/** A value to copy, e.g. the bank account number, with a copy button. */
 const CopyRow: React.FC<{ label: string; value: string; disabled: boolean }> = ({
   label,
   value,

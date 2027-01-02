@@ -81,10 +81,8 @@ test("shows the API's message when a save is rejected, and keeps the form", asyn
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
   fireEvent.click(screen.getByText("Edit"));
-  // The saved time is read back into the pickers.
   expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("18:00");
   expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("21:30");
-  // A live event isn't hidden.
   expect((screen.getByLabelText("Hidden from public") as HTMLInputElement).checked).toBe(false);
 
   vi.mocked(api).mockRejectedValueOnce(
@@ -155,12 +153,11 @@ test("the Group Codes panel lists codes and can unlock code entry", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("ABC234")).toBeTruthy();
-  // Expired codes start closed; blocked IPs start open when something is blocked.
   expect(screen.queryByText("XYZ789")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Expired codes \(1\)/ }));
   expect(screen.getByText("XYZ789")).toBeTruthy();
   for (const column of ["Code", "Use Count", "Use Limit", "Author", "Created", "Expires"]) {
-    expect(screen.getAllByText(column).length).toBe(2); // active and expired tables
+    expect(screen.getAllByText(column).length).toBe(2);
   }
   expect(screen.getByRole("status").textContent).toMatch(/1 IP is blocked/i);
 
@@ -183,7 +180,6 @@ test("the Group Codes panel says when there are no active codes", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Group Codes" }));
 
   expect(await screen.findByText("No Active Group Codes")).toBeTruthy();
-  // Nothing blocked: that part starts closed, and its Unlock does nothing when opened.
   expect(screen.queryByText("Unlock")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Blocked IPs \(0\)/ }));
   expect((screen.getByText("Unlock") as HTMLButtonElement).disabled).toBe(true);
@@ -257,7 +253,6 @@ test("closing the form asks first only when there are unsaved changes", async ()
   renderPage();
   fireEvent.click(await screen.findByText("End of Year Party"));
   fireEvent.click(screen.getByText("Edit"));
-  // Nothing changed: closes straight away.
   fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
   expect(screen.queryByRole("heading", { name: "Edit Event" })).toBeNull();
 
@@ -282,7 +277,6 @@ test("Edit opens the Edit Event tab, and each tab keeps its changes until Cancel
   );
   fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "Renamed" } });
 
-  // A new event in the Add tab doesn't touch the edit in progress.
   fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
   expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("");
   fireEvent.change(screen.getByPlaceholderText("Title"), { target: { value: "New one" } });
@@ -293,7 +287,6 @@ test("Edit opens the Edit Event tab, and each tab keeps its changes until Cancel
   fireEvent.click(screen.getByRole("tab", { name: "Add Event" }));
   expect((screen.getByPlaceholderText("Title") as HTMLInputElement).value).toBe("New one");
 
-  // Cancel drops only this tab's form.
   fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
   fireEvent.click(screen.getByText("Discard"));
   expect(screen.getByRole("tab", { name: "View Events" }).getAttribute("aria-selected")).toBe(
@@ -341,7 +334,6 @@ test("Preview shows the public card, and its Register button does nothing", asyn
 
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Event preview" })).toBeNull();
-  // Clicking outside the card closes it too.
   fireEvent.click(screen.getByText("Preview"));
   fireEvent.click(screen.getByRole("dialog", { name: "Event preview" }));
   expect(screen.queryByRole("dialog", { name: "Event preview" })).toBeNull();

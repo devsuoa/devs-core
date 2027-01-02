@@ -15,61 +15,25 @@ import { University } from "../lib/memberSignup";
 import { ApiError } from "../lib/api";
 
 type EventsCardProps = {
-  /** Event ID */
   id: string;
 
-  /** Event Title */
   title: string;
 
-  /**
-   * Event Image
-   * MUST BE THE SAME AS INSTAGRAM IMAGE
-   */
   image: string;
 
-  /**
-   * Image Alt Text
-   */
   imageAlt: string;
 
-  /**
-   * Event Tag
-   * @example "Tech, Comps, Social, Industry"
-   */
   tag: string;
 
-  /**
-   * Event Date
-   * Format: YYYY-MM-DD
-   * Note: Automatically formatted to Day-Date-Month
-   * @example "2025-12-21"
-   */
+  /** YYYY-MM-DD */
   date: string;
 
-  /**
-   * Event Time
-   * @example "10:00 AM - 6:00 PM"
-   */
   time: string;
 
-  /**
-   * Event Location
-   * @example "201-311"
-   */
   location: string;
 
-  /**
-   * Short Event Description
-   * LIMITED TO 6 LINES
-   * @example "Learn how to contribute to open source projects and collaborate effectively on GitHub."
-   */
   description: string;
 
-  /**
-   * Event Registration URL
-   * If null, register button will be hidden
-   * @example "https://devsuoa.com/register"
-   */
   registerUrl?: string;
   paymentEnabled?: boolean;
   chargeAmount?: number | null;
@@ -78,22 +42,10 @@ type EventsCardProps = {
   groupRSVPMaxEmails?: number | null;
   rsvpQuestions?: RSVPQuestion[];
 
-  /**
-   * Additional CSS Classes
-   * @example "w-[320px] h-[460px]"
-   */
   className?: string;
 
-  /**
-   * Controlled flip state (optional)
-   * When provided, the card flip is controlled externally
-   */
   isFlipped?: boolean;
 
-  /**
-   * Callback when flip state changes
-   * Called with the new flip state
-   */
   onFlipChange?: (flipped: boolean) => void;
 
   /**
@@ -137,7 +89,6 @@ const EventsCard = ({
   const [frontHeight, setFrontHeight] = useState(0);
   const frontRef = useRef<HTMLDivElement>(null);
 
-  // Track front face height so back face can use it as min-height
   useEffect(() => {
     const el = frontRef.current;
     if (!el) return;
@@ -148,7 +99,6 @@ const EventsCard = ({
     return () => observer.disconnect();
   }, []);
 
-  // Use controlled state if provided, otherwise use internal state
   const isControlled = controlledFlipped !== undefined;
   const flipped = isControlled ? controlledFlipped : internalFlipped;
 
@@ -164,7 +114,6 @@ const EventsCard = ({
     [isControlled, flipped, onFlipChange],
   );
 
-  // Resume RSVP after the user returns from signing up mid-RSVP
   useEffect(() => {
     if (postJoinRsvpEmail) {
       setFlipped(true);
@@ -189,7 +138,6 @@ const EventsCard = ({
 
   const handleCardClick = useCallback(
     (e: React.MouseEvent) => {
-      // Don't toggle if clicking on interactive elements inside the card
       const target = e.target as HTMLElement;
       if (target.closest("button") || target.closest("a")) {
         return;
@@ -214,12 +162,10 @@ const EventsCard = ({
         className={`relative ${previewMode ? "w-full" : "w-[75vw] sm:w-[44vw] md:w-[40vw] lg:w-[28vw] xl:w-[26vw] 2xl:w-[22vw]"} aspect-4/5 perspective transition-all duration-500 preserve-3d overflow-visible
         ${flipped ? "rotate-y-180" : ""}`}
       >
-        {/* FRONT */}
         <div ref={frontRef} className="absolute inset-0 backface-hidden">
           <CachedImage src={image} alt={imageAlt} className="w-full h-full pixelated" />
         </div>
 
-        {/* BACK */}
         <div
           className="absolute left-0 right-0 top-0 backface-hidden rotate-y-180"
           style={{ minHeight: frontHeight || "100%" }}
@@ -228,7 +174,6 @@ const EventsCard = ({
             className="border-2 border-white bg-[#0e1026] flex flex-col relative"
             style={{ minHeight: frontHeight || "100%" }}
           >
-            {/* Subtle diagonal scan lines overlay */}
             <div
               className="absolute inset-0 pointer-events-none opacity-[0.05]"
               style={{
@@ -236,19 +181,13 @@ const EventsCard = ({
                   "repeating-linear-gradient(45deg, transparent, transparent 2px, white 2px, white 3px)",
               }}
             />
-            {/* Corner glow accents */}
             <div className="absolute top-0 left-0 w-16 h-16 bg-purple-500/10 blur-xl pointer-events-none" />
             <div className="absolute bottom-0 right-0 w-16 h-16 bg-indigo-500/10 blur-xl pointer-events-none" />
 
-            {/* top row - title */}
             <div className="relative px-4 sm:px-5 md:px-6 lg:px-8 py-3 sm:py-3 md:py-4 lg:py-5 border-b-2 border-white/60 flex justify-center items-center shrink-0">
-              {/* Corner bracket - top left */}
               <div className="absolute top-2 left-2 sm:top-3 sm:left-3 w-3 h-3 sm:w-4 sm:h-4 border-l-2 border-t-2 border-white/40" />
-              {/* Corner bracket - top right */}
               <div className="absolute top-2 right-2 sm:top-3 sm:right-3 w-3 h-3 sm:w-4 sm:h-4 border-r-2 border-t-2 border-white/40" />
-              {/* Corner bracket - bottom left */}
               <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 w-3 h-3 sm:w-4 sm:h-4 border-l-2 border-b-2 border-white/40" />
-              {/* Corner bracket - bottom right */}
               <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 w-3 h-3 sm:w-4 sm:h-4 border-r-2 border-b-2 border-white/40" />
               <h3
                 className={`font-silkscreen text-white text-center ${
@@ -263,9 +202,7 @@ const EventsCard = ({
               </h3>
             </div>
 
-            {/* Date row */}
             <div className="relative p-2 sm:p-2.5 md:p-3 lg:p-3.5 border-b-2 border-white/60 font-sans text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl text-white flex items-center justify-start gap-2 group">
-              {/* Hover accent line */}
               <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-purple-400/0 group-hover:bg-purple-400/60 transition-colors" />
               <svg
                 className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-purple-400 shrink-0"
@@ -291,9 +228,7 @@ const EventsCard = ({
               <span>{formattedDate}</span>
             </div>
 
-            {/* Time row */}
             <div className="relative p-2 sm:p-2.5 md:p-3 lg:p-3.5 border-b-2 border-white/60 font-sans text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl text-white flex items-center justify-start gap-2 group">
-              {/* Hover accent line */}
               <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-indigo-400/0 group-hover:bg-indigo-400/60 transition-colors" />
               <svg
                 className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-indigo-400 shrink-0"
@@ -312,9 +247,7 @@ const EventsCard = ({
               <span>{time}</span>
             </div>
 
-            {/* location */}
             <div className="relative p-2 sm:p-2.5 md:p-3 lg:p-3.5 border-b-2 border-white/60 font-sans text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl text-white flex items-center justify-start gap-2 group">
-              {/* Hover accent line */}
               <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-cyan-400/0 group-hover:bg-cyan-400/60 transition-colors" />
               <svg
                 className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-cyan-400 shrink-0"
@@ -353,7 +286,6 @@ const EventsCard = ({
               </div>
             )}
 
-            {/* Description */}
             <div className="relative flex-1 min-h-0 px-4 sm:px-5 md:px-6 lg:px-8 xl:px-8 pt-3 sm:pt-4 md:pt-5 lg:pt-4 pb-2 sm:pb-3 h-auto">
               <p
                 className="font-rethink text-white leading-relaxed overflow-y-auto"
@@ -365,14 +297,12 @@ const EventsCard = ({
               </p>
             </div>
 
-            {/* Register button, share button */}
             <div className="p-2 sm:p-3 md:p-4 lg:p-5 shrink-0 flex justify-between items-center gap-2 sm:gap-3">
-              {/* Share button */}
               <button
                 className="bg-transparent hover:bg-white/10 transition-colors w-[32px] sm:w-[40px] md:w-[45px] h-[32px] sm:h-[40px] md:h-[45px] shrink-0 flex items-center justify-center"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (previewMode) return; // an admin's preview shares nothing
+                  if (previewMode) return;
                   if (navigator.share) {
                     navigator.share({
                       title: title,
@@ -405,7 +335,6 @@ const EventsCard = ({
                 </svg>
               </button>
 
-              {/* Register button */}
               {!isPastEvent ? (
                 <PixelatedButton
                   inactive="/buttons/register/register_inactive.png"

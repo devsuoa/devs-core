@@ -17,7 +17,6 @@ const AdminResetPassword: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user has a valid recovery session
     const checkSession = async () => {
       try {
         const {
@@ -48,13 +47,11 @@ const AdminResetPassword: React.FC = () => {
     setError("");
     setSuccess(false);
 
-    // Validate passwords match
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match");
       return;
     }
 
-    // Validate password length
     if (newPassword.length < 6) {
       setError("Password must be at least 6 characters long");
       return;
@@ -69,7 +66,6 @@ const AdminResetPassword: React.FC = () => {
       setNewPassword("");
       setConfirmPassword("");
 
-      // Redirect to login after 3 seconds
       setTimeout(() => {
         navigate("/admin/login");
       }, 3000);

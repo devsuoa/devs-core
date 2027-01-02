@@ -2,17 +2,6 @@ import { useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useSlideClock, useSlideTimeOffset } from "../engine/Timeline";
 
-/**
- * Shared pixel-art shell behind the "general" slides (intro, the "now let's
- * talk about you" pivot, recap, stat reveals, etc.) — a static twilight
- * gradient wash with a tilted, drifting checkerboard overlay on top. Same
- * low-res-buffer + `image-rendering: pixelated` technique and palette as
- * the mountain-climb percentile slide (`MountainProgressTracker.tsx`), so
- * both scenes read as one world. See MASTER.md "Design system" for the
- * source values.
- */
-
-// ---------- low-res buffer, scaled up via CSS for the hard pixel look ----------
 const W = 108;
 const H = 192;
 
@@ -21,11 +10,11 @@ const TILT_RAD = (18 * Math.PI) / 180;
 const DRIFT_PX_PER_SEC = 6;
 
 const BANDS: Array<{ stop: number; color: [number, number, number] }> = [
-  { stop: 0.0, color: [13, 7, 20] }, // --ink
-  { stop: 0.3, color: [42, 18, 69] }, // --deep-purple
-  { stop: 0.55, color: [123, 63, 228] }, // --hero-purple
-  { stop: 0.78, color: [155, 95, 240] }, // --glow-purple (brightest band)
-  { stop: 1.0, color: [74, 95, 217] }, // --support-blue
+  { stop: 0.0, color: [13, 7, 20] },
+  { stop: 0.3, color: [42, 18, 69] },
+  { stop: 0.55, color: [123, 63, 228] },
+  { stop: 0.78, color: [155, 95, 240] },
+  { stop: 1.0, color: [74, 95, 217] },
 ];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -46,7 +35,6 @@ function sampleBand(t: number): [number, number, number] {
   return BANDS[BANDS.length - 1].color;
 }
 
-/** Built once and cached — the wash is static, only the checker on top drifts. */
 let cachedWash: HTMLCanvasElement | null = null;
 function getWashCanvas(): HTMLCanvasElement {
   if (cachedWash) return cachedWash;
@@ -82,8 +70,6 @@ function drawFrame(ctx: CanvasRenderingContext2D, timeSec: number, reduced: bool
 
   const drift = reduced ? 0 : (timeSec * DRIFT_PX_PER_SEC) % (TILE * 2);
   ctx.save();
-  // Squares are drawn axis-aligned in a frame rotated around the canvas
-  // center, so on screen the checker itself reads as tilted.
   ctx.translate(W / 2, H / 2);
   ctx.rotate(TILT_RAD);
   ctx.translate(-W / 2, -H / 2);
@@ -124,7 +110,6 @@ interface PixelBackgroundProps {
   children?: ReactNode;
 }
 
-/** Twilight checker backdrop shared by the "general" slides. */
 export function PixelBackground({ durationMs, children }: PixelBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const elapsedMs = useSlideClock(durationMs);

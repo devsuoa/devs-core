@@ -5,27 +5,12 @@ import facebookIcon from "/socials/Facebook.png";
 import linkedinIcon from "/socials/LinkedIn.png";
 
 type SocialLinksProps = {
-  /**
-   * Show Instagram link
-   * @default true
-   */
   instagram?: boolean;
 
-  /**
-   * Show Facebook link
-   * @default true
-   */
   facebook?: boolean;
 
-  /**
-   * Show LinkedIn link
-   * @default true
-   */
   linkedin?: boolean;
 
-  /**
-   * Container class for extra styling
-   */
   className?: string;
 };
 

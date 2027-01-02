@@ -19,7 +19,6 @@ const prefetchEventImages = (events: PublicEvent[]) =>
 
 const MIN_SWIPE = 50;
 
-/** Cards per page: upcoming 2 below lg, else 3; past 3 on phones, 4 to lg, else 6. */
 function eventsPerPage(upcoming: boolean, width = window.innerWidth): number {
   if (upcoming) return width < 1024 ? 2 : 3;
   if (width < 640) return 3;
@@ -45,18 +44,12 @@ const TagButton: React.FC<{ active: boolean; onClick: () => void; children: Reac
   </button>
 );
 
-/**
- * One titled, paged grid of event cards with a tag filter (desktop) and swipe paging (touch), as
- * on the Events page. Used for upcoming and past events there and on the admin event to-do page.
- */
 export const EventSection: React.FC<{
   title: string;
   events: PublicEvent[];
   upcoming: boolean;
   renderCard: (event: PublicEvent) => React.ReactNode;
-  /** Shows the page this event is on, e.g. for a link to /events#id. */
   jumpToId?: string | null;
-  /** Extra classes for the phone-sized title, e.g. space above the first section. */
   mobileTitleClassName?: string;
 }> = ({ title, events, upcoming, renderCard, jumpToId, mobileTitleClassName = "" }) => {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
@@ -79,7 +72,6 @@ export const EventSection: React.FC<{
       const next = eventsPerPage(upcoming);
       setPerPage((prev) => {
         if (prev === next) return prev;
-        // Keep the page, unless it no longer exists with the new page size.
         setPage((p) => Math.min(p, Math.max(0, Math.ceil(filtered.length / next) - 1)));
         return next;
       });
@@ -115,12 +107,10 @@ export const EventSection: React.FC<{
 
   return (
     <>
-      {/* Phones and tablets: title only */}
       <div className={`lg:hidden ${mobileTitleClassName}`}>
         <PageTitle title={title} className="scale-110 ml-5" compact />
       </div>
 
-      {/* Desktop: title with the tag filter */}
       <div className="hidden lg:flex mx-auto w-[88.75vw] justify-between">
         <PageTitle title={title} className="pl-0! ml-20! scale-110" />
         <div className="flex items-center gap-3 mr-[4.725vw]">

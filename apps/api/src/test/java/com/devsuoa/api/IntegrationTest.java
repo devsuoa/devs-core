@@ -99,7 +99,6 @@ public abstract class IntegrationTest {
         r.add("devs.stripe.webhook-secret", () -> "whsec_test");
     }
 
-    /** A token shaped like the ones Supabase Auth issues to logged-in users. */
     public static String token(UUID user) {
         return token(user, SUPABASE_URL + "/auth/v1", "authenticated", Instant.now().plusSeconds(600), JWT_SECRET);
     }
@@ -127,7 +126,6 @@ public abstract class IntegrationTest {
         return "Bearer " + token(user);
     }
 
-    /** Runs SQL as the database owner, for test setup and for checking what was written. */
     public static <T> T sql(String query, Class<T> type) {
         try (Connection c = DriverManager.getConnection(jdbcUrl(), "postgres", "postgres");
                 var rs = c.createStatement().executeQuery(query)) {

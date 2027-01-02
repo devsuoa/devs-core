@@ -1,16 +1,9 @@
 import type { WrappedArchetype } from "../../lib/wrappedTypes";
 
-/**
- * Words for each DEVS archetype, shared by the archetype slide and the recap.
- * The rules that assign them live in SQL (public.wrapped_archetype); see
- * WrappedArchetype in src/lib/wrappedTypes.ts.
- */
+/** The rules that assign archetypes live in SQL (public.wrapped_archetype). */
 export type ArchetypeCopy = {
-  /** Display name, e.g. "THE NETWORKER". */
   label: string;
-  /** One or two sentences under the name. */
   description: string;
-  /** "Unlocked by" line: the rule that gave it to them. */
   unlockedBy: string;
   /** Closing line at the bottom of the slide. `{next}` is replaced with next year. */
   tagline: string;
@@ -64,7 +57,6 @@ export const ARCHETYPE_COPY: Record<WrappedArchetype, ArchetypeCopy> = {
   },
 };
 
-/** Tagline with `{next}` filled in from the period's end year. */
 export function archetypeTagline(archetype: WrappedArchetype, periodEnd: string): string {
   const year = Number(periodEnd.slice(0, 4));
   return ARCHETYPE_COPY[archetype].tagline.replace(

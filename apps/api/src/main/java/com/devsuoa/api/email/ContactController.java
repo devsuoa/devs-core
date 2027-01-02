@@ -69,7 +69,6 @@ public class ContactController {
         }
     }
 
-    /** Counts one message towards today (UTC) and returns the day, or empty if today's are used up. */
     private Optional<LocalDate> countOne() {
         return jdbc.sql("""
                 insert into public.contact_form_days as d (day) values ((now() at time zone 'utc')::date)

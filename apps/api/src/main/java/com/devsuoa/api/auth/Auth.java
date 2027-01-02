@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Static access to the caller, for services that are not handed it by a controller. */
 public final class Auth {
 
     private Auth() {}

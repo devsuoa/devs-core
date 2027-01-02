@@ -40,7 +40,7 @@ public class ProfileRepository {
                 .list();
     }
 
-    /** Makes an invited account an exec. Upserts in case the handle_new_user trigger hasn't run. */
+    /** Upserts in case the handle_new_user trigger hasn't run. */
     public void promote(UUID id, String username, String team) {
         jdbc.sql("""
                 insert into public.profiles (id, role, username, team)

@@ -68,7 +68,6 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
   const [bankProofFile, setBankProofFile] = useState<File | null>(null);
   const [needsSignup, setNeedsSignup] = useState(false);
   const [groupCode, setGroupCode] = useState("");
-  /** Group members the API says aren't registered yet. */
   const [notRegistered, setNotRegistered] = useState<string[]>([]);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [signupValues, setSignupValues] = useState<RSVPSignupValues>(EMPTY_SIGNUP_VALUES);
@@ -80,7 +79,6 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     onBackdropPointerUp,
     onBackdropPointerCancel,
   } = useDialogChrome(open, loading, onClose);
-  /** The "Response submitted" screen's auto-close, so reopening early can cancel it. */
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const clearSubmittedForm = () => {
@@ -121,7 +119,6 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     setInviteCopied(false);
   }, [open]);
 
-  // Load degree list on demand the first time the signup step is revealed.
   useEffect(() => {
     if (!needsSignup || allDegrees.length > 0) return;
     fetchDegrees([])
@@ -233,14 +230,12 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
     } catch (err) {
       setLoading(false);
 
-      // Non-member: reveal signup fields inline and keep all RSVP data in place.
       if (err instanceof NotMemberError) {
         setNeedsSignup(true);
         setError(null);
         return;
       }
 
-      // Group members who aren't registered: list them, with a sign-up link to share.
       if (err instanceof GroupNotRegisteredError) {
         setNotRegistered(err.emails);
         setInviteCopied(false);
@@ -248,7 +243,6 @@ const GenericRSVPDialog: React.FC<GenericRSVPDialogProps> = ({
         return;
       }
 
-      // Too many wrong group codes: a toast, with the API's message and the hours left.
       if (err instanceof ApiError && err.code === "code_locked") {
         showSiteToast(err.message, { variant: "error" });
         setError(null);

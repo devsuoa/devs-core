@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** Settings under {@code devs.*} in application.yml. */
 @ConfigurationProperties("devs")
 public record DevsProperties(
         String siteUrl,

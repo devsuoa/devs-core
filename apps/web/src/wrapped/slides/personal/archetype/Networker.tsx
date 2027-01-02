@@ -6,12 +6,6 @@ import { COLORS } from "../../../theme/fonts";
 import { ArchetypeLayout, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * THE NETWORKER: a "HELLO, I'M A" badge on the 3D lanyard, with a QR code to
- * the DEVS sign-up page. It swings in on its strap; drag it to swing it, tap
- * it to flip it to the member's industry stats.
- */
-
 const THEME: VariantTheme = {
   accent: COLORS.lilac,
   border: ["#B98AF0", "#666666"],

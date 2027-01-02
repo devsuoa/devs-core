@@ -235,10 +235,6 @@ export function getRestoreDescription(action: RestoreAction): {
   }
 }
 
-/**
- * Undoes one audit entry. The API checks the table is restorable and that the row hasn't
- * changed since this entry, then applies the undo and logs it as an undo of this entry.
- */
 export async function restoreAuditEntry(log: AuditLogRow): Promise<void> {
   if (!getRestoreAction(log)) throw new Error("This entry cannot be restored");
   await api(`/api/admin/audit-log/${encodeURIComponent(String(log.id))}/restore`, {

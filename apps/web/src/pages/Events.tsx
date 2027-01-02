@@ -17,12 +17,10 @@ const Events = () => {
   const { upcomingEvents, pastEvents: pastOldestFirst, loading, error } = useEvents();
   const pastEvents = useMemo(() => [...pastOldestFirst].reverse(), [pastOldestFirst]);
 
-  // state for focused event card (for overlay)
   const [focusedEventId, setFocusedEventId] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Email to prefill in RSVP dialog after returning from /join mid-RSVP
   const [postJoinRsvp, setPostJoinRsvp] = useState<{
     eventId: string;
     email: string;
@@ -56,36 +54,30 @@ const Events = () => {
     }
   }, []);
 
-  // Handle URL hash to auto-focus an event card (only on initial load)
   const initialHashProcessed = useRef(false);
   const [jumpToId, setJumpToId] = useState<string | null>(null);
 
   useEffect(() => {
-    // Only process hash once on initial load
     if (initialHashProcessed.current) return;
 
-    const hash = location.hash.slice(1); // Remove the # symbol
+    const hash = location.hash.slice(1);
     if (hash && !loading) {
-      // Find the event in upcoming or past events
       const allEvents = [...upcomingEvents, ...pastEvents];
       const targetEvent = allEvents.find((e) => e.id === hash);
 
       if (targetEvent) {
         initialHashProcessed.current = true;
 
-        // Resume RSVP after a signup completed as part of the RSVP flow
         const joinEmail = consumeSignupCompleteForEvent(hash);
         if (joinEmail) {
           setPostJoinRsvp({ eventId: hash, email: joinEmail });
         }
 
-        // Each section shows the page the event is on.
         setJumpToId(hash);
 
         // Set focused event after a short delay to allow page change
         setTimeout(() => {
           setFocusedEventId(hash);
-          // Scroll to the card
           const cardElement = document.getElementById(`event-card-${hash}`);
           if (cardElement) {
             cardElement.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -95,10 +87,8 @@ const Events = () => {
     }
   }, [location.hash, loading, upcomingEvents, pastEvents]);
 
-  // Close focused card when clicking overlay or pressing Escape
   const handleOverlayClick = useCallback(() => {
     setFocusedEventId(null);
-    // Clear the hash from URL without page reload
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, []);
 
@@ -112,11 +102,9 @@ const Events = () => {
     return () => window.removeEventListener("keydown", handleEscape);
   }, [focusedEventId, handleOverlayClick]);
 
-  // Handler for card flip changes
   const handleCardFlipChange = useCallback((eventId: string, flipped: boolean) => {
     if (flipped) {
       setFocusedEventId(eventId);
-      // Update URL hash
       window.history.replaceState(
         null,
         "",
@@ -172,7 +160,6 @@ const Events = () => {
 
   return (
     <main className="relative min-h-screen select-none">
-      {/* Focus overlay */}
       <AnimatePresence>
         {focusedEventId && (
           <motion.div
@@ -187,11 +174,6 @@ const Events = () => {
       </AnimatePresence>
 
       <BinaryBackground />
-
-      {/* Purple Star Field Background */}
-      {/*<div className="fixed inset-0 -z-10 pointer-events-none overflow-hidden opacity-50">
-        {starField}
-      </div>*/}
 
       <Header />
 

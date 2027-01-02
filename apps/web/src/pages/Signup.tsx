@@ -29,7 +29,6 @@ export type DegreeBlock = {
 const MAX_DEGREES = 2;
 const MAX_MAJORS = 2;
 
-// Below 1081px the form is one centred column; above it, an 8-column grid.
 const FIELD_LARGE = "relative w-full max-[1081px]:max-w-[18rem] min-[1081px]:col-span-4";
 const FIELD_MEDIUM = "relative w-full max-[1081px]:max-w-[18rem] min-[1081px]:col-span-2";
 const FIELD_LABEL =
@@ -288,7 +287,6 @@ const Signup: React.FC = () => {
             className={`font-pixelify glow bg-black/40 ${CONTAINER} border-[#6E80DA] ring-4 ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)] max-[1081px]:flex max-[1081px]:flex-col max-[1081px]:items-center max-[1081px]:gap-10 max-[1081px]:text-[0.8rem] max-[1081px]:border-2 max-[1081px]:rounded-lg min-[1081px]:grid min-[1081px]:grid-cols-8 min-[1081px]:grid-rows-6 min-[1081px]:gap-8 min-[1081px]:pt-10 min-[1081px]:border min-[1081px]:rounded-[1rem]`}
             onSubmit={handleSubmit}
           >
-            {/* FIRST NAME */}
             <div className={FIELD_LARGE}>
               <input
                 id="signup-first-name"
@@ -303,7 +301,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* Last Name */}
             <div className={FIELD_LARGE}>
               <input
                 id="signup-last-name"
@@ -318,7 +315,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* EMAIL */}
             <div className={FIELD_LARGE}>
               <input
                 id="signup-email"
@@ -334,12 +330,8 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* Gender */}
-
             <div className="relative w-full whitespace-nowrap max-[1081px]:max-w-[18rem] max-[1081px]:text-[0.8rem] min-[1081px]:col-span-4 min-[1081px]:mt-3">
-              {/* The segmented control container */}
               <div className="flex max-[1081px]:justify-center min-[1081px]:justify-around items-center text-white tracking-widest select-none">
-                {/* MALE Segment */}
                 <label className="cursor-pointer">
                   <input
                     type="radio"
@@ -359,7 +351,6 @@ const Signup: React.FC = () => {
 
                 <span className="mx-2">/</span>
 
-                {/* FEMALE Segment */}
                 <label className="cursor-pointer">
                   <input
                     type="radio"
@@ -379,7 +370,6 @@ const Signup: React.FC = () => {
 
                 <span className="mx-2">/</span>
 
-                {/* OTHER Segment */}
                 <label className="cursor-pointer">
                   <input
                     type="radio"
@@ -401,7 +391,6 @@ const Signup: React.FC = () => {
               </div>
             </div>
 
-            {/* UNIVERSITY */}
             <div className={FIELD_LARGE}>
               <div
                 tabIndex={0}
@@ -445,7 +434,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* UPI */}
             <div className={FIELD_MEDIUM}>
               <input
                 id="signup-upi"
@@ -459,7 +447,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* STUDENT ID */}
             <div className={FIELD_MEDIUM}>
               <input
                 id="signup-student-id"
@@ -480,7 +467,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* YEAR */}
             <div className={FIELD_MEDIUM}>
               <div
                 tabIndex={0}
@@ -526,7 +512,6 @@ const Signup: React.FC = () => {
               </label>
             </div>
 
-            {/* DEGREE / MAJOR BLOCKS */}
             {degreeBlocks.map((block, dIdx) => (
               <React.Fragment key={dIdx}>
                 <div className={FIELD_MEDIUM}>
@@ -608,7 +593,6 @@ const Signup: React.FC = () => {
                         const copy = [...degreeBlocks];
                         if (v?.id === "__none__") {
                           if (copy[dIdx].majors.length === 1) {
-                            // If it's the only major, set it to null instead of removing
                             copy[dIdx].majors[mIdx] = null;
                           } else {
                             copy[dIdx].majors.splice(mIdx, 1);
@@ -667,7 +651,6 @@ const Signup: React.FC = () => {
               </button>
             )}
 
-            {/* SUBMIT */}
             <div className="w-full max-[1081px]:max-w-[18rem] max-[1081px]:flex max-[1081px]:justify-center min-[1081px]:col-span-8">
               <button
                 type="submit"

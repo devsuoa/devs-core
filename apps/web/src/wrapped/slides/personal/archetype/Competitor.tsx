@@ -20,12 +20,6 @@ import {
 } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * COMPETITOR: an arcade victory screen. A blinking "PLAYER 1" HUD, a pixel
- * trophy that drops onto a first-place podium with a shine sweeping across
- * it, and the mascot doing a victory dance beside it.
- */
-
 const THEME: VariantTheme = {
   accent: COLORS.orange,
   border: ["#E8954A", "#666666"],
@@ -35,7 +29,6 @@ const THEME: VariantTheme = {
 const BEAT_MS = 480;
 const DANCE_FROM_MS = 1500;
 
-// 15x14 trophy. O outline, G gold, H highlight, D shade, S star.
 const TROPHY = [
   "..OOOOOOOOOOO..",
   "..OHGGGGGGGDO..",
@@ -64,7 +57,6 @@ const TROPHY_TOP = PODIUM.top - TROPHY_H + 4;
 const DANCER = { size: 340, centerX: 790, feetY: 960 };
 
 const SHINE_PALETTE = { x: "rgba(255,250,230,0.75)" };
-/** The trophy's gold cells inside a diagonal band at `k` (0..1 across), as a pixel overlay. */
 function shineRows(k: number): string[] {
   const pos = -4 + k * 26;
   return TROPHY.map((row, r) =>
@@ -77,7 +69,6 @@ function shineRows(k: number): string[] {
 function Trophy({ ms }: { ms: number }) {
   const drop = easeOutBack(progressBetween(ms, 500, 700));
   const bob = ms > 1400 ? 6 * Math.sin((2 * Math.PI * (ms - 1400)) / 1800) : 0;
-  // A shine band sweeps across every 2.4s.
   const shine = ms > 1600 ? ((ms - 1600) % 2400) / 700 : -1;
   return (
     <div
@@ -160,7 +151,6 @@ function VictoryDancer({ ms }: { ms: number }) {
   const dancing = ms >= DANCE_FROM_MS;
   const beat = Math.floor(since / BEAT_MS);
   const frac = (since % BEAT_MS) / BEAT_MS;
-  // Victory poses: the arm-up ones (0, 4) on every other beat.
   const pose = dancing ? [0, 2, 4, 1, 0, 3, 4, 2][beat % 8] : 1;
   const lift = dancing ? Math.sin(Math.PI * frac) * 22 : 0;
   const h = (434 / 423) * DANCER.size;
@@ -182,7 +172,6 @@ function VictoryDancer({ ms }: { ms: number }) {
   );
 }
 
-/** Pixel sparks bursting from the trophy on the beat. */
 function Sparks({ ms }: { ms: number }) {
   if (ms < DANCE_FROM_MS) return null;
   const since = ms - DANCE_FROM_MS;

@@ -44,7 +44,6 @@ const SignupOption: React.FC<{
   </PixelOption>
 );
 
-/** Sign-up details for an RSVP email that isn't a member yet. Checked by validateSignupValues. */
 export const SignupFields: React.FC<{
   signupValues: RSVPSignupValues;
   setSignupValues: React.Dispatch<React.SetStateAction<RSVPSignupValues>>;

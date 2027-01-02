@@ -32,10 +32,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The exec task tracker. Execs see and change only their own team's tasks; the president and
- * senior advisor see and change every team's. Another team's task looks like it doesn't exist (404).
- */
+/** Another team's task must look like it doesn't exist (404). */
 @RestController
 public class TaskController {
 
@@ -79,7 +76,6 @@ public class TaskController {
         this.profiles = profiles;
     }
 
-    /** SQL that limits a query to the tasks the logged-in exec may see and change. */
     private static final String MY_TEAMS = "(:all or team::text = :myTeam)";
 
     @GetMapping("/api/admin/tasks")
@@ -146,10 +142,6 @@ public class TaskController {
         if (n == 0) throw ApiException.notFound("Task");
     }
 
-    /**
-     * Saves a drag-and-drop: new status and position for each moved task, all or nothing.
-     * One task the exec can't change (or that doesn't exist) fails the whole save with 404.
-     */
     @PutMapping("/api/admin/tasks/lanes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -195,7 +187,6 @@ public class TaskController {
                 .single();
     }
 
-    /** Only the author can edit their comment. */
     @PatchMapping("/api/admin/task-comments/{id}")
     @Transactional
     Comment editComment(@PathVariable UUID id, @Valid @RequestBody CommentBody body) {
@@ -210,7 +201,6 @@ public class TaskController {
                 .single();
     }
 
-    /** The author, or a superuser, can delete a comment. */
     @DeleteMapping("/api/admin/task-comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -228,7 +218,6 @@ public class TaskController {
         if (!visible) throw ApiException.notFound("Task");
     }
 
-    /** Execs can only put tasks on their own team, unless they see every team. */
     private static void requireOwnTeam(String team) {
         CurrentUser me = Auth.require();
         if (!me.seesAllTeams() && !team.equals(me.team())) {

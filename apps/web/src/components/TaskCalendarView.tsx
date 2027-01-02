@@ -35,7 +35,7 @@ export default function TaskCalendarView({
     const start = startOfMonth(currentMonth);
     const end = endOfMonth(currentMonth);
 
-    const firstDay = start.getDay(); // 0 = Sun
+    const firstDay = start.getDay();
     const totalDays = end.getDate();
 
     const cells: Date[] = [];
@@ -71,7 +71,6 @@ export default function TaskCalendarView({
 
   return (
     <div className="border-2 border-[#6E80DA] rounded-2xl bg-black/30 p-3 sm:p-4 overflow-x-auto">
-      {/* HEADER */}
       <div className="flex items-center justify-between mb-3 sm:mb-4">
         <button
           onClick={() =>
@@ -99,7 +98,6 @@ export default function TaskCalendarView({
         </button>
       </div>
 
-      {/* WEEKDAYS - short on mobile, full on larger screens */}
       <div className="hidden sm:grid grid-cols-7 text-xs text-white/50 mb-2 min-w-[280px]">
         {weekdays.map((d) => (
           <div key={d} className="text-center">
@@ -115,7 +113,6 @@ export default function TaskCalendarView({
         ))}
       </div>
 
-      {/* GRID */}
       <div className="grid grid-cols-7 gap-1 sm:gap-2 min-w-[280px]">
         {days.map((date, idx) => {
           const key = formatDateKey(date);

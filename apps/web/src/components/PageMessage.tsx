@@ -4,10 +4,8 @@ import Footer from "./Footer";
 import { PageTitle } from "./PageTitle";
 import BinaryBackground from "./BinaryBackground";
 
-/** A page with just one message on it, e.g. "Loading..." or why it couldn't load. */
 export const PageMessage: React.FC<{
   title?: string;
-  /** The moving binary background, as on the events pages. */
   background?: boolean;
   error?: boolean;
   children: React.ReactNode;

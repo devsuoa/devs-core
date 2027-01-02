@@ -1,19 +1,8 @@
 type SponsorItemProps = {
-  /**
-   * Name of the sponsor
-   * @example "Jane Street"
-   */
   name: string;
 
-  /**
-   * Logo of the sponsor displayed below the image
-   * @example "/sponsors/gold/jane_street_logo.png"
-   */
   logo: string;
 
-  /**
-   * Class name for the container for extra styling
-   */
   className?: string;
 };
 

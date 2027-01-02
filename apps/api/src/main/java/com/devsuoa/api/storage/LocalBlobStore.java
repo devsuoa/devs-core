@@ -9,7 +9,6 @@ import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Stores files in a folder. For Docker dev only, so nobody needs Supabase Storage keys locally. */
 @Component
 @ConditionalOnProperty(name = "devs.storage.mode", havingValue = "local")
 public class LocalBlobStore implements BlobStore {

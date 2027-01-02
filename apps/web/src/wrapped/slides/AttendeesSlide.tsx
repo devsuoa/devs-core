@@ -20,13 +20,10 @@ const FADE_S = 0.5;
 const FADE_STAGGER_S = 0.25;
 const TEXT_DELAY_MS = 1300;
 
-// Crowd hop: each row bounces off the floor on a ~110bpm beat, the back row
-// half a beat behind so the room reads as a crowd rather than one sprite.
 const BEAT_S = 0.55;
 const FRONT_HOP_PX = 16;
 const BACK_HOP_PX = 10;
 
-/** Height of a floor-to-floor hop at time `t`, 0 on the beat, peaking mid-beat. */
 function hop(timeSec: number, amplitudePx: number, phaseBeats = 0): number {
   return amplitudePx * Math.abs(Math.sin(Math.PI * (timeSec / BEAT_S + phaseBeats)));
 }
@@ -62,7 +59,6 @@ export function AttendeesSlide({ data, durationMs }: SlideProps) {
   const textRef = useRef<HTMLDivElement>(null);
   const progress = useCountUp(durationMs, TEXT_DELAY_MS);
 
-  // Bounce is a pure function of the slide clock, like the rest of the motion.
   const elapsedMs = useSlideClock(durationMs);
   const timeSec = prefersReducedMotion() ? 0 : elapsedMs / 1000;
 
@@ -86,7 +82,6 @@ export function AttendeesSlide({ data, durationMs }: SlideProps) {
 
   return (
     <PixelBackground durationMs={durationMs}>
-      {/* Back to front: stage backdrop, stage deck, back crowd row, front crowd row. */}
       <SceneLayer fadeRef={stageRef}>
         <PlacedImage src={`${ASSETS}/stage.png`} left={-40} top={-137} width={1160} height={2057} />
       </SceneLayer>

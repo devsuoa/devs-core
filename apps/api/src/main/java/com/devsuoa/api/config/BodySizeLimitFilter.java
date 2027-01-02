@@ -58,7 +58,6 @@ public class BodySizeLimitFilter extends OncePerRequestFilter {
         chain.doFilter(new Capped(request), response);
     }
 
-    /** Thrown while reading a body that gave no length; answered with a 413 by {@link GlobalExceptionHandler}. */
     public static final class TooLargeException extends IOException {
         TooLargeException() {
             super("Request body over " + MAX_BYTES + " bytes");

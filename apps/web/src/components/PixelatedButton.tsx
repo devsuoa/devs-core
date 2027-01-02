@@ -9,36 +9,16 @@ type PixelatedButtonProps = {
    */
   to?: string;
 
-  /**
-   * Inactive Image
-   */
   inactive: string;
 
-  /**
-   * Hover Image
-   */
   hover: string;
 
-  /**
-   * Clicked Image
-   */
   clicked: string;
 
-  /**
-   * Additional CSS Classes
-   * @example "w-[140px]"
-   */
   className?: string;
 
-  /**
-   * Image Alt Text
-   */
   alt?: string;
 
-  /**
-   * Click handler (used when no `to` is provided)
-   * @example () => { console.log("Button clicked"); }
-   */
   onClick?: () => void;
 };
 
@@ -69,7 +49,6 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
       onMouseDown={() => setIsActive(true)}
       onMouseUp={() => setIsActive(false)}
     >
-      {/* Inactive */}
       <img
         src={inactive}
         alt={alt}
@@ -82,7 +61,6 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
       />
 
       {/* Hover and clicked images repeat the same name, so only the first carries alt */}
-      {/* Hover */}
       <img
         src={hover}
         alt=""
@@ -94,7 +72,6 @@ const PixelatedButton: React.FC<PixelatedButtonProps> = ({
         draggable={false}
       />
 
-      {/* Clicked */}
       <img
         src={clicked}
         alt=""

@@ -28,7 +28,6 @@ class RsvpApiTest extends IntegrationTest {
 
     @Autowired MockMvc mvc;
 
-    /** A member only the calling test uses, so saved RSVPs can't clash with other test classes. */
     private static String member(String email, long studentId) {
         sql("""
                 insert into public.members (email, first_name, last_name, gender, student_id, university_year, university)
@@ -108,7 +107,6 @@ class RsvpApiTest extends IntegrationTest {
         rsvp(datedEvent(-1), body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("event_over"));
-        // Still open on the day itself, like the site's RSVP button.
         rsvp(datedEvent(0), body).andExpect(status().isCreated());
     }
 
@@ -123,7 +121,6 @@ class RsvpApiTest extends IntegrationTest {
 
     @Test
     void refusesGroupsOverTheLimit() throws Exception {
-        // The free workshop allows groups of up to 4.
         rsvp(FREE_EVENT, """
                 {"leader_email": "tane@example.test",
                  "group_emails": ["a@example.test", "b@example.test", "c@example.test", "d@example.test"],
@@ -135,7 +132,6 @@ class RsvpApiTest extends IntegrationTest {
 
     @Test
     void refusesRsvpsOnceTheEventIsFull() throws Exception {
-        // The tiny meetup has one seat.
         rsvp(TINY_EVENT, """
                 {"leader_email": "tane@example.test"}
                 """)
@@ -185,8 +181,6 @@ class RsvpApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("invalid_input"));
     }
 
-    // ---- Bank transfer: POST /api/events/{id}/rsvps/bank-transfer ----
-
     /** The first bytes of every PNG, which is all ImageFile looks at. */
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 0};
 
@@ -226,7 +220,6 @@ class RsvpApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("proof_reused"));
         assertThat(sql("select count(*) from public.events_rsvp where email = 'proof-second@example.test'", Long.class)).isZero();
 
-        // Once the first RSVP is cancelled (e.g. refunded), the screenshot is free again.
         sql("update public.events_rsvp set cancelled_at = now(), cancel_reason = 'cancelled' where email = 'proof-first@example.test'"
                 + " returning 1", Integer.class);
         bankTransfer(PAID_EVENT, "{\"leader_email\": \"proof-second@example.test\"}", screenshot).andExpect(status().isCreated());

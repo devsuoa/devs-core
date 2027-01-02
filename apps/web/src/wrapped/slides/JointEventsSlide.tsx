@@ -11,7 +11,6 @@ import type { SlideProps } from "../engine/SlideRegistry";
 
 const ASSETS = "/wrapped/joint-events";
 
-/** Partner society logos, dropped one after another from above the frame to pile up at the bottom. */
 const LOGOS: DropBody[] = [
   {
     shape: "rect",

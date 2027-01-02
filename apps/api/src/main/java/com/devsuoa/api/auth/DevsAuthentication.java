@@ -5,7 +5,6 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** A verified Supabase JWT plus the profile it belongs to. */
 public class DevsAuthentication extends AbstractAuthenticationToken {
 
     private final Jwt jwt;

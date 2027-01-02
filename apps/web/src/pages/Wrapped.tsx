@@ -78,7 +78,6 @@ const WrappedExperience: React.FC = () => {
     }
   }, []);
 
-  // Closing clears the data and returns to the form.
   const close = useCallback(() => {
     requestId.current++;
     setState({ phase: "form", notice: null });

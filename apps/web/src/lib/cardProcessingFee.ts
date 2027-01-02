@@ -6,7 +6,6 @@
 export const DEFAULT_STRIPE_CARD_FEE_PERCENT = 0.029;
 export const DEFAULT_STRIPE_CARD_FEE_FIXED_NZD = 0.3;
 
-/** Total charged for card checkout: (per-person price × seats) + % + fixed (same formula as the API's checkout endpoint). */
 export function cardCheckoutTotalFromBaseAmount(base: number): number {
   if (!Number.isFinite(base) || base <= 0) return 0;
   // Whole numbers only, so it rounds half-up exactly like the API's BigDecimal maths. Plain decimals

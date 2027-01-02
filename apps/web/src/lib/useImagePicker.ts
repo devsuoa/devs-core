@@ -1,11 +1,6 @@
 import React, { useRef, useState } from "react";
 
-/**
- * Click-or-drop picking of one image file, shared by the upload boxes. Spread `dropProps` on the
- * drop target and `inputProps` on a hidden <input>; `open()` shows the file chooser. While
- * `onImage` runs (e.g. an upload) `busy` is true and new files are ignored. Only checks the file
- * claims to be an image: the API checks what it really is.
- */
+/** Only checks the file claims to be an image: the API checks what it really is. */
 export function useImagePicker(
   onImage: (file: File) => void | Promise<void>,
   onError: (message: string) => void,

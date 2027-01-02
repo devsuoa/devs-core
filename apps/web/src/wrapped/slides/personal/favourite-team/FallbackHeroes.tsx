@@ -11,14 +11,6 @@ import { COLORS, DISPLAY_FONT } from "../../../theme/fonts";
 import { TEAM_ACCENT, TEAM_LABEL, seeded } from "./shared";
 import type { WrappedTeam } from "../../../../lib/wrappedTypes";
 
-/**
- * Heroes for the cases without one of the four teams:
- *  - UndecidedHero: no favourite yet (0 events). The mascot ponders while a
- *    roulette of the four teams spins and never lands.
- *  - MysteryHero: a favourite tag that isn't one of the four teams. The
- *    mascot waves under a spotlight with sparkles.
- */
-
 const ORDER: WrappedTeam[] = ["tech", "industry", "social", "competitions"];
 
 function MascotEntrance({ t, children }: { t: number; children: ReactNode }) {
@@ -40,7 +32,6 @@ function MascotEntrance({ t, children }: { t: number; children: ReactNode }) {
 export function UndecidedHero({ t }: { t: number }) {
   const tilt = 5 * Math.sin(t / 700);
   const bob = 10 * Math.sin(t / 450);
-  // Roulette: the highlight hops team to team, never settling.
   const hop = Math.floor(Math.max(0, t - 900) / 260) % ORDER.length;
   const chipsK = easeOutCubic(progressBetween(t, 700, 500));
   return (
@@ -54,7 +45,6 @@ export function UndecidedHero({ t }: { t: number }) {
           style={{ transformOrigin: "50% 100%", transform: `rotate(${tilt}deg)` }}
         />
         {[0, 1, 2].map((i) => {
-          // Question marks float up from the mascot's head on a loop.
           const cycle = 1800;
           const local = (((t - 500 + i * (cycle / 3)) % cycle) + cycle) % cycle;
           const p = local / cycle;
@@ -129,7 +119,6 @@ const SPARKLES = (() => {
 })();
 
 function Sparkle({ x, y, size, k }: { x: number; y: number; size: number; k: number }) {
-  // A pixel "+" sparkle.
   return (
     <div
       style={{

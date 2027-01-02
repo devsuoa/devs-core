@@ -30,15 +30,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Who may call what. Everything not listed as public needs a valid Supabase JWT, and
- * anything not matched at all is denied, so a new endpoint is closed until someone opens it.
- */
+/** Anything not matched at all is denied, so a new endpoint is closed until someone opens it. */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    /** Endpoints anyone may call without logging in. Kept in one place so the tests can check it. */
+    /** Kept in one place so the tests can check it. */
     public static final List<String[]> PUBLIC_ENDPOINTS = List.of(
             new String[] {"GET", "/api/health"},
             new String[] {"GET", "/api/events"},

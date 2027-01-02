@@ -5,19 +5,12 @@ import { COLORS } from "../../../theme/fonts";
 import { ArchetypeLayout, PixelGrid, PixelLabelAt, rise, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * GHOST MEMBER: a translucent pixel ghost that fades in, floats up and down
- * over its shadow, glances side to side and flickers now and then, in front
- * of faint outlined block shapes that haunt in and out.
- */
-
 const THEME: VariantTheme = {
   accent: "#BDB4D6",
   border: ["#BDB4D6", "#666666"],
   word: { face: "#F1EEFA", shadow: "#6F6596" },
 };
 
-// 14x14 ghost body; G body, M mouth. Eyes drawn on top so they can glance around.
 const GHOST = [
   ".....GGGG.....",
   "...GGGGGGGG...",
@@ -40,7 +33,6 @@ const GHOST_W = 14 * CELL;
 const GHOST_LEFT = 540 - GHOST_W / 2;
 const GHOST_TOP = 380;
 
-/** Faint outlined block shapes behind the ghost (cells of 60px). */
 const BLOCKS: Array<{ cells: Array<[number, number]>; left: number; top: number; phase: number }> =
   [
     {
@@ -82,7 +74,6 @@ const BLOCKS: Array<{ cells: Array<[number, number]>; left: number; top: number;
 const BLOCK_CELL = 64;
 
 function blockPath(cells: Array<[number, number]>): string {
-  // Outline each cell's exposed edges, so the shape reads as one outline.
   const has = (x: number, y: number) => cells.some(([cx, cy]) => cx === x && cy === y);
   let d = "";
   for (const [x, y] of cells) {
@@ -98,12 +89,10 @@ function GhostHero({ data, ms }: HeroProps) {
   const fade = easeOutCubic(progressBetween(ms, 200, 1400));
   const s = ms / 1000;
   const float = -22 * Math.sin((2 * Math.PI * s) / 2.6);
-  const lift = (float + 22) / 44; // 0 low … 1 high
-  // A quick flicker every ~3.4s.
+  const lift = (float + 22) / 44;
   const flickerPhase = (ms - 2200) % 3400;
   const flicker =
     ms > 2200 && flickerPhase < 240 ? (Math.floor(flickerPhase / 60) % 2 ? 0.35 : 0.8) : 1;
-  // Eyes glance left, centre, right, centre.
   const glance = ms < 1800 ? 0 : [0, -1, 0, 1][Math.floor((ms - 1800) / 1100) % 4];
   const n = data.member.eventsAttended;
 
@@ -137,7 +126,6 @@ function GhostHero({ data, ms }: HeroProps) {
         );
       })}
 
-      {/* Shadow: smaller and fainter as the ghost rises. */}
       <div
         style={{
           position: "absolute",

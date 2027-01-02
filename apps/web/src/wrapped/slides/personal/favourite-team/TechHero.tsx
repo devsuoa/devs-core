@@ -3,13 +3,6 @@ import { COLORS, MONO_FONT } from "../../../theme/fonts";
 import { clip, teamEvents } from "./shared";
 import type { Member } from "./shared";
 
-/**
- * Tech: a terminal window types out `devs wrapped --favourite-team`, scans
- * their events, lists their tech events (each tagged TECH) and lands on the
- * result, character by character from the slide clock, with a blinking block
- * cursor. The mascot drops out from behind the window and hangs off its edge.
- */
-
 const WIN = { left: 64, top: 232, width: 952, height: 650 };
 const BAR_H = 84;
 const FONT = 34;
@@ -85,12 +78,10 @@ function buildLines(member: Member): Line[] {
 }
 
 const TYPE_START = 500;
-/** "$ " is on screen from the start; typing begins after it. */
 const PRE_TYPED = 2;
 const LINE_PAUSE = 110;
 const CMD_PAUSE = 320;
 
-/** When each line starts and ends typing. */
 function schedule(lines: Line[]) {
   let at = TYPE_START;
   return lines.map((line, i) => {
@@ -118,7 +109,6 @@ function Cursor({ on }: { on: boolean }) {
   );
 }
 
-/** Pendulum swing of the hanging mascot after it drops (degrees). */
 function hangSwing(t: number, dropAt: number) {
   const s = t - dropAt;
   const idle = 2 * Math.sin(t / 650);
@@ -139,12 +129,10 @@ export function TechHero({ member, t }: { member: Member; t: number }) {
   const winK = easeOutCubic(progressBetween(t, 0, 500));
   const blink = Math.floor(t / 530) % 2 === 0;
 
-  // Mascot slides down from behind the window once the command has run.
   const dropAt = times[0].end + 200;
   const drop = easeOutBack(progressBetween(t, dropAt, 600));
   const hangTop = WIN.top + WIN.height - HANG_SIZE * 0.11 - 22;
 
-  // Which line is being typed (cursor follows it).
   let activeLine = -1;
   times.forEach((tm, i) => {
     if (t >= (i === 0 ? 0 : tm.start)) activeLine = i;
@@ -160,7 +148,6 @@ export function TechHero({ member, t }: { member: Member; t: number }) {
         transform: `translateY(${(1 - winK) * 50}px)`,
       }}
     >
-      {/* Behind the window: hidden until it drops. */}
       <Mascot
         pose="hang"
         left={GRIP_X - HANG_SIZE * 0.69}

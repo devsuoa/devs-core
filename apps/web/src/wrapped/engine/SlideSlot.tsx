@@ -20,18 +20,8 @@ interface SlotMotion {
 }
 
 /**
- * How each transition moves a slide's two layers: `base` (the scene) and
- * `card` (its text on the shared stat card, above the card itself).
- *
- * - dissolve: the incoming scene fades in over the outgoing one, which holds
- *   still underneath so the two never both go see-through at once.
- * - crt: the incoming scene powers on like an old TV — a thin horizontal
- *   line that snaps open to full height.
- * - parallax: two-speed push — the incoming scene slides in over the top
- *   while the outgoing one drifts back at a third of the speed.
- *
- * Outgoing card text clears immediately, so the shared card underneath can
- * carry straight on into the next slide's text.
+ * Outgoing card text clears immediately, so the shared card underneath can carry straight on
+ * into the next slide's text.
  */
 function slotMotion(layer: Layer, { kind, direction }: SlideTransition): SlotMotion {
   const settled = { opacity: 1, x: 0, scaleY: 1 };
@@ -63,22 +53,16 @@ function slotMotion(layer: Layer, { kind, direction }: SlideTransition): SlotMot
 interface SlideSlotProps {
   slide: SlideConfig;
   data: WrappedData;
-  /** Where this slide starts on the story-wide timeline. */
   offsetMs: number;
   leaving: boolean;
-  /** The transition in progress, or null when the slide is just sitting there. */
   transition: SlideTransition | null;
-  /** Whether this slide mounted as the incoming side of a transition (vs. a hard cut / first load). */
   animateIn: boolean;
-  /** Called once the incoming slide's scene has finished moving into place. */
   onEntered?: () => void;
 }
 
 /**
- * One slide mounted in the story: its scene, plus a separate layer stacked
- * above the shared StoryCard that its <OnCard> content portals into. Both
- * layers stay mounted (same React key) as the slide goes from incoming to
- * outgoing, so its clock and timelines carry on uninterrupted.
+ * Both layers stay mounted (same React key) as the slide goes from incoming to outgoing, so its
+ * clock and timelines carry on uninterrupted.
  */
 export function SlideSlot({
   slide,

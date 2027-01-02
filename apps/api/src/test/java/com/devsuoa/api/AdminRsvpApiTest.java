@@ -73,7 +73,6 @@ class AdminRsvpApiTest extends IntegrationTest {
         mvc.perform(post("/api/admin/rsvps/" + id + "/cancel").header("Authorization", bearer(ADMIN)))
                 .andExpect(status().isNotFound());
 
-        // Not even an audit undo can bring its seat back.
         String entry = sql("select id::text from public.admin_audit_log where target_table = 'events_rsvp' and target_id = '" + id
                 + "' and action = 'UPDATE' order by created_at desc limit 1", String.class);
         mvc.perform(post("/api/admin/audit-log/" + entry + "/restore").header("Authorization", bearer(SUPERUSER)))

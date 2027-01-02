@@ -2,7 +2,6 @@ import React from "react";
 import { useImagePicker } from "../../../lib/useImagePicker";
 import { uploadEventImage } from "../../../lib/manageEventsController";
 
-/** Upload box for an event's image. The API checks the file's type and size again. */
 export const ImageDropZone: React.FC<{
   imageUrl: string | null;
   onUpload: (url: string) => void;
@@ -19,7 +18,6 @@ export const ImageDropZone: React.FC<{
   const uploading = picker.busy;
 
   return (
-    // The whole row still takes a dropped file.
     <div
       className={`flex flex-wrap items-center gap-3 rounded border-2 border-dashed p-1 transition-colors ${
         picker.dragOver ? "border-white/60 bg-white/5" : "border-transparent"

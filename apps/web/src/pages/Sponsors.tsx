@@ -12,7 +12,6 @@ import { Draggable } from "gsap/all";
 import sponsorsData from "../data/current_sponsors.json";
 import BinaryBackground from "../components/BinaryBackground";
 
-// Register GSAP plugins
 gsap.registerPlugin(ScrollTrigger, Draggable);
 
 interface SponsorCard {
@@ -63,14 +62,13 @@ const SponsorsContent: React.FC = () => {
         scrubRef.current.vars.offset = newOffset;
         scrubRef.current.invalidate().restart();
       }
-    }, 3000); // Auto-scroll
+    }, 3000);
   };
 
   const pauseAutoScroll = () => {
     stopAutoScroll();
     isAutoScrollActiveRef.current = false;
 
-    // Resume auto-scroll after 5 seconds of inactivity
     resumeTimeoutRef.current = setTimeout(() => {
       startAutoScroll();
     }, 5000);
@@ -94,7 +92,6 @@ const SponsorsContent: React.FC = () => {
     pauseAutoScroll();
   };
 
-  // Duplicate sponsors for seamless loop
   const sponsorCards: SponsorCard[] = [
     ...(sponsorsData as SponsorCard[]),
     ...(sponsorsData as SponsorCard[]),
@@ -106,13 +103,11 @@ const SponsorsContent: React.FC = () => {
     const ctx = gsap.context(() => {
       const cards = gsap.utils.toArray<HTMLLIElement>(".sponsor-card");
 
-      // Set initial state
       gsap.set(cards, { xPercent: 400, opacity: 0, scale: 0 });
 
       const spacing = 0.1;
       const snapTime = gsap.utils.snap(spacing);
 
-      // Animation function for each card
       const animateFunc = (element: HTMLElement) => {
         const tl = gsap.timeline();
         tl.fromTo(
@@ -142,19 +137,17 @@ const SponsorsContent: React.FC = () => {
         return tl;
       };
 
-      // Build seamless loop
       const buildSeamlessLoop = (
         items: HTMLElement[],
         spacing: number,
         animateFunc: (element: HTMLElement) => gsap.core.Timeline,
       ) => {
-        // Calculate overlap - how many items we need for smooth looping
         const overlap = Math.ceil(1 / spacing);
 
         // Ensure startTime is always greater than overlap * spacing to prevent negative duration
         // The minimum buffer (0.5) must be at least overlap * spacing + a small positive value
         const overlapTime = overlap * spacing;
-        const minBuffer = overlapTime + 0.1; // Ensure positive duration for loop-back
+        const minBuffer = overlapTime + 0.1;
         const startTime = items.length * spacing + Math.max(0.5, minBuffer);
 
         const loopTime = (items.length + overlap) * spacing + 1;
@@ -180,7 +173,6 @@ const SponsorsContent: React.FC = () => {
           }
         }
 
-        // Calculate durations - both must be positive for proper animation
         const forwardDuration = loopTime - startTime;
         const loopBackDuration = startTime - overlapTime;
 
@@ -226,7 +218,6 @@ const SponsorsContent: React.FC = () => {
         scrub.invalidate().restart();
       };
 
-      // Draggable setup
       if (dragProxyRef.current && cardsRef.current) {
         Draggable.create(dragProxyRef.current, {
           type: "x",
@@ -240,7 +231,6 @@ const SponsorsContent: React.FC = () => {
             updateProgress(newOffset);
           },
           onDragEnd() {
-            // Optionally snap to nearest card
             const snappedOffset = snapTime(scrub.vars.offset);
             updateProgress(snappedOffset);
           },
@@ -248,13 +238,11 @@ const SponsorsContent: React.FC = () => {
       }
     }, galleryRef);
 
-    // Cleanup
     return () => {
       ctx.revert();
     };
   }, []);
 
-  // Auto-scroll effect
   useEffect(() => {
     const timer = setTimeout(() => {
       startAutoScroll();
@@ -273,7 +261,6 @@ const SponsorsContent: React.FC = () => {
       <main className="min-h-screen overflow-x-hidden">
         <PageTitle title="Our Sponsors" className="p-0" />
 
-        {/* Carousel Section */}
         <div className="flex flex-col items-center w-full gap-5 -mt-20 md:mt-5 pt-5 sm:pt-0">
           <div
             ref={galleryRef}
@@ -295,7 +282,6 @@ const SponsorsContent: React.FC = () => {
             </ul>
           </div>
 
-          {/* Navigation Buttons */}
           <div className="flex items-center justify-center gap-3 sm:gap-4">
             <button
               onClick={handlePrev}
@@ -329,7 +315,6 @@ const SponsorsContent: React.FC = () => {
           </p>
         </div>
 
-        {/* Sponsor Submission Form */}
         <div className="py-16 px-10 md:px-0 ">
           <div className="flex justify-center">
             <h2 className="text-center font-silkscreen text-white mb-12 text-[clamp(1rem,4vw,2.5rem)] whitespace-nowrap">
@@ -339,7 +324,6 @@ const SponsorsContent: React.FC = () => {
           <SponsorForm />
         </div>
 
-        {/* Drag Proxy */}
         <div ref={dragProxyRef} className="drag-proxy invisible absolute" />
       </main>
       <Footer />

@@ -12,12 +12,6 @@ import { NetworkerVariant } from "./archetype/Networker";
 import { HEAD_SRC } from "./archetype/AllRounder";
 import { PartyAnimalVariant } from "./archetype/PartyAnimal";
 
-/**
- * "YOUR DEVS ARCHETYPE IS …": one variant per archetype, each with its own
- * animated hero over the shared layout (archetype/shared.tsx). The networker
- * variant's lanyard can be dragged and flipped.
- */
-
 const VARIANTS: Record<WrappedArchetype, ComponentType<SlideProps>> = {
   "ghost-member": GhostMemberVariant,
   "devs-star": DevsStarVariant,
@@ -28,7 +22,6 @@ const VARIANTS: Record<WrappedArchetype, ComponentType<SlideProps>> = {
   competitor: CompetitorVariant,
 };
 
-/** The member's archetype; with none computed, a ghost under 2 events, else an all-rounder. */
 export function resolveArchetype(data: WrappedData): WrappedArchetype {
   return data.member.archetype ?? (data.member.eventsAttended < 2 ? "ghost-member" : "all-rounder");
 }

@@ -184,7 +184,6 @@ export default function TaskTracker() {
           className="p-0"
         />
 
-        {/* ACTION BAR */}
         <div className="mt-4 md:mt-6 mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <button
             onClick={() => {
@@ -226,7 +225,6 @@ export default function TaskTracker() {
           </p>
         )}
 
-        {/* BOARD VIEW */}
         {tasksLoaded && !loadError && viewMode === "board" && (
           <DndContext
             sensors={sensors}
@@ -250,7 +248,6 @@ export default function TaskTracker() {
           </DndContext>
         )}
 
-        {/* LIST VIEW */}
         {tasksLoaded && !loadError && viewMode === "list" && (
           <TaskListView
             tasks={visibleTasks}
@@ -261,7 +258,6 @@ export default function TaskTracker() {
           />
         )}
 
-        {/* CALENDAR VIEW */}
         {tasksLoaded && !loadError && viewMode === "calendar" && (
           <TaskCalendarView
             tasks={visibleTasks}
@@ -278,7 +274,6 @@ export default function TaskTracker() {
             task={activeTask ?? undefined}
             onClose={() => setSidebarMode(null)}
             onCreate={async (t) => {
-              // New tasks go to the bottom of their lane.
               const lane = tasks.filter((x) => x.team === t.team && x.status === t.status);
               const task = { ...t, order: Math.max(-1, ...lane.map((x) => x.order)) + 1 };
               try {

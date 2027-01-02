@@ -47,7 +47,6 @@ class AdminApiTest extends IntegrationTest {
         assertThat(sql("select title from public.links where id = '" + id + "'", String.class)).isEqualTo("Before");
         assertThat(sql("select undo_of from public.admin_audit_log where undo_of = '" + entry + "' limit 1", String.class)).isEqualTo(entry);
 
-        // The row no longer matches what that entry left behind.
         mvc.perform(post("/api/admin/audit-log/" + entry + "/restore").header("Authorization", bearer(SUPERUSER)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("changed_since"));
     }

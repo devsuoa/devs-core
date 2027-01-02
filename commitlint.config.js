@@ -1,4 +1,3 @@
-// Enforces kb/commit_guidelines.md: `type: description`, lowercase type, no trailing period.
 export default {
   extends: ["@commitlint/config-conventional"],
   rules: {

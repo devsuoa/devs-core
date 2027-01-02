@@ -6,8 +6,8 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 /**
- * An error the client is allowed to see. {@code code} is a stable machine-readable
- * string the frontend switches on; {@code message} is safe to show to a person.
+ * {@code code} must stay stable: the frontend switches on it. {@code message} is shown to
+ * people.
  */
 public class ApiException extends RuntimeException {
 
@@ -29,7 +29,6 @@ public class ApiException extends RuntimeException {
         return code;
     }
 
-    /** Extra fields for the response body, such as the emails a message is about. */
     public Map<String, Object> properties() {
         return properties;
     }

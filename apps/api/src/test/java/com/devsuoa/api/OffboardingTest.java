@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Removing an exec's login keeps what they wrote, attributed by name. */
 class OffboardingTest extends IntegrationTest {
 
     @Test

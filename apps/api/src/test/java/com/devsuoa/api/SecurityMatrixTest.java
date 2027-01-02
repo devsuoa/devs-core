@@ -116,7 +116,6 @@ class SecurityMatrixTest extends IntegrationTest {
         mvc.perform(get("/api/admin/links").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
         sql("update public.profiles set role = 'user' where id = '" + demoted + "' returning 1", Integer.class);
         try {
-            // Same, still-valid token: access ends as soon as the role is removed.
             mvc.perform(get("/api/admin/links").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         } finally {
             sql("update public.profiles set role = 'admin' where id = '" + demoted + "' returning 1", Integer.class);

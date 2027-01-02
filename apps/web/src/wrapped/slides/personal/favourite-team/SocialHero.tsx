@@ -10,16 +10,9 @@ import type { MascotPose } from "../../../components/kit";
 import { clip, seeded, teamEvents } from "./shared";
 import type { Member } from "./shared";
 
-/**
- * Social: a disco ball with light beams sweeping the room, three polaroids
- * of their most recent social events (the mascot dancing in each, a
- * different move per photo) and confetti drifting down.
- */
-
 const BALL = { x: 540, y: 330, r: 80 };
 const BALL_IN = 0;
 
-/** Screen-space degrees (0 = right, 90 = straight down). */
 const BEAMS = [
   { base: 165, len: 1200, spread: 5, speed: 0.55, phase: 0 },
   { base: 128, len: 1300, spread: 4, speed: 0.7, phase: 1.3 },
@@ -214,7 +207,6 @@ const LAYOUTS: Record<number, { x: number; y: number; rot: number }[]> = {
 const POL_W = 320;
 const POL_H = 400;
 const PHOTO = 280;
-/** Most recent event sits in the middle; draw order keeps it on top. */
 const SLOT_ORDER: Record<number, number[]> = { 1: [0], 2: [0, 1], 3: [1, 0, 2] };
 
 function Polaroid({

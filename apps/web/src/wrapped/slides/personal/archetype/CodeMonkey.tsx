@@ -5,12 +5,6 @@ import { COLORS, DISPLAY_FONT, MONO_FONT } from "../../../theme/fonts";
 import { ArchetypeLayout, PixelGrid, PixelLabelAt, pulse, rise, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * CODE MONKEY: a pixel monkey in green headphones nodding to the beat,
- * code snippets typing themselves out around it, and "C O D E !" keycaps
- * pressed one after another (the last one lights up green).
- */
-
 const THEME: VariantTheme = {
   accent: COLORS.green,
   border: ["#9BE29B", "#666666"],
@@ -19,7 +13,6 @@ const THEME: VariantTheme = {
 
 const BEAT_MS = 520;
 
-// 14x13 monkey head. B fur, F face, D nose, M mouth. Eyes drawn on top (they blink).
 const MONKEY = [
   "....BBBBBB....",
   "...BBBBBBBB...",
@@ -40,7 +33,6 @@ const MONKEY_SHADOW = Object.fromEntries(Object.keys(MONKEY_PALETTE).map((k) => 
 const CELL = 28;
 const HEAD = { w: 14 * CELL, h: 13 * CELL, left: 540 - 7 * CELL, top: 262 };
 
-// Banana: Y yellow, O outline/tips.
 const BANANA = ["....OO", "....YO", "...YYO", "..YYY.", "YYYY..", "OYY..."];
 const BANANA_PALETTE = { Y: "#F2D45A", O: "#9A6A1A" };
 
@@ -152,7 +144,6 @@ function Keycap({ ch, i, ms }: { ch: string; i: number; ms: number }) {
   const stagger = i % 2 ? -18 : 0;
   const enter = easeOutBack(progressBetween(ms, 800 + i * 70, 450));
   const pressAt = KEYS_FROM_MS + i * KEY_STEP_MS;
-  // Pressed in sequence, and again every 8 beats.
   const press = ms >= pressAt ? pulse((ms - pressAt) % (BEAT_MS * 8), 0, 220) : 0;
   const last = i === KEYS.length - 1;
   const lit = last && ms >= pressAt;

@@ -35,7 +35,6 @@ export class GroupRSVPSizeExceededError extends Error {
   }
 }
 
-/** People in the group who aren't DEVS members yet (and no group code was used). */
 export class GroupNotRegisteredError extends Error {
   constructor(public emails: string[]) {
     super("Some people in your group aren't registered with DEVS yet.");
@@ -52,7 +51,6 @@ export interface RSVPSubmissionPayload {
   dietaryRequirements: string | null;
   groupEmails: string[];
   answers: RSVPAnswers;
-  /** A group code from the DEVS team, if they have one. */
   groupCode?: string;
 }
 
@@ -65,7 +63,6 @@ function normalizeEmails(leaderEmail: string, groupEmails: string[]): string[] {
   return deduped.length ? deduped : [leaderEmail.trim().toLowerCase()];
 }
 
-/** Seats for pricing: 1 when group RSVP is off; deduped leader + group emails when on. */
 export function attendeeSeatCount(
   leaderEmail: string,
   groupEmails: string[],
@@ -75,10 +72,6 @@ export function attendeeSeatCount(
   return normalizeEmails(leaderEmail, groupEmails).length;
 }
 
-/**
- * All attendee emails for a stored RSVP row (leader + group, deduped as persisted).
- * Use this when expanding RSVPs to per-person rows in dashboards.
- */
 export function emailsFromStoredRsvp(leaderEmail: string, groupEmails: unknown): string[] {
   if (Array.isArray(groupEmails) && groupEmails.length > 0) {
     const deduped = Array.from(
@@ -89,7 +82,6 @@ export function emailsFromStoredRsvp(leaderEmail: string, groupEmails: unknown):
   return [leaderEmail.trim().toLowerCase()];
 }
 
-/** The RSVP as the API expects it: snake_case keys, trimmed emails. */
 function toRequestBody(payload: RSVPSubmissionPayload) {
   return {
     leader_email: payload.leaderEmail.trim(),
@@ -100,7 +92,6 @@ function toRequestBody(payload: RSVPSubmissionPayload) {
   };
 }
 
-/** Turns the API's error codes into the errors GenericRSVPDialog shows messages for. */
 function toRSVPError(err: unknown): unknown {
   if (err instanceof ApiError) {
     switch (err.code) {
@@ -123,7 +114,6 @@ function toRSVPError(err: unknown): unknown {
   return err;
 }
 
-/** Free events. */
 export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
   try {
     await api(`/api/events/${payload.eventId}/rsvps`, {
@@ -135,7 +125,6 @@ export async function rsvpToEvent(payload: RSVPSubmissionPayload) {
   }
 }
 
-/** Paid events, paid by bank transfer: the RSVP and the payment screenshot in one request. */
 export async function rsvpWithBankTransfer(payload: RSVPSubmissionPayload, proof: File) {
   const form = new FormData();
   form.append("rsvp", jsonPart(toRequestBody(payload)));

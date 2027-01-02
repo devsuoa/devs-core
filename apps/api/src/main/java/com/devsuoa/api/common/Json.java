@@ -5,7 +5,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 
-/** Reads and writes the jsonb columns (RSVP questions and answers, group emails, audit snapshots). */
 @Component
 public class Json {
 

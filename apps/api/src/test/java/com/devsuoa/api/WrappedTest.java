@@ -47,7 +47,6 @@ class WrappedTest extends IntegrationTest {
         lookup(email).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("member_not_found"));
     }
 
-    /** The numbers themselves, checked with pgTAP. Each script rolls its own data back. */
     @ParameterizedTest
     @CsvSource({"society.sql, 57", "personal.sql, 53"})
     void statsAreRight(String script, int checks) throws Exception {

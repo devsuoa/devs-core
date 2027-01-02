@@ -1,23 +1,16 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 
-/**
- * Absolute-positioning helpers for the art-directed slides (Intro, the
- * society-wide stat slides). Those layouts are composed collages on the
- * fixed 1080x1920 canvas, so positions here are canvas pixels straight from
- * the Figma frames, not responsive layout.
- */
+/** Positions here are canvas pixels straight from the Figma frames, not responsive layout. */
 
 interface Box {
   left: number;
   top: number;
   width: number;
   height: number;
-  /** Clockwise degrees, around the box center. */
   rotate?: number;
   opacity?: number;
 }
 
-/** Percent crop of the image inside its box (Figma's "crop" image fill). */
 export interface ImageCrop {
   left: number;
   top: number;
@@ -41,13 +34,10 @@ function boxStyle({ left, top, width, height, rotate, opacity }: Box): CSSProper
 interface PlacedImageProps extends Box {
   src: string;
   crop?: ImageCrop;
-  /** "cover" (default) or "fill" — "fill" stretches like a Figma STRETCH fill. */
   fit?: "cover" | "fill";
-  /** Clip to an ellipse/rounded shape, e.g. "50%" for circular avatars. */
   radius?: CSSProperties["borderRadius"];
 }
 
-/** A static art layer positioned in canvas pixels. */
 export function PlacedImage({ src, crop, fit = "cover", radius, ...box }: PlacedImageProps) {
   const imgStyle: CSSProperties = crop
     ? {
@@ -74,7 +64,6 @@ export function PlacedImage({ src, crop, fit = "cover", radius, ...box }: Placed
 }
 
 interface CenteredTextProps {
-  /** Canvas x of the text's horizontal center. */
   centerX: number;
   top: number;
   width?: number;
@@ -82,7 +71,6 @@ interface CenteredTextProps {
   children: ReactNode;
 }
 
-/** Text anchored by its horizontal center, as Figma's centered text boxes are. */
 export function CenteredText({ centerX, top, width, style, children }: CenteredTextProps) {
   return (
     <div
@@ -105,8 +93,8 @@ export function CenteredText({ centerX, top, width, style, children }: CenteredT
 }
 
 /**
- * Full-canvas layer that GSAP can animate as one unit, without fighting the
- * per-element transforms (rotations, translateX(-50%)) of its children.
+ * Lets GSAP animate its children as one unit, without fighting their own transforms (rotations,
+ * translateX(-50%)).
  */
 export function Layer({
   children,

@@ -9,10 +9,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/**
- * Refuses to start against a database that is missing migrations this code depends on.
- * The API never runs migrations itself: CI applies them (see kb/database_migrations.md).
- */
+/** The API never runs migrations itself: CI applies them (see kb/database_migrations.md). */
 @Component
 public class SchemaVersionCheck implements ApplicationRunner {
 

@@ -4,7 +4,6 @@ import { EventSection } from "./EventSection";
 import { PublicEvent } from "../lib/eventsController";
 
 vi.mock("../lib/imageCache", () => ({ getCachedImageUrl: vi.fn(async (url: string) => url) }));
-// No animations in tests: cards appear and go at once.
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },

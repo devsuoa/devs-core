@@ -15,12 +15,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Checks a group code typed into the public RSVP form, and stops guessing: {@value #MAX_WRONG_CODES}
- * wrong codes from one network within 12 hours block it from group codes for 12 hours. Each wrong
- * code says how many tries are left. An admin can clear a block from the event's panel.
- *
- * <p>A network is one IPv4 address or one IPv6 /64. This relies on {@link com.devsuoa.api.common.ClientIp}
- * finding the visitor's address: if it returned a proxy's, one person's typos would block everyone.
+ * A network is one IPv4 address or one IPv6 /64. This relies on {@link
+ * com.devsuoa.api.common.ClientIp} finding the visitor's address: if it returned a proxy's, one
+ * person's typos would block everyone.
  */
 @Component
 public class GroupCodeGuard {
@@ -28,7 +25,6 @@ public class GroupCodeGuard {
     public static final int MAX_WRONG_CODES = 3;
     private static final int BLOCK_HOURS = 12; // matches the intervals in the SQL below
 
-    /** The code's id if it was right, else the wrong codes so far, or the whole hours left on a block (0 when not blocked). */
     private record Attempt(UUID codeId, int failures, int blockedHours) {}
 
     private final JdbcClient jdbc;
@@ -40,9 +36,8 @@ public class GroupCodeGuard {
     }
 
     /**
-     * The id of a valid code for this published event, or an {@link ApiException}. Only wrong
-     * codes are counted. Attempts from one network wait for each other, so parallel guesses can't
-     * slip past the limit.
+     * Attempts from one network wait for each other, so parallel guesses can't slip past the
+     * limit.
      *
      * <p>Call it before the RSVP's own transaction: the count has to be saved even when the RSVP
      * fails.
@@ -103,7 +98,6 @@ public class GroupCodeGuard {
                 "Wrong group code - " + left + (left == 1 ? " try remaining" : " tries remaining"));
     }
 
-    /** One IPv4 address, or the /64 an IPv6 address is in. */
     static String network(String ip) {
         try {
             InetAddress address = InetAddress.ofLiteral(ip);

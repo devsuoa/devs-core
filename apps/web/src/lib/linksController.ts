@@ -26,9 +26,6 @@ export interface LinkFormData {
   custom_icon?: string | null;
 }
 
-/**
- * Get favicon URL for a given domain
- */
 export function getFaviconUrl(url: string): string {
   try {
     const domain = new URL(url).hostname;
@@ -57,16 +54,10 @@ export async function fetchActiveLinks(): Promise<Link[]> {
   return data.filter((link) => isLinkCurrentlyActive(link));
 }
 
-/**
- * Fetch all links (for admin)
- */
 export function fetchAllLinks(): Promise<Link[]> {
   return api<Link[]>("/api/admin/links");
 }
 
-/**
- * Create a new link. Without a display_order it goes to the end of the list.
- */
 export function createLink(linkData: LinkFormData): Promise<Link> {
   return api<Link>("/api/admin/links", { method: "POST", body: linkData });
 }
@@ -81,24 +72,14 @@ export function updateLink(id: string, linkData: LinkFormData): Promise<Link> {
   });
 }
 
-/**
- * Delete a link
- */
 export async function deleteLink(id: string): Promise<void> {
   await api(`/api/admin/links/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-/**
- * Save a new order in one request: each link's position in the list becomes its display_order.
- */
 export async function saveLinkOrder(ids: string[]): Promise<void> {
   await api("/api/admin/links/order", { method: "PUT", body: { ids } });
 }
 
-/**
- * Hook for the admin page. Loads only once the person is a confirmed admin.
- * Changes throw, so the page can show the API's message.
- */
 export function useLinksManagement(enabled: boolean) {
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);
@@ -148,9 +129,6 @@ export function useLinksManagement(enabled: boolean) {
   return { links, loading, error, addLink, editLink, removeLink, reorderLink };
 }
 
-/**
- * Upload a custom icon image through the API and return its public URL
- */
 export const uploadLinkIcon = async (file: File): Promise<string> => {
   const form = new FormData();
   form.append("file", file);
@@ -161,9 +139,6 @@ export const uploadLinkIcon = async (file: File): Promise<string> => {
   return url;
 };
 
-/**
- * Hook for displaying active links on public page
- */
 export function useActiveLinks() {
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);

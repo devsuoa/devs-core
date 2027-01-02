@@ -59,7 +59,6 @@ const KartikGlazer: React.FC = () => {
   return (
     <>
       <div className="relative isolate min-h-screen overflow-x-hidden bg-[#06030a] text-white font-rethink selection:bg-fuchsia-500/40 selection:text-white">
-        {/* Wash out global body wallpaper for this route */}
         <div className="pointer-events-none fixed inset-0 z-0 bg-[#06030a]" aria-hidden />
 
         <div
@@ -67,7 +66,6 @@ const KartikGlazer: React.FC = () => {
           aria-hidden
         />
 
-        {/* SIDE STAMP */}
         <div
           className="pointer-events-none fixed right-2 top-1/2 z-5 hidden -translate-y-1/2 md:block"
           aria-hidden
@@ -77,7 +75,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </div>
 
-        {/* HERO */}
         <section className="relative z-2 min-h-svh w-full">
           <div className="absolute inset-0 overflow-hidden">
             <video
@@ -122,7 +119,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </section>
 
-        {/* MARQUEE */}
         <div className="relative z-2 border-y border-white/10 bg-linear-to-r from-fuchsia-950/40 via-black to-cyan-950/40 py-3">
           <div className="flex overflow-hidden whitespace-nowrap font-pixelify text-sm text-white/80">
             <div className="animate-kartik-marquee motion-reduce:animate-none flex shrink-0 gap-16 pr-16">
@@ -138,7 +134,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </div>
 
-        {/* MANIFESTO STRIP */}
         <section className="relative z-2 px-5 py-20 sm:px-10 md:px-14 md:py-28">
           <div className="mx-auto max-w-6xl">
             <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
@@ -163,7 +158,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </section>
 
-        {/* BENTO GRID */}
         <section className="relative z-2 px-3 pb-6 sm:px-5 md:px-8">
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 sm:gap-4 md:grid-cols-12 md:grid-rows-[minmax(260px,42vh)_minmax(200px,36vh)]">
             <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-[0_0_40px_-10px_rgba(251,191,36,0.25)] md:col-span-8 md:row-span-2">
@@ -209,7 +203,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </section>
 
-        {/* BIG TYPE INTERLUDE */}
         <section className="relative z-2 py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-10 md:px-14">
             <p className="font-silkscreen text-[clamp(2rem,8vw,4.5rem)] font-bold leading-none tracking-tight text-white/10 [text-shadow:2px_2px_0_rgba(244,114,182,0.35),-2px_-2px_0_rgba(34,211,238,0.3)]">
@@ -222,7 +215,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </section>
 
-        {/* FINALE — audio un-mutes when this section is on screen */}
         <section ref={jennieSectionRef} className="relative z-2 min-h-[75svh] overflow-hidden">
           <div className="absolute inset-0">
             <video
@@ -260,7 +252,6 @@ const KartikGlazer: React.FC = () => {
           </div>
         </section>
 
-        {/* FOOTER */}
         <footer className="relative z-2 border-t border-white/10 bg-black/80 px-6 py-14 text-center">
           <p className="font-silkscreen text-[10px] uppercase tracking-[0.35em] text-white/40">
             classified silliness · devs internal

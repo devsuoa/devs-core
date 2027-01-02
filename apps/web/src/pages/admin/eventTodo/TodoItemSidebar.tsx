@@ -10,8 +10,6 @@ import {
 import { showSaveError } from "./saveError";
 import { formatNZDate } from "../../../lib/taskTrackerController";
 
-// ── Task Detail Sidebar ────────────────────────────────────────────────────────
-
 export function TodoItemSidebar({
   item,
   onClose,

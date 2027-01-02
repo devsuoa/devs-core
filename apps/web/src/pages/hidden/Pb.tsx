@@ -9,7 +9,6 @@ const Pb: React.FC = () => {
 
   return (
     <div className="bg-black text-white font-serif">
-      {/* HERO VIDEO */}
       <section className="relative min-h-screen w-full overflow-hidden">
         <video
           autoPlay
@@ -33,7 +32,6 @@ const Pb: React.FC = () => {
         </div>
       </section>
 
-      {/* STATEMENT SECTION */}
       <section className="py-20 sm:py-28 md:py-32 px-6 max-w-4xl mx-auto text-center">
         <p className="text-xl sm:text-2xl leading-relaxed">
           Some people build careers.
@@ -47,7 +45,6 @@ const Pb: React.FC = () => {
         </p>
       </section>
 
-      {/* IMAGE GRID */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-2 px-2">
         <img
           src="/hidden/pb_1.jpg"
@@ -66,7 +63,6 @@ const Pb: React.FC = () => {
         />
       </section>
 
-      {/* QUOTE SECTION */}
       <section className="py-24 sm:py-32 md:py-40 px-6 bg-neutral-950 text-center">
         <blockquote className="max-w-3xl mx-auto text-xl sm:text-2xl md:text-3xl italic leading-snug">
           “Competence, composure, and confidence —
@@ -78,7 +74,6 @@ const Pb: React.FC = () => {
         </p>
       </section>
 
-      {/* SECOND VIDEO — ELEGANCE */}
       <section className="relative min-h-[70vh] sm:min-h-[80vh] overflow-hidden">
         <video
           autoPlay
@@ -132,7 +127,6 @@ const Pb: React.FC = () => {
         </div>
       </section>
 
-      {/* FOOTER */}
       <footer className="py-16 sm:py-24 text-center text-xs sm:text-sm opacity-50 px-6">
         <p>This page is a compliment.</p>
         <p className="mt-2">

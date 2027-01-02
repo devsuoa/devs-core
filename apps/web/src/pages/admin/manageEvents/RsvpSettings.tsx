@@ -10,7 +10,6 @@ const createNewQuestion = (): RSVPQuestion => ({
   options: [],
 });
 
-/** An event's RSVP settings: group RSVPs, payment and the event's own questions. */
 export const RsvpSettings: React.FC<{
   formData: EventFormData;
   setFormData: React.Dispatch<React.SetStateAction<EventFormData>>;

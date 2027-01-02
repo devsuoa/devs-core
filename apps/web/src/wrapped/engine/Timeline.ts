@@ -14,22 +14,13 @@ import type { ReactNode } from "react";
 import type {} from "gsap";
 
 /**
- * Injectable time source for slide animations. Slide components must NEVER
- * call requestAnimationFrame or Date.now() directly — they read elapsed time
- * via `useSlideClock`, which resolves to one of two sources depending on
- * which provider wraps the tree:
- *
- *  - LiveClockProvider: ticks via requestAnimationFrame (real wall-clock).
- *  - SteppedClockProvider: elapsedMs is supplied externally, frame by frame,
- *    by the Playwright-driven /render route. No ticking of its own.
- *
- * Both feed the exact same slide components and GSAP timelines, so a
- * timeline built once behaves identically live or under headless capture.
+ * Slide components must NEVER call requestAnimationFrame or Date.now() directly: they read
+ * elapsed time via `useSlideClock`, so a slide renders identically live or under the stepped
+ * clock.
  */
 
 interface LiveClockValue {
   mode: "live";
-  /** While true, every slide clock beneath holds where it is (the story is paused). */
   paused?: boolean;
 }
 
@@ -52,11 +43,6 @@ export function LiveClockProvider({
   return createElement(ClockContext.Provider, { value: { mode: "live", paused } }, children);
 }
 
-/**
- * Drives every slide beneath it with an explicit, externally-controlled
- * elapsed time instead of a ticker. The render route re-renders with a new
- * `elapsedMs` for each frame it wants captured.
- */
 export function SteppedClockProvider({
   elapsedMs,
   children,
@@ -67,16 +53,10 @@ export function SteppedClockProvider({
   return createElement(ClockContext.Provider, { value: { mode: "stepped", elapsedMs } }, children);
 }
 
-/**
- * Elapsed time (ms) since the current slide became active, clamped to
- * `durationMs`. Live mode ticks via rAF; stepped mode returns exactly what
- * the provider was given, with no drift or timer of its own.
- */
 export function useSlideClock(durationMs: number): number {
   const clock = useContext(ClockContext);
   const paused = clock.mode === "live" && clock.paused === true;
   const [liveElapsedMs, setLiveElapsedMs] = useState(0);
-  /** Time played so far; kept across pauses, reset when the duration changes. */
   const elapsedRef = useRef(0);
   const rafRef = useRef<number>(0);
 
@@ -132,16 +112,10 @@ export type SlideTimelineFactory = (durationMs: number) => gsap.core.Timeline;
 
 export interface SlideTimelineHandle {
   timeline: gsap.core.Timeline;
-  /** Scrub to an absolute elapsed time since slide start. Idempotent. */
   seek(elapsedMs: number): void;
   destroy(): void;
 }
 
-/**
- * Builds a GSAP timeline for one slide and hands back a handle that is
- * scrubbed by elapsed time rather than played by GSAP's own ticker — that's
- * what lets the same timeline be driven by either clock source above.
- */
 export function createSlideTimeline(
   factory: SlideTimelineFactory,
   durationMs: number,
@@ -161,12 +135,7 @@ export function createSlideTimeline(
   };
 }
 
-/**
- * Convenience hook combining the two primitives above: builds the timeline
- * once per `durationMs` change (via `factory`, which should be stable —
- * wrap it in `useCallback`/`useMemo` at the call site) and keeps it scrubbed
- * to the current slide clock on every render.
- */
+/** `factory` should be stable: wrap it in `useCallback`/`useMemo` at the call site. */
 export function useSlideTimeline(
   factory: SlideTimelineFactory,
   durationMs: number,
@@ -192,12 +161,6 @@ export function useSlideTimeline(
   return handleRef.current?.timeline ?? null;
 }
 
-/**
- * Adds the standard IG-story-style enter/hold/exit shape to a timeline for
- * one or more targets: fade+slide in at the start, untouched hold in the
- * middle, fade+slide out at the end. Shared across slides so every one gets
- * the same enter/exit feel without duplicating the tween pair.
- */
 export function applyEnterExit(
   timeline: gsap.core.Timeline,
   targets: gsap.TweenTarget,

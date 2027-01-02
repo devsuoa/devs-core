@@ -17,7 +17,6 @@ const PageNotFound: React.FC = () => {
           />
 
           <div className="w-full md:max-w-[85%]">
-            {/* On phones the mascot sits above the text, facing the other way. */}
             <img
               src={errorDeva}
               alt=""

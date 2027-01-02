@@ -23,9 +23,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The rules every RSVP has to pass, and the insert that saves one. Shared by the RSVP endpoints
- * and the Stripe webhook, which re-checks a paid RSVP before saving it (the event may have filled
- * up while the person was paying).
+ * Shared by the RSVP endpoints and the Stripe webhook, which re-checks a paid RSVP before saving
+ * it (the event may have filled up while the person was paying).
  */
 @Component
 public class RsvpRules {
@@ -38,7 +37,6 @@ public class RsvpRules {
         this.json = json;
     }
 
-    /** The settings that decide whether an RSVP is allowed and what it costs. */
     public record EventRules(
             String title,
             boolean isActive,
@@ -63,7 +61,7 @@ public class RsvpRules {
             """;
 
     /**
-     * The event, or empty if it doesn't exist. Includes unpublished events.
+     * Includes unpublished events.
      *
      * <p>Locks the event's row until the transaction ends, so two RSVPs for the same event take
      * turns: otherwise both could see the last seat free and both be saved. Call it inside a
@@ -86,7 +84,6 @@ public class RsvpRules {
                 .optional();
     }
 
-    /** A published, not yet over event people can RSVP to; 404 or 400 otherwise. */
     public EventRules load(UUID eventId) {
         EventRules event = find(eventId).orElseThrow(() -> ApiException.notFound("Event"));
         if (!event.isActive()) {
@@ -100,7 +97,6 @@ public class RsvpRules {
         return event;
     }
 
-    /** True if the event charges money. */
     public static boolean isPaid(EventRules event) {
         return event.paymentEnabled()
                 && event.chargeAmount() != null
@@ -108,14 +104,13 @@ public class RsvpRules {
     }
 
     /**
-     * Checks an RSVP against the event's rules and returns the cleaned emails: lowercased, leader
-     * first (as members stores it, if they're a member). Throws an {@link ApiException} saying
-     * what's wrong otherwise.
+     * Returns the cleaned emails, leader first.
      *
-     * @param groupCodeId a code {@link GroupCodeGuard#verify} accepted for this event, or null. With
-     *     one, nobody has to be a member and the group size limit and event capacity don't apply.
+     * @param groupCodeId a code {@link GroupCodeGuard#verify} accepted for this event, or null.
+     * With one, nobody has to be a member and the group size limit and event capacity don't
+     * apply.
      * @param ownPendingId the card payment being saved (the webhook), whose own hold on the code
-     *     doesn't count against it; null otherwise.
+     * doesn't count against it; null otherwise.
      */
     public List<String> check(UUID eventId, String leaderEmail, List<String> groupEmails, JsonNode answers,
             EventRules event, UUID groupCodeId, UUID ownPendingId) {
@@ -257,14 +252,14 @@ public class RsvpRules {
     }
 
 
-    /**
-     * Unexpired, with a use left once card payments still open for it each hold one. Without the
-     * holds, several people could pay for the last use and all but one would need a refund.
-     * Callers hold the event's lock, so two checks can't both take the last use.
-     */
     /** How long an open card checkout holds its seats and code use: until Stripe expires it. */
     private static final String HOLD = StripeClient.CHECKOUT_LIFETIME.toMinutes() + " minutes";
 
+    /**
+     * Without counting the uses held by open card payments, several people could pay for the last use
+     * and all but one would need a refund. Callers hold the event's lock, so two checks can't both
+     * take the last use.
+     */
     private boolean codeUsable(UUID eventId, UUID groupCodeId, UUID ownPendingId) {
         return jdbc.sql("""
                 select exists(
@@ -283,9 +278,8 @@ public class RsvpRules {
     }
 
     /**
-     * Saves an RSVP that has passed {@link #check}. {@code emails} is what check returned, so the
-     * leader is first. Call {@code ActorContext.bind()} first, in the same transaction. With a group
-     * code, the database uses one of its uses as it saves the RSVP (and refuses if none are left).
+     * Call {@code ActorContext.bind()} first, in the same transaction. With a group code, the
+     * database uses one of its uses as it saves the RSVP (and refuses if none are left).
      */
     public void save(UUID eventId, List<String> emails, String dietary, JsonNode answers, String paymentMethod,
             String proofPath, String proofSha256, UUID groupCodeId, String paymentIntentId) {
@@ -311,11 +305,6 @@ public class RsvpRules {
 
     private static final int MAX_TEXT_ANSWER = 1000;
 
-    /**
-     * Checks the answers against the event's questions (see eventRsvpTypes.ts for their shape):
-     * required ones are answered, select answers are among the options, text isn't too long,
-     * and nothing is answered that wasn't asked.
-     */
     private static void checkAnswers(JsonNode questions, JsonNode answers) {
         if (answers == null || answers.isNull())
             answers = JsonNodeFactory.instance.objectNode();

@@ -1,6 +1,5 @@
 import React from "react";
 
-/** A small X for a panel's top right that slides open leftwards to show its label on hover or keyboard focus. */
 const SlideOutCloseButton: React.FC<{
   onClick: () => void;
   label?: string;

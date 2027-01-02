@@ -41,8 +41,8 @@ class ContactApiTest extends IntegrationTest {
         ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
         verify(email).send(org.mockito.ArgumentMatchers.eq("sponsor-form"), to.capture(), subject.capture(), text.capture());
-        assertThat(to.getValue()).isEqualTo("contact@devsuoa.com"); // a "to" in the request is ignored
-        assertThat(subject.getValue()).isEqualTo("Sponsorship inquiry from Acme Ltd"); // no line break in the subject
+        assertThat(to.getValue()).isEqualTo("contact@devsuoa.com");
+        assertThat(subject.getValue()).isEqualTo("Sponsorship inquiry from Acme Ltd");
         assertThat(text.getValue()).contains("Company: Acme Ltd", "Email: jo@acme.test", "<b>Hi</b>\nWe'd like to help.");
     }
 

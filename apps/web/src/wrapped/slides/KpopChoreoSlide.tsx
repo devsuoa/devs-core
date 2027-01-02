@@ -9,20 +9,10 @@ import { applyEnterExit, useSlideClock, useSlideTimeline } from "../engine/Timel
 import type { SlideProps } from "../engine/SlideRegistry";
 import { DISPLAY_FONT, TEXT_FONT } from "../theme/fonts";
 
-/**
- * Rhythm-game K-pop slide on an arcade stage: four target arrows across the
- * top, notes scrolling up from the bottom to meet them, a "PERFECT!" pop on
- * every hit, and a dancing robot that jumps into a new pose on each hit.
- * Every frame is a pure function of the slide clock (no timers of its own),
- * so it renders identically live or under the stepped export.
- */
-
 const ASSETS = "/wrapped/kpop-choreos";
 const ARROWS_SRC = `${ASSETS}/arrows.png`;
 const ROBOT_SRC = `${ASSETS}/robot.png`;
 
-// Lane geometry from the Figma frame: each arrow is a 252x330 crop of the
-// four-arrow sprite sheet (left, up, down, right), all at the same top.
 const LANES = [
   { left: 53, cropLeft: 0 },
   { left: 296, cropLeft: -96.6 },
@@ -34,8 +24,6 @@ const ARROW_H = 330;
 const SHEET_W_PCT = 392.86;
 const TARGET_TOP = 91;
 
-// The chart: when (seconds into the slide) each lane's note lands. Four
-// singles walking across, then a four-arrow chord to finish.
 const CHART: Array<{ lane: number; hitS: number }> = [
   { lane: 0, hitS: 1.0 },
   { lane: 1, hitS: 1.4 },
@@ -43,14 +31,10 @@ const CHART: Array<{ lane: number; hitS: number }> = [
   { lane: 3, hitS: 2.2 },
   ...[0, 1, 2, 3].map((lane) => ({ lane, hitS: 2.9 })),
 ];
-/** How long a note takes to scroll from the bottom edge up to its target. */
 const NOTE_TRAVEL_S = 0.9;
-/** A hit note flares and fades over this long. */
 const HIT_FLASH_S = 0.15;
-/** Target arrow's bounce on a hit. */
 const BOUNCE_S = 0.26;
 const BOUNCE_SCALE = 0.16;
-/** "PERFECT!" pop on each hit. */
 const POP_S = 0.3;
 const EXIT_S = 0.7;
 
@@ -62,7 +46,6 @@ const easeOutBack = (t: number) => {
   const c3 = c1 + 1;
   return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
 };
-/** 0 -> 1 -> 0 hump over `durationS` after `startS`, else 0. */
 const pulse = (t: number, startS: number, durationS: number) => {
   const x = (t - startS) / durationS;
   return x >= 0 && x <= 1 ? Math.sin(Math.PI * x) : 0;
@@ -72,7 +55,6 @@ function prefersReducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** One arrow from the sprite sheet, in its lane. */
 function Arrow({ lane, style }: { lane: number; style?: CSSProperties }) {
   const { left, cropLeft } = LANES[lane];
   return (
@@ -104,26 +86,18 @@ function Arrow({ lane, style }: { lane: number; style?: CSSProperties }) {
   );
 }
 
-/** Notes glow brighter than the targets so they read as "incoming". */
 const NOTE_LOOK: CSSProperties = {
   filter: "brightness(1.5) saturate(1.15) drop-shadow(0 0 18px rgba(212,120,251,0.85))",
 };
 
-// Dancing robot: a 5-pose sprite sheet (2172x724, drawn at 1:1). The Figma
-// frame shows pose 1 in a 423x434 box; the other poses are the same box slid
-// along the sheet so each stays centered on its own figure.
 const ROBOT_BOX = { left: 336, top: 1247, width: 423, height: 434 };
 const ROBOT_SHEET = { width: 2172, height: 724, top: -182 };
-/** Each pose's horizontal offset into the sheet, px (pose 1's from Figma; the rest by figure center). */
 const ROBOT_POSE_X = [40, 441.5, 857.5, 1273, 1723.5];
-// A hop per hit: a quick crouch, up, swap pose at the top, squash on landing.
 const JUMP_S = 0.34;
 const JUMP_PX = 70;
 const SQUASH = 0.08;
 
-/** Where the robot is mid-hop at time `t`: lift, squash/stretch, and which pose it's showing. */
 function robotPose(t: number) {
-  // One pose change per hit (a chord counts once), returning to pose 1 after the fifth.
   let pose = 0;
   let liftPx = 0;
   let squash = 0;
@@ -132,7 +106,6 @@ function robotPose(t: number) {
     if (x >= 0.5) pose = (i + 1) % ROBOT_POSE_X.length;
     if (x < 0 || x > 1) return;
     liftPx = JUMP_PX * Math.sin(Math.PI * x);
-    // Crouch going up (first 15%) and on landing (last 15%); stretch in the air.
     squash =
       x < 0.15
         ? Math.sin((Math.PI * x) / 0.15)
@@ -176,7 +149,6 @@ function DancingRobot({ t }: { t: number }) {
 function RhythmGame({ durationMs }: { durationMs: number }) {
   const elapsedMs = useSlideClock(durationMs);
   const reduced = prefersReducedMotion();
-  // Reduced motion: show the finished state — targets and PERFECT!, no notes.
   const t = reduced ? HIT_TIMES[HIT_TIMES.length - 1] + POP_S : elapsedMs / 1000;
   const exit = 1 - clamp01((t - (durationMs / 1000 - EXIT_S)) / EXIT_S);
 
@@ -188,7 +160,6 @@ function RhythmGame({ durationMs }: { durationMs: number }) {
 
   return (
     <Layer style={{ opacity: exit }}>
-      {/* Notes, under the targets. */}
       {!reduced &&
         CHART.map(({ lane, hitS }, i) => {
           const untilHit = hitS - t;
@@ -209,7 +180,6 @@ function RhythmGame({ durationMs }: { durationMs: number }) {
           );
         })}
 
-      {/* Targets: bounce whenever a note lands in their lane. */}
       {LANES.map((_, lane) => {
         const bounce = Math.max(
           0,
@@ -288,7 +258,6 @@ export function KpopChoreoSlide({ data, durationMs }: SlideProps) {
 
       <RhythmGame durationMs={durationMs} />
 
-      {/* Stat sits over the notes; the robot (inside RhythmGame) dances below it. */}
       <Layer ref={statRef}>
         <CenteredText
           centerX={536}

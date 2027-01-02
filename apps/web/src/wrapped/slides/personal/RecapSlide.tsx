@@ -24,28 +24,17 @@ import { ARCHETYPE_COPY } from "../../data/archetypeCopy";
 import { WRAPPED_TEAMS, type WrappedData, type WrappedTeam } from "../../../lib/wrappedTypes";
 import { BODY_FONT, COLORS, DISPLAY_FONT, TEXT_FONT } from "../../theme/fonts";
 
-/**
- * The last slide: a shareable recap card (name, archetype, events, rank,
- * membership, favourite team) with Share / Replay buttons. It builds in and
- * then HOLDS — autoplay stops here, so there's no exit fade.
- *
- * The card is drawn by <RecapBody>, a pure function of `t` (seconds since the
- * slide started). The slide feeds it the slide clock; <RecapExport> feeds it
- * `SETTLED` so the PNG export is the finished frame immediately, with no
- * clock, no buttons and no actions context.
- */
+/** It builds in and then HOLDS: autoplay stops here, so there's no exit fade. */
 
 const SETTLED = Number.POSITIVE_INFINITY;
 
 const NUMBER_FILL = ["#FFFFFF", "#999999"] as const;
 const NUMBER_STROKE = { width: 6, colors: ["#753EFF", "#A77FFF"] } as const;
 
-// ---------- Layout (canvas px) ----------
 const DEVS_TOP = 92;
 const DEVS_SIZE = 150;
 const WRAPPED_TOP = 262;
 const CARD = { left: 72, top: 364, width: 936, height: 1020 } as const;
-/** Card padding-box width (5px border each side). */
 const CARD_INNER = CARD.width - 10;
 const PAD = 46;
 const AVATAR = { left: PAD, top: 50, size: 150 } as const;
@@ -61,7 +50,6 @@ const BUTTON_H = 128;
 const BUTTON_W = 456;
 const FOOTER_TOP = 1790;
 
-// ---------- Timing (seconds) ----------
 const T = {
   devs: 0,
   wrapped: 0.25,
@@ -78,7 +66,6 @@ const T = {
 
 const lilacBorder = "rgba(185,138,240,0.35)";
 
-/** 0..1 eased progress of a build-in step starting at `start` seconds. */
 const step = (t: number, start: number, dur = 0.5) => easeOutCubic(clamp01((t - start) / dur));
 
 function Appear({
@@ -111,8 +98,6 @@ function Appear({
   );
 }
 
-// ---------- Derived copy ----------
-
 function displayName(m: WrappedData["member"]): string {
   const name = [m.firstName, m.lastName]
     .map((s) => s?.trim())
@@ -139,8 +124,6 @@ function favouriteTeam(data: WrappedData): { word: string; caption: string } {
       : `${n} of your ${eventsAttended} event${eventsAttended === 1 ? "" : "s"}`;
   return { word: team.toUpperCase(), caption };
 }
-
-// ---------- Pieces ----------
 
 const tileLabel: CSSProperties = {
   position: "absolute",
@@ -204,7 +187,6 @@ function Tile({
   );
 }
 
-/** Big outlined pixel number, left-aligned in a tile. */
 function TileNumber({ text, maxWidth }: { text: string; maxWidth: number }) {
   const size = Math.min(78, Math.floor((maxWidth - 12) / (Math.max(1, text.length) * 0.875)));
   return (
@@ -255,7 +237,6 @@ function StatTile({
   );
 }
 
-/** Mascot in a raised purple tile, waving in bursts (still once settled). */
 function Avatar({ t }: { t: number }) {
   const k = step(t, T.avatar, 0.5);
   const waving = (from: number, to: number) =>
@@ -320,7 +301,6 @@ function Card({ data, t }: { data: WrappedData; t: number }) {
   const teamTileW = CARD_INNER - 2 * PAD;
   const teamSize = fitPixelWord(fav.word, 82, teamTileW - 80);
   const dividerK = step(t, T.divider, 0.6);
-  // Leave room for "MEMBER SINCE" on the right; shrink long names before truncating.
   const nameMaxW = CARD_INNER - (AVATAR.left + AVATAR.size + 36) - PAD - 250;
   const name = displayName(m);
   const nameSize = name.length > 18 ? 40 : name.length > 13 ? 46 : 54;
@@ -550,11 +530,6 @@ function Buttons({ actions, t }: { actions: WrappedActions | null; t: number }) 
   );
 }
 
-/**
- * The whole recap at time `t` (seconds). `t = SETTLED` is the finished frame.
- * With `actions === undefined` (the export) the buttons are left out and the
- * footer line takes their place.
- */
 function RecapBody({
   data,
   t,
@@ -625,10 +600,6 @@ export function RecapSlide({ data, durationMs }: SlideProps) {
 
 RecapSlide.preload = MASCOT_PRELOAD.filter((src) => src.includes("wave"));
 
-/**
- * Static copy of the recap for the PNG export: the finished, settled frame
- * (no animation, no Share/Replay buttons), drawn on the 1080x1920 canvas.
- */
 export function RecapExport({ data }: { data: SlideProps["data"] }) {
   return (
     <ExportModeContext.Provider value={true}>

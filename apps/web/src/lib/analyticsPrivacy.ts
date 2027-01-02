@@ -34,7 +34,6 @@ export function scrub(value: unknown): unknown {
   return value;
 }
 
-/** PostHog's `before_send`: the last step before any event leaves the browser. */
 export function beforeSend(event: CaptureResult | null): CaptureResult | null {
   if (!event) return null;
   if (isAdminPage() && event.event !== "$pageview" && event.event !== "$pageleave") return null;
@@ -65,7 +64,6 @@ export function shape(value: unknown): string {
     .slice(0, 40);
 }
 
-/** "valid", "empty", or the shape of what was typed, to show what's wrong: "kiri@example" is "*@*". */
 export function emailStatus(value: string): string {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? "valid" : shape(value);
 }

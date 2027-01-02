@@ -1,20 +1,16 @@
--- DEVS Wrapped database tests (pgTAP). Run by WrappedTest.
--- Everything runs in one transaction and is rolled back.
+-- Run by WrappedTest. Everything runs in one transaction and is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 select plan(57);
 
--- ---------------------------------------------------------------------
--- Fixtures: replace real events with a deterministic set.
--- (members need a student_id: the existing member_logger audit trigger uses
---  it as admin_audit_log.target_id, which is NOT NULL.)
--- ---------------------------------------------------------------------
+-- Members need a student_id: the member_logger audit trigger uses it as
+-- admin_audit_log.target_id, which is NOT NULL.
 -- Old RSVPs include guests and past events, which new ones can't.
 alter table public.events disable trigger events_keep_payment_records;
 alter table public.events_rsvp disable trigger trg_events_rsvp_before_insert_enforce;
-delete from public.events;  -- cascades to events_rsvp (rolled back at the end)
+delete from public.events;
 
 update public.wrapped_config set is_current = false where is_current;
 insert into public.wrapped_config (
@@ -34,10 +30,10 @@ insert into public.events (id, title, tag, event_date, is_active, group_rsvp_ena
 values
   ('00000000-0000-0000-0000-0000000000e1', 'E1', 'Tech',     '2020-03-01', true,  false, null),
   ('00000000-0000-0000-0000-0000000000e2', 'E2', 'Social',   '2020-04-01', true,  true,  5),
-  ('00000000-0000-0000-0000-0000000000e3', 'E3', 'Tech',     '2020-05-01', false, false, null), -- hidden
-  ('00000000-0000-0000-0000-0000000000e4', 'E4', 'Industry', '2020-06-01', true,  false, null), -- no RSVPs
-  ('00000000-0000-0000-0000-0000000000e5', 'E5', null,       '2020-07-01', true,  false, null), -- untagged
-  ('00000000-0000-0000-0000-0000000000e6', 'E6', 'Tech',     '2099-01-01', true,  false, null); -- future
+  ('00000000-0000-0000-0000-0000000000e3', 'E3', 'Tech',     '2020-05-01', false, false, null),
+  ('00000000-0000-0000-0000-0000000000e4', 'E4', 'Industry', '2020-06-01', true,  false, null),
+  ('00000000-0000-0000-0000-0000000000e5', 'E5', null,       '2020-07-01', true,  false, null),
+  ('00000000-0000-0000-0000-0000000000e6', 'E6', 'Tech',     '2099-01-01', true,  false, null);
 
 insert into public.events_rsvp (event_id, email, group_emails, dietary_requirements, rsvp_answers)
 values
@@ -66,9 +62,6 @@ select
   public.get_wrapped('carol@test.devs') as carol,
   public.get_wrapped('dave@test.devs')  as dave;
 
--- ---------------------------------------------------------------------
--- Shape and privacy
--- ---------------------------------------------------------------------
 select is((select alice->>'status' from w), 'ok', 'member lookup succeeds');
 
 select set_eq(
@@ -119,9 +112,6 @@ select is((select alice->'wrapped'->'member'->'attendedEvents' from w),
     {"name":"E5","date":"2020-07-01","team":null}]'::jsonb,
   'own attended events, oldest first');
 
--- ---------------------------------------------------------------------
--- Global stats
--- ---------------------------------------------------------------------
 select is((select (alice->'wrapped'->'global'->>'eventsHeld')::int from w), 5,
   'events held: in period, not in the future, hidden included');
 select is((select (alice->'wrapped'->'global'->>'trackableEvents')::int from w), 5,
@@ -138,9 +128,6 @@ select is((select (alice->'wrapped'->'global'->>'execCount')::int from w), 20, '
 select is((select (alice->'wrapped'->'global'->>'kpopChoreos')::int from w), 4, 'kpop choreos from config');
 select is((select alice->'wrapped'->'period'->>'label' from w), 'Test period', 'period label');
 
--- ---------------------------------------------------------------------
--- Member stats
--- ---------------------------------------------------------------------
 select is((select alice->'wrapped'->'member'->>'firstName' from w), 'Alice', 'first name');
 select is((select (alice->'wrapped'->'member'->>'eventsAttended')::int from w), 4,
   'alice: own RSVPs + group seat, legacy row, untagged event; deduped');
@@ -160,9 +147,6 @@ select is((select dave->'wrapped'->'member'->>'archetype' from w), 'ghost-member
 select is((select (alice->'wrapped'->'member'->>'rank')::int from w), 1, 'alice rank');
 select is((select (alice->'wrapped'->'global'->>'rankedMembers')::int from w), 3, 'ranked members (guest excluded)');
 
--- ---------------------------------------------------------------------
--- Normalisation and not-found
--- ---------------------------------------------------------------------
 select is(public.get_wrapped('  ALICE@Test.DEVS  '), (select alice from w), 'email is trimmed and lower-cased');
 
 select is(public.get_wrapped('nobody@test.devs'), '{"status":"not_found"}'::jsonb, 'non-member → not_found');
@@ -174,9 +158,6 @@ select ok(
   and public.get_wrapped(repeat('a', 250) || '@test.devs') = '{"status":"not_found"}'::jsonb,
   'malformed emails → the same not_found');
 
--- ---------------------------------------------------------------------
--- Config toggles
--- ---------------------------------------------------------------------
 update public.wrapped_config set include_hidden_events = false where is_current;
 select is((public.get_wrapped('alice@test.devs')->'wrapped'->'member'->>'eventsAttended')::int, 3,
   'hidden events excluded when include_hidden_events = false');
@@ -187,9 +168,6 @@ where event_id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0
 select is((public.get_wrapped('alice@test.devs')->'wrapped'->'global'->>'confirmedAttendees')::int, 7,
   'confirmed attendees returned once most events have attendance');
 
--- ---------------------------------------------------------------------
--- External sign-up headcounts (p_external, not stored in the DB)
--- ---------------------------------------------------------------------
 create temp table ext on commit drop as
 select public.get_wrapped('alice@test.devs', '[
   {"event_id":"00000000-0000-0000-0000-0000000000e4","tag":null,"attendees":30},
@@ -215,9 +193,6 @@ select is(
 select is((select (r->'wrapped'->'member'->>'eventsAttended')::int from ext), 4, 'member stats unaffected by external counts');
 select is((select r->'wrapped'->'member'->>'favouriteTeam' from ext), 'Tech', 'favourite team uses overridden tags');
 
--- ---------------------------------------------------------------------
--- Cancelled RSVPs
--- ---------------------------------------------------------------------
 update public.events_rsvp set cancelled_at = now(), cancel_reason = 'cancelled'
 where event_id = '00000000-0000-0000-0000-0000000000e1' and email = 'alice@test.devs';
 select is((select jsonb_build_array(r->'member'->'eventsAttended', r->'global'->'totalAttendees')

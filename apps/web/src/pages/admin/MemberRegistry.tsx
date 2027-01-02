@@ -118,12 +118,10 @@ const MemberRegistry: React.FC = () => {
         </div>
       ) : (
         <div className="px-4 sm:px-6 lg:px-[6vw] pb-12 sm:pb-24 text-white max-w-full min-w-0">
-          {/* TOTAL */}
           <p className="font-silkscreen text-xl sm:text-2xl mb-6">
             Total Members: {members.length}
           </p>
 
-          {/* CHARTS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-8 sm:mb-12">
             <PieCard title="Universities" data={groupBy(members, "university")} />
             <PieCard title="Degrees" data={groupBy(members, "degrees")} />
@@ -131,7 +129,6 @@ const MemberRegistry: React.FC = () => {
             <PieCard title="Year Level" data={yearLevelData} />
           </div>
 
-          {/* SEARCH */}
           <input
             placeholder="Search members..."
             aria-label="Search members by name or email"
@@ -140,7 +137,6 @@ const MemberRegistry: React.FC = () => {
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          {/* LIST */}
           <div className="border border-white/20 rounded-xl overflow-hidden overflow-x-auto">
             <table className="w-full text-sm min-w-[600px]">
               <thead className="bg-white/10">

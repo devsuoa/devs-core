@@ -6,12 +6,6 @@ import { COLORS } from "../../../theme/fonts";
 import { ArchetypeLayout, PixelGrid, seeded, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * PARTY ANIMAL: the mascot in a party hat dancing on a perspective disco
- * floor whose tiles flash in patterns on the beat, under sweeping spotlights
- * and falling confetti. Everything keys off one beat clock.
- */
-
 const THEME: VariantTheme = {
   accent: COLORS.pink,
   border: ["#E59BE0", "#666666"],
@@ -20,8 +14,6 @@ const THEME: VariantTheme = {
 
 const BEAT_MS = 460;
 const DANCE_FROM_MS = 1000;
-
-// ---------- Disco floor ----------
 
 const FLOOR = {
   top: 790,
@@ -32,7 +24,6 @@ const FLOOR = {
   bottomLeft: -420,
   bottomRight: 1500,
 };
-/** Row boundaries, far → near (rows get taller toward the viewer). */
 const ROW_V = [0, 0.17, 0.37, 0.62, 1];
 const TILE_COLORS = ["#5B6BE0", "#B98AF0", "#3A1F7A", "#6B3B6E", "#2B1C66", "#E59BE0"];
 
@@ -58,10 +49,9 @@ function DiscoFloor({ ms }: { ms: number }) {
   const beatFrac = (Math.max(0, ms - DANCE_FROM_MS) % BEAT_MS) / BEAT_MS;
   const tiles = [];
   for (let r = 0; r < ROW_V.length - 1; r++) {
-    // Rows slide in far → near.
     const k = easeOutCubic(progressBetween(ms, 250 + r * 110, 450));
     for (let c = 0; c < FLOOR.cols; c++) {
-      const g = 0.06; // grout, as a fraction of the tile
+      const g = 0.06;
       const v0 = ROW_V[r] + (ROW_V[r + 1] - ROW_V[r]) * g;
       const v1 = ROW_V[r + 1] - (ROW_V[r + 1] - ROW_V[r]) * g;
       const a = floorPoint(c + g, v0);
@@ -105,8 +95,6 @@ function DiscoFloor({ ms }: { ms: number }) {
   );
 }
 
-// ---------- Spotlights ----------
-
 function Spotlights({ ms }: { ms: number }) {
   const k = easeOutCubic(progressBetween(ms, DANCE_FROM_MS - 200, 600));
   const beams = [
@@ -141,8 +129,6 @@ function Spotlights({ ms }: { ms: number }) {
     </svg>
   );
 }
-
-// ---------- Confetti ----------
 
 const CONFETTI_COLORS = [COLORS.pink, "#7FD6F0", COLORS.orange, COLORS.lilac, COLORS.gold];
 
@@ -187,9 +173,6 @@ function Confetti({ ms }: { ms: number }) {
   );
 }
 
-// ---------- Dancer ----------
-
-// Party hat: P pink, W white dots, Y gold pom-pom, D brim.
 const HAT = [
   ".....Y.....",
   "....YYY....",
@@ -206,7 +189,6 @@ const HAT = [
 ];
 const HAT_PALETTE = { P: "#E59BE0", W: "#FFFFFF", Y: "#F2D45A", D: "#A8509F" };
 const HAT_CELL = 13;
-/** Where the hat sits on each dance pose's head, in sprite-sheet px within the 423-wide pose box. */
 const HAT_ON_POSE = [
   { x: 214, y: 22, r: -16 },
   { x: 196, y: 44, r: -6 },
@@ -225,7 +207,6 @@ function Dancer({ ms }: { ms: number }) {
   const pose = dancing ? beat % 5 : 1;
   const lift = dancing ? Math.sin(Math.PI * frac) * 30 : 0;
   const squash = dancing && frac < 0.15 ? Math.sin((Math.PI * frac) / 0.15) * 0.06 : 0;
-  // Enter: drops onto the floor.
   const enter = easeOutBack(progressBetween(ms, 300, 700));
   const k = DANCER.size / POSE_BOX_W;
   const boxH = 434 * k;

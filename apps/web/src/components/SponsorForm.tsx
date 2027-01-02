@@ -6,10 +6,6 @@ import { showSiteToast } from "./SiteToast";
 type FormType = "sponsor" | "contact";
 
 interface SponsorFormProps {
-  /**
-   * Type of form to render
-   * @default "sponsor"
-   */
   formType?: FormType;
 }
 
@@ -35,7 +31,6 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
     setIsSubmitting(true);
 
     try {
-      // The API emails the team only, as plain text.
       await api("/api/contact", { method: "POST", body: { kind: formType, ...formData } });
 
       showSiteToast("Thank you! We'll get back to you soon.", {
@@ -65,7 +60,6 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
     <div className="relative px-4">
       <div className="max-w-2xl mx-auto rounded-3xl p-8 bg-black/40 rounded-lg ring-4 ring-[#6E80DA]/60 shadow-[0_0_18px_4px_rgba(110,128,218,0.35)]">
         <form className="space-y-6" onSubmit={handleSubmit}>
-          {/* Name / Company Name */}
           <div>
             <label className="block text-white font-silkscreen text-sm mb-2 text-center">
               {nameLabel}
@@ -83,7 +77,6 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
             </div>
           </div>
 
-          {/* Email Address */}
           <div>
             <label className="block text-white font-silkscreen text-sm mb-2 text-center">
               EMAIL ADDRESS
@@ -99,7 +92,6 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
             />
           </div>
 
-          {/* Message */}
           <div>
             <label className="block text-white font-silkscreen text-sm mb-2 text-center">
               MESSAGE
@@ -115,7 +107,6 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ formType = "sponsor" }) => {
             ></textarea>
           </div>
 
-          {/* Submit Button */}
           <div className="flex flex-col items-center pt-4">
             <button type="submit" disabled={isSubmitting} className="w-32 mx-auto">
               <PixelatedButton

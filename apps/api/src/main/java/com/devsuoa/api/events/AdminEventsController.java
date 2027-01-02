@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Admin list, create, edit and delete of events. The public list lives with the /events pod. */
 @RestController
 public class AdminEventsController {
 
@@ -45,7 +44,6 @@ public class AdminEventsController {
         this.tx = tx;
     }
 
-    /** Every event, newest first, with every column. */
     @GetMapping("/api/admin/events")
     List<Event> all() {
         return events.all();
@@ -70,8 +68,8 @@ public class AdminEventsController {
     }
 
     /**
-     * Deletes the event (its RSVPs and to-dos go with it), then tidies up its image. The database
-     * refuses an event with any payment, so payment records are never lost; those get hidden instead.
+     * The database refuses to delete an event with any payment, so payment records are never
+     * lost; those get hidden instead.
      */
     @DeleteMapping("/api/admin/events/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** The event attendees page. The public side of RSVPs lives with the /events pod. */
 @RestController
 public class AdminRsvpController {
 
@@ -67,7 +66,6 @@ public class AdminRsvpController {
         this.store = store;
     }
 
-    /** RSVPs, newest first, plus the member details of everyone named on them (leaders and group). */
     @GetMapping("/api/admin/rsvps")
     Attendees list(@RequestParam(name = "event_id", required = false) UUID eventId) {
         List<Rsvp> rsvps = jdbc.sql("""
@@ -145,10 +143,9 @@ public class AdminRsvpController {
         if (n == 0) throw ApiException.notFound("RSVP");
     }
 
-    /** The bank transfer screenshot for one RSVP, streamed to the admin. Never cached, never a public link. */
+    /** Never cached, never a public link. */
     @GetMapping("/api/admin/rsvps/{id}/payment-proof")
     ResponseEntity<byte[]> paymentProof(@PathVariable UUID id) {
-        // No row, or an RSVP without a screenshot (free or card), are both "no proof".
         String path = jdbc.sql("select bank_payment_proof_path from public.events_rsvp where id = :id and bank_payment_proof_path is not null")
                 .param("id", id)
                 .query(String.class)

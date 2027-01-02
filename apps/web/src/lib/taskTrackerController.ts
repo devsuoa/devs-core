@@ -60,13 +60,11 @@ export async function getCurrentUserRole(): Promise<{
   }
 }
 
-/** Tasks the logged-in exec can see: their team's, or every team's for the president and senior advisor. */
 export async function loadTasks(): Promise<Task[]> {
   const data = await api<Omit<Task, "comments">[]>("/api/admin/tasks");
   return data.map((t) => ({ ...t, comments: [] }));
 }
 
-/** Saves a lane's new order (and status, after a drag between lanes) in one request. */
 export async function persistLane(lane: Task[]) {
   try {
     await api("/api/admin/tasks/lanes", {
@@ -111,7 +109,6 @@ export function loadComments(taskId: string): Promise<Comment[]> {
   return api<Comment[]>(`/api/admin/tasks/${encodeURIComponent(taskId)}/comments`);
 }
 
-/** The API records the logged-in exec as the author. */
 export function addComment(taskId: string, message: string) {
   return api<Comment>(`/api/admin/tasks/${encodeURIComponent(taskId)}/comments`, {
     method: "POST",
@@ -119,7 +116,6 @@ export function addComment(taskId: string, message: string) {
   });
 }
 
-/** Only the author can edit a comment. */
 export function updateComment(commentId: string, message: string) {
   return api<Comment>(`/api/admin/task-comments/${encodeURIComponent(commentId)}`, {
     method: "PATCH",
@@ -127,7 +123,6 @@ export function updateComment(commentId: string, message: string) {
   });
 }
 
-/** The author or a superuser can delete a comment. */
 export async function deleteComment(commentId: string) {
   await api(`/api/admin/task-comments/${encodeURIComponent(commentId)}`, { method: "DELETE" });
 }

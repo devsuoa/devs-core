@@ -58,7 +58,6 @@ test("shows every section, the sponsor strip and its links", () => {
     "/team",
     "/join",
   ]);
-  // Each lead has a message, with a placeholder until it's written in the team data.
   expect(screen.getByText("A message from Alanna is on its way.")).toBeTruthy();
 });
 
@@ -85,7 +84,6 @@ test("sponsors are sorted gold, silver, bronze, and gold ones glow", () => {
     "Partly",
   ]);
   expect(tiles.length).toBe(sponsors.length);
-  // Gold tiles glow; every tile has a hover hint and words for screen readers.
   for (const t of tiles) {
     expect(t.className.includes("shadow-")).toBe(t.dataset.tier === "gold");
     expect(t.title).toMatch(/^(Gold|Silver|Bronze) sponsor$/);

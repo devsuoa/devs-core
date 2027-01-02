@@ -30,13 +30,10 @@ import org.springframework.test.web.servlet.ResultActions;
  */
 class CardPaymentTest extends IntegrationTest {
 
-    /** The checkout code of the browser that starts checkouts in these tests. */
     private static final String BROWSER = "browser-a-0f6c";
 
     @Autowired MockMvc mvc;
     @MockitoBean StripeClient stripe;
-
-    // ---- setup helpers ----
 
     private static String newMember() {
         int n = ThreadLocalRandom.current().nextInt(100_000, 999_999);
@@ -46,7 +43,6 @@ class CardPaymentTest extends IntegrationTest {
                 """.formatted(n, 800_000_000 + n, n), String.class);
     }
 
-    /** A published $10 event. */
     private static UUID newPaidEvent(boolean groupRsvp, Integer maxAttendees) {
         return sql("""
                 insert into public.events (title, description, event_date, is_active, max_attendees, group_rsvp_enabled,
@@ -67,12 +63,10 @@ class CardPaymentTest extends IntegrationTest {
                 .content(body));
     }
 
-    /** Starts a checkout for {@code email} and returns the pending payment's id. */
     private UUID startCheckout(UUID event, String email) throws Exception {
         return startCheckout(event, email, null);
     }
 
-    /** Starts a checkout for {@code email} from the browser holding {@code browserCode}. */
     private UUID startCheckout(UUID event, String email, String browserCode) throws Exception {
         when(stripe.createCheckoutSession(any())).thenReturn(new StripeClient.Session(sessionId(), "https://stripe.test/pay"));
         checkout(event, fromBrowser("{\"leader_email\": \"" + email + "\"}", browserCode)).andExpect(status().isOk());
@@ -80,7 +74,6 @@ class CardPaymentTest extends IntegrationTest {
                 + "' and leader_email = '" + email + "'", UUID.class);
     }
 
-    /** Adds the browser's checkout code to a JSON body, as the site sends it. */
     private static String fromBrowser(String json, String browserCode) {
         return browserCode == null ? json : json.replaceFirst("}$", ", \"checkout_code\": \"" + browserCode + "\"}");
     }
@@ -98,8 +91,6 @@ class CardPaymentTest extends IntegrationTest {
         return sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and email = '" + email + "'",
                 Long.class);
     }
-
-    // ---- checkout ----
 
     @Test
     void checkoutChargesEverySeatPlusTheCardFeeAndWaitsForPayment() throws Exception {
@@ -122,7 +113,6 @@ class CardPaymentTest extends IntegrationTest {
                 + " where event_id = '" + event + "'", String.class)).isEqualTo("pending cs_123");
         assertThat(rsvps(event, leader)).isZero();
 
-        // Once paid, the group's RSVP is saved (the saved list starts with the leader: not a duplicate).
         UUID pending = sql("select id from public.event_rsvp_pending_payments where event_id = '" + event + "'", UUID.class);
         paid(pending).andExpect(status().isOk());
         assertThat(pendingStatus(pending)).isEqualTo("completed:");
@@ -168,8 +158,6 @@ class CardPaymentTest extends IntegrationTest {
                 + event + "'", String.class)).isEqualTo("failed:checkout_not_created");
     }
 
-    // ---- webhook ----
-
     @Test
     void aPaidCheckoutBecomesAnRsvpOnce() throws Exception {
         UUID event = newPaidEvent(false, null);
@@ -177,7 +165,7 @@ class CardPaymentTest extends IntegrationTest {
         UUID pending = startCheckout(event, leader);
 
         paid(pending).andExpect(status().isOk());
-        paid(pending).andExpect(status().isOk()); // Stripe retries; the repeat changes nothing
+        paid(pending).andExpect(status().isOk());
 
         assertThat(rsvps(event, leader)).isEqualTo(1);
         assertThat(sql("select payment_method from public.events_rsvp where event_id = '" + event + "'", String.class))
@@ -191,7 +179,6 @@ class CardPaymentTest extends IntegrationTest {
         String leader = newMember();
         UUID pending = startCheckout(event, leader);
 
-        // Someone else takes the last seat while they're paying.
         String other = newMember();
         sql("insert into public.events_rsvp (event_id, email, group_emails) values ('" + event + "', '" + other
                 + "', '[\"" + other + "\"]') returning id", UUID.class);
@@ -208,7 +195,6 @@ class CardPaymentTest extends IntegrationTest {
         String leader = newMember();
         UUID pending = startCheckout(event, leader);
 
-        // An admin adds a required question while they're on Stripe's page.
         sql("update public.events set rsvp_questions = '[{\"id\":\"diet\",\"prompt\":\"Diet?\",\"type\":\"single_select\","
                 + "\"required\":true,\"options\":[\"None\",\"Vegan\"]}]' where id = '" + event + "' returning 1", Integer.class);
 
@@ -217,8 +203,6 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(rsvps(event, leader)).isEqualTo(1);
         assertThat(pendingStatus(pending)).isEqualTo("completed:");
     }
-
-    // ---- the webhook only trusts the checkout's own session ----
 
     private static long storedAmount(UUID pending) {
         return sql("select amount_cents from public.event_rsvp_pending_payments where id = '" + pending + "'", Long.class);
@@ -238,7 +222,6 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(rsvps(event, leader)).isZero();
         assertThat(pendingStatus(pending)).isEqualTo("pending:");
 
-        // Its own session still completes it.
         paid(pending).andExpect(status().isOk());
         assertThat(rsvps(event, leader)).isEqualTo(1);
     }
@@ -272,8 +255,6 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(pendingStatus(pending)).isEqualTo("failed:amount_mismatch");
     }
 
-    // ---- refunds ----
-
     @Test
     void aFullRefundCancelsTheRsvpAndFreesItsSeat() throws Exception {
         UUID event = newPaidEvent(false, 1);
@@ -285,12 +266,10 @@ class CardPaymentTest extends IntegrationTest {
 
         assertThat(sql("select cancel_reason from public.events_rsvp where event_id = '" + event + "' and email = '" + leader
                 + "'", String.class)).isEqualTo("refunded");
-        // The seat is free again: someone else can pay for it.
         String next = newMember();
         UUID second = startCheckout(event, next);
         paid(second).andExpect(status().isOk());
         assertThat(pendingStatus(second)).isEqualTo("completed:");
-        // A repeat delivery changes nothing.
         StripeWebhooks.refunded(mvc, StripeWebhooks.paymentIntent(pending), true).andExpect(status().isOk());
         assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
                 Long.class)).isEqualTo(1L);
@@ -313,7 +292,7 @@ class CardPaymentTest extends IntegrationTest {
         assertThat(pendingStatus(second)).isEqualTo("completed:");
         assertThat(sql("select count(*) from public.events_rsvp where event_id = '" + event + "' and cancelled_at is null",
                 Long.class)).isEqualTo(1L);
-        assertThat(rsvps(event, leader)).isEqualTo(2); // the refunded one is kept
+        assertThat(rsvps(event, leader)).isEqualTo(2);
     }
 
     @Test
@@ -337,8 +316,6 @@ class CardPaymentTest extends IntegrationTest {
                 Long.class)).isEqualTo(1L);
     }
 
-    // ---- open checkouts hold their seats, and nobody pays twice ----
-
     private static String storedSession(UUID pending) {
         return sql("select stripe_checkout_session_id from public.event_rsvp_pending_payments where id = '" + pending + "'",
                 String.class);
@@ -349,7 +326,6 @@ class CardPaymentTest extends IntegrationTest {
         UUID event = newPaidEvent(false, 1);
         UUID first = startCheckout(event, newMember());
 
-        // The last seat is being paid for: nobody else can start paying for it.
         checkout(event, "{\"leader_email\": \"" + newMember() + "\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("not_enough_spots"));
@@ -387,7 +363,7 @@ class CardPaymentTest extends IntegrationTest {
         UUID event = newPaidEvent(false, null);
         String leader = newMember();
         UUID first = startCheckout(event, leader, BROWSER);
-        when(stripe.expireCheckoutSession(storedSession(first))).thenReturn(false); // Stripe: already paid
+        when(stripe.expireCheckoutSession(storedSession(first))).thenReturn(false);
 
         checkout(event, fromBrowser("{\"leader_email\": \"" + leader + "\"}", BROWSER))
                 .andExpect(status().isConflict())
@@ -419,7 +395,6 @@ class CardPaymentTest extends IntegrationTest {
         String leader = newMember();
         UUID first = startCheckout(event, leader, BROWSER);
 
-        // Another browser, or a request with no code at all, only gets told a payment is open.
         for (String otherBrowser : new String[] {"another-browser", null}) {
             checkout(event, fromBrowser("{\"leader_email\": \"" + leader + "\"}", otherBrowser))
                     .andExpect(status().isConflict())
@@ -428,7 +403,6 @@ class CardPaymentTest extends IntegrationTest {
 
         verify(stripe, never()).expireCheckoutSession(any());
         assertThat(pendingStatus(first)).isEqualTo("pending:");
-        // Only a hash of the code is kept.
         assertThat(sql("select browser_code_sha256 from public.event_rsvp_pending_payments where id = '" + first + "'",
                 String.class)).matches("[0-9a-f]{64}").doesNotContain(BROWSER);
     }
@@ -442,7 +416,6 @@ class CardPaymentTest extends IntegrationTest {
         checkout(event, "{\"leader_email\": \"" + leader + "\", \"group_emails\": [\"" + friend + "\"]}")
                 .andExpect(status().isOk());
 
-        // The friend starts their own checkout while the leader is paying for them.
         checkout(event, "{\"leader_email\": \"" + friend + "\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("payment_in_progress"));
