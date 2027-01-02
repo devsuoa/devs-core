@@ -21,17 +21,8 @@ import { formatCount, formatWrappedDate } from "../../../lib/wrappedFormat";
 import type { WrappedData } from "../../../lib/wrappedTypes";
 import { DISPLAY_FONT, COLORS } from "../../theme/fonts";
 
-/**
- * "You've been a dev for 8 months": the membership length as a big outlined
- * number, the join date, and a Jan–Dec calendar of the period year whose
- * tiles flip purple from the join month up to now. The mascot peeks over the
- * card. Every frame is a pure function of the slide clock.
- */
-
-// ---------- Layout (canvas px) ----------
 const CARD = { left: 99, top: 330, width: 882, height: 1140 };
 const CARD_CX = CARD.width / 2;
-/** Card-relative content width the number + unit row must fit in. */
 const ROW_MAX_W = 760;
 const NUMBER_MAX = 300;
 const UNIT_MAX = 70;
@@ -40,10 +31,8 @@ const GRID_LEFT = (CARD.width - 10 - (GRID.cols * GRID.tileW + (GRID.cols - 1) *
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const MASCOT_SIZE = 380;
 
-// ---------- Timing (ms) ----------
 const CARD_IN = { start: 0, dur: 650 };
 const COUNT = { start: 350, dur: 1300 };
-/** Every tile pops in (dim), then the member months flip to purple one by one. */
 const TILE_POP = { start: 600, step: 45, dur: 260 };
 const FLIP = { start: 1150, step: 110, dur: 320 };
 const PEEK = { start: 900, dur: 650 };
@@ -55,7 +44,6 @@ type TileState = "before" | "join" | "member" | "after";
 
 const counted = (n: number, unit: string) => ({ value: n, unit: `${unit}${n === 1 ? "" : "S"}` });
 
-/** The headline figure: days under a month, months under a year, else years (+ months). */
 function membershipFigure(
   days: number,
   months: number,
@@ -69,7 +57,6 @@ function membershipFigure(
   };
 }
 
-/** UTC calendar parts of an ISO date/timestamp. */
 function ymd(iso: string): { y: number; m: number } | null {
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
   return Number.isNaN(d.getTime()) ? null : { y: d.getUTCFullYear(), m: d.getUTCMonth() };
@@ -93,7 +80,6 @@ function monthStates(data: WrappedData): TileState[] {
   if (!period || !joined || !now) return MONTHS.map(() => "after");
 
   const year = period.y;
-  // Joined before this year: every month is theirs; after it: none are.
   const joinIdx = joined.y < year ? -1 : joined.y > year ? 12 : joined.m;
   const nowIdx = now.y > year ? 11 : now.y < year ? -1 : now.m;
   return MONTHS.map((_, m) => {
@@ -129,7 +115,6 @@ function Tile({
   const col = index % GRID.cols;
   const row = Math.floor(index / GRID.cols);
   const pop = easeOutBack(progressBetween(t, TILE_POP.start + index * TILE_POP.step, TILE_POP.dur));
-  // Lit tiles flip over (squash to a sliver, swap colour, open back up).
   const flip = flipOrder < 0 ? 0 : progressBetween(t, FLIP.start + flipOrder * FLIP.step, FLIP.dur);
   const lit = flipOrder >= 0 && flip >= 0.5;
   const look = TILE_LOOK[lit ? state : "after"];
@@ -179,7 +164,6 @@ export function MemberForSlide({ data, durationMs }: SlideProps) {
   const figure = membershipFigure(membershipDays, membershipMonths);
   const shown = Math.round(figure.value * easeOutCubic(progressBetween(t, COUNT.start, COUNT.dur)));
 
-  // Size the number + unit row to fit the card: the unit takes what it needs, the number the rest.
   const finalDigits = String(figure.value).length;
   const unitLen = Math.max(figure.unit.length, figure.extra ? figure.extra.length * 0.45 : 0);
   const unitSize = Math.min(UNIT_MAX, Math.floor(320 / (unitLen * 0.875)));
@@ -207,7 +191,6 @@ export function MemberForSlide({ data, durationMs }: SlideProps) {
   return (
     <PixelBackground durationMs={durationMs}>
       <Layer style={exitStyle}>
-        {/* The mascot pops up from behind the card's top-right corner (drawn first, so the card covers its legs). */}
         <Mascot
           pose="wave"
           left={CARD.left + CARD.width - MASCOT_SIZE + 10}

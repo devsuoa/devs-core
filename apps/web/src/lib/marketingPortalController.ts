@@ -3,22 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "./api";
 import { showSiteToast } from "../components/SiteToast";
 
-/**
- * Body for POST /api/admin/marketing-requests. The API saves the request and adds a marketing task.
- * Only the chosen post type's fields are sent. Dates are YYYY-MM-DD strings.
- */
 export type MarketingRequestBody = {
   post_type: "event" | "sponsorship";
   marketing_description: string;
   pre_written_captions: string;
-  // Event fields
   event_name?: string;
   event_date?: string;
-  /** e.g. "6:00pm - 8:00pm", built from the start and end times. */
   event_time?: string;
   event_location?: string;
   event_description?: string;
-  // Sponsorship fields
   sponsor_name?: string;
   sponsorship_post_date?: string;
   sponsorship_event_name?: string;
@@ -28,7 +21,6 @@ export type MarketingRequestBody = {
 
 type MarketingRequestCreated = { id: string; task_id: string };
 
-/** "18:15" → "6:15pm". */
 export function formatTime(value: string): string {
   const [h, m] = value.split(":").map(Number);
   const suffix = h < 12 ? "am" : "pm";
@@ -36,7 +28,6 @@ export function formatTime(value: string): string {
   return `${hour}:${String(m).padStart(2, "0")}${suffix}`;
 }
 
-/** "6:15pm" or "6:15 PM" → "18:15", for a time picker; "" when it isn't a time. */
 export function parseTime(text: string): string {
   const match = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(text.trim());
   if (!match) return "";
@@ -55,7 +46,6 @@ export const MAX_LENGTH = {
   text: 10_000,
 } as const;
 
-/** Form labels for the field names the API reports in a 400's `fields`. */
 const FIELD_LABELS: Record<string, string> = {
   postType: "post type",
   eventName: "Name of the Event",
@@ -74,20 +64,17 @@ const FIELD_LABELS: Record<string, string> = {
 
 export interface MarketingForm {
   postType: "event" | "sponsorship" | "";
-  // Event fields
   eventName: string;
   eventDate: string;
   eventStartTime: string;
   eventEndTime: string;
   eventLocation: string;
   eventDescription: string;
-  // Sponsorship fields
   sponsorName: string;
   sponsorshipPostDate: string;
   sponsorshipEventName: string;
   sponsorshipLinks: string;
   sponsorshipDescription: string;
-  // Common fields
   marketingDescription: string;
   preWrittenCaptions: string;
 }
@@ -132,7 +119,6 @@ export function buildMarketingRequestBody(form: MarketingForm): MarketingRequest
   };
 }
 
-/** Sends the request. Returns whether it was saved; on failure shows why and keeps the form. */
 export async function submitMarketingRequest(
   form: MarketingForm,
   onUnauthorized: () => void,
@@ -155,7 +141,6 @@ export async function submitMarketingRequest(
     });
     return true;
   } catch (error) {
-    // Keep everything the user typed so they can try again.
     if (error instanceof ApiError && error.status >= 500) {
       // The API is down or broke (the dev proxy also answers 500 when the API isn't running).
       showSiteToast(

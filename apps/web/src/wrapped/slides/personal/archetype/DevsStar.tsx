@@ -5,18 +5,12 @@ import { COLORS } from "../../../theme/fonts";
 import { ArchetypeLayout, PixelGrid, pulse, rise, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/**
- * DEVS STAR: a legendary pixel star with a face, rotating light rays and
- * twinkling sparkles, over a segmented "events attended" progress bar.
- */
-
 const THEME: VariantTheme = {
   accent: COLORS.gold,
   border: ["#F2B65A", "#666666"],
   word: { face: ["#FFE7A8", "#F2B65A", "#D98A2E"], shadow: "#6B3510" },
 };
 
-// 17x17 star. O outline, Y fill, H highlight, M mouth. Eyes are drawn on top so they can blink.
 const STAR = [
   "........O........",
   ".......OYO.......",
@@ -53,7 +47,6 @@ const SPARKLES = [
 ];
 
 function Sparkle({ x, y, size, k }: { x: number; y: number; size: number; k: number }) {
-  // A pixel plus: 3 cells long each way.
   const c = size;
   return (
     <svg
@@ -114,12 +107,10 @@ function DevsStarHero({ data, ms }: HeroProps) {
   const held = data.global.trackableEvents;
   const pct = held > 0 ? Math.min(100, Math.round((eventsAttended / held) * 100)) : 100;
 
-  // Star pops in, then floats; it blinks every ~2.8s.
   const pop = easeOutBack(progressBetween(ms, 300, 800));
   const float = Math.sin((2 * Math.PI * Math.max(0, ms - 1100)) / 2400) * 12;
   const blink = (ms - 2600) % 2800 < 140 && ms > 2600;
 
-  // Progress bar: one segment per event held (capped), filling in sequence.
   const segments = held > 0 ? Math.min(held, 30) : 20;
   const filled = Math.round((pct / 100) * segments);
   const barK = progressBetween(ms, 1500, 1100);
@@ -130,7 +121,6 @@ function DevsStarHero({ data, ms }: HeroProps) {
   const gap = 6;
   const segW = (BAR.width - gap * (segments - 1)) / segments;
 
-  // LEGENDARY tag drops in, tilted.
   const tagK = easeOutBack(progressBetween(ms, 900, 600));
 
   return (

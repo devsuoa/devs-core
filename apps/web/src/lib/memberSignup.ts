@@ -18,7 +18,6 @@ export type SignupPayload = {
   }[];
 };
 
-/** Joins DEVS. Throws ApiError; code "already_member" means they're already signed up. */
 export function signupMember(p: SignupPayload): Promise<void> {
   return api<void>("/api/members", {
     method: "POST",

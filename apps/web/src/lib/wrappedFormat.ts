@@ -2,7 +2,6 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-/** "1 year, 3 months" / "5 months" / "12 days". */
 export function formatMembershipDuration(days: number, months: number): string {
   if (months >= 12) {
     const years = Math.floor(months / 12);

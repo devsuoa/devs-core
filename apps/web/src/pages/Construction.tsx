@@ -2,7 +2,6 @@ import React from "react";
 import { SocialLinks } from "../components/SocialLinks";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { onPageNotFound } from "../lib/pageNotFoundController";
-// Public assets are served at the root path
 const logo = "/branding/text_logo.png";
 const constructionWorker = "/construction/construction_worker.png";
 
@@ -18,7 +17,6 @@ const Construction: React.FC = () => {
   }
   return (
     <div className="flex items-center justify-center h-screen w-screen px-16 py-12 box-border max-[768px]:flex-col max-[768px]:justify-start max-[768px]:px-4 max-[768px]:py-8">
-      {/* Desktop Layout */}
       <div className="flex flex-col gap-8 w-full max-w-[55%] max-[768px]:hidden">
         <div>
           <img src={logo} alt="Developer's Society" className="max-w-[15vw] w-full pixelated" />
@@ -48,7 +46,6 @@ const Construction: React.FC = () => {
         <SocialLinks />
       </div>
 
-      {/* Mobile Layout */}
       <div className="flex items-end m-0 p-0 max-[768px]:hidden">
         <img
           src={constructionWorker}

@@ -9,15 +9,10 @@ import type { SlideProps } from "../engine/SlideRegistry";
 
 const ASSETS = "/wrapped/society-events";
 
-/** Every poster in the collage shares the checker's tilt. */
 const TILT = 19.09;
 
 type Poster = { file: string; left: number; top: number; width: number; height: number };
 
-/**
- * Poster collage in three tilted columns, drawn back to front. Each column
- * drifts along its own tilt — `direction` 1 slides it down the slant, -1 up.
- */
 const COLUMNS: Array<{ direction: 1 | -1; posters: Poster[] }> = [
   {
     direction: -1,
@@ -47,9 +42,7 @@ const COLUMNS: Array<{ direction: 1 | -1; posters: Poster[] }> = [
   },
 ];
 
-/** Drift speed along the column slant, canvas px per second. */
 const DRIFT_PX_PER_SEC = 32;
-/** Unit vector pointing "down" a column: the vertical axis rotated by TILT. */
 const TILT_RAD = (TILT * Math.PI) / 180;
 const DOWN_SLANT = { x: -Math.sin(TILT_RAD), y: Math.cos(TILT_RAD) };
 
@@ -60,8 +53,6 @@ function prefersReducedMotion(): boolean {
 export function SocietyEventsSlide({ data, durationMs }: SlideProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const progress = useCountUp(durationMs);
-  // Pure function of the slide clock (not its own timer), like every other
-  // animated layer, so it renders identically live or under stepped export.
   const elapsedMs = useSlideClock(durationMs);
   const drift = prefersReducedMotion() ? 0 : (elapsedMs / 1000) * DRIFT_PX_PER_SEC;
 
@@ -74,7 +65,6 @@ export function SocietyEventsSlide({ data, durationMs }: SlideProps) {
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#0D0714" }}>
       <Layer>
-        {/* Tilted, half-strength copy of the shared checker backdrop behind the posters. */}
         <div
           style={{
             position: "absolute",

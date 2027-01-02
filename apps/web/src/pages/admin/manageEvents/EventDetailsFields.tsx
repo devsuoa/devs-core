@@ -2,7 +2,6 @@ import React from "react";
 import { Event, EventFormData } from "../../../lib/manageEventsController";
 import { ImageDropZone } from "./ImageDropZone";
 
-/** The event's own details: title, description, image, type, date, times, location and links. */
 export const EventDetailsFields: React.FC<{
   formData: EventFormData;
   setFormData: React.Dispatch<React.SetStateAction<EventFormData>>;
@@ -95,7 +94,6 @@ export const EventDetailsFields: React.FC<{
       </div>
     </div>
 
-    {/* Side by side once the form is wide enough for three pickers. */}
     <div className="flex flex-col gap-6 @xl:flex-row">
       <div className="@xl:flex-1 min-w-0">
         <label
@@ -163,7 +161,6 @@ export const EventDetailsFields: React.FC<{
         <input
           id="is-hidden-toggle"
           type="checkbox"
-          // Hidden is the opposite of the event's is_active.
           checked={!formData.is_active}
           onChange={(e) =>
             setFormData({

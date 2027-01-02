@@ -23,32 +23,21 @@ const podiumLabel: CSSProperties = {
   textTransform: "uppercase",
 };
 
-/** The podium art is a trio sheet; each column crops to one block. */
 const PODIUM_CROP_X = -123.18;
 const PODIUM_CROP_W = 339.07;
 
-// Podium reveal: each pillar rises up from below the frame carrying its
-// label — 1st place (middle) first, then 2nd (left), then 3rd (right).
 const RISE_S = 0.8;
 const RISE_STARTS_S = { first: 0.4, second: 1.0, third: 1.45 } as const;
 const QUIP_DELAY_MS = (RISE_STARTS_S.third + RISE_S) * 1000;
 const PODIUM_EXIT_S = 0.7;
 
-/** Widest a podium label may get, canvas px — about the width of a pillar top. */
 const LABEL_MAX_W = 420;
-/** Rough average glyph advance of the display font, in ems (upper case). */
 const LABEL_ADVANCE_EM = 0.9;
 const LABEL_LINE_HEIGHT = 1.5;
 
-/** The design's label size, shrunk so long tag names still fit on their pillar. */
 const labelSize = (text: string, designSize: number) =>
   Math.min(designSize, Math.floor(LABEL_MAX_W / (Math.max(1, text.length) * LABEL_ADVANCE_EM)));
 
-/**
- * A pillar's label. `designTop`/`designSize` are the Figma box for a short
- * label; a longer one shrinks to fit, and keeps its bottom where the design's
- * sits so it still rests on its pillar instead of floating above it.
- */
 function PodiumLabel({
   text,
   centerX,
@@ -70,7 +59,6 @@ function PodiumLabel({
   );
 }
 
-/** How far below its resting spot a pillar starts: just far enough that its label is off-canvas. */
 const riseDistance = (labelTop: number) => 1920 - labelTop + 40;
 
 export function PopularCategorySlide({ data, durationMs }: SlideProps) {
@@ -115,8 +103,6 @@ export function PopularCategorySlide({ data, durationMs }: SlideProps) {
 
   return (
     <PixelBackground durationMs={durationMs}>
-      {/* The spotlight truss over this scene is the shared StoryTruss, carried over from the Attendees slide. */}
-
       <Layer ref={headingRef}>
         <CenteredText centerX={540} top={867} style={{ ...inter, fontSize: 32 }}>
           OUR MOST POPULAR EVENTS WERE
@@ -128,7 +114,6 @@ export function PopularCategorySlide({ data, durationMs }: SlideProps) {
         </CenteredText>
       </Layer>
 
-      {/* Back to front, as grouped in Figma: 1st (middle), 2nd (left), 3rd (right). */}
       <Layer ref={podiumRef}>
         <Layer ref={firstRef}>
           <PlacedImage

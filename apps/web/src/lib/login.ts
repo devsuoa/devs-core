@@ -42,7 +42,6 @@ export async function handleLoginSubmit(
       throw new Error("You do not have access");
     }
 
-    // On success clear fields
     setEmail("");
     setPassword("");
 

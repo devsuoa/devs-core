@@ -1,8 +1,6 @@
 import { DegreeOrMajor } from "../../lib/degreeData";
 import { Gender, University } from "../../lib/memberSignup";
 
-/** The sign-up details asked for when an RSVP email isn't a DEVS member yet, and their checks. */
-
 export type RSVPSignupDegreeBlock = {
   degree: DegreeOrMajor | null;
   majors: (DegreeOrMajor | null)[];

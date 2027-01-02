@@ -12,7 +12,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** POST /api/admin/marketing-requests. */
 class MarketingApiTest extends IntegrationTest {
 
     static final String PATH = "/api/admin/marketing-requests";
@@ -86,7 +85,6 @@ class MarketingApiTest extends IntegrationTest {
         assertThat(sql("select \"order\" " + task, Integer.class))
                 .isGreaterThan(sql("select \"order\" from public.tasks where id = '" + field(first, "task_id") + "'", Integer.class));
 
-        // Both writes are in the audit log, under the person who made them.
         assertThat(sql("select count(*) from public.admin_audit_log where target_table = 'marketing_requests' and target_id = '"
                 + id + "' and auth_id = '" + ADMIN + "'", Long.class)).isEqualTo(1L);
         assertThat(sql("select count(*) from public.admin_audit_log where target_table = 'tasks' and target_id = '"
@@ -113,8 +111,6 @@ class MarketingApiTest extends IntegrationTest {
         assertThat(sql("select name " + task, String.class)).isEqualTo("Sponsor post: Acme");
         assertThat(sql("select label " + task, String.class)).isEqualTo("sponsorship");
     }
-
-    // ---- Edge cases ----
 
     static long requestCount() {
         return sql("select count(*) from public.marketing_requests", Long.class);
@@ -259,17 +255,13 @@ class MarketingApiTest extends IntegrationTest {
     @Test
     void taskNameRulesAtTheEdges() {
         String p = "Marketing: ";
-        // Exactly 200 with the prefix: kept whole, no "…".
         assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(189))).hasSize(200).doesNotContain("…");
-        // One over: cut to 200 with "…".
         assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(190))).hasSize(200).endsWith("a…");
-        // An emoji on the cut is dropped whole, never split.
         String withEmoji = "a".repeat(187) + "🍕" + "bbbb";
         String cut = com.devsuoa.api.marketing.MarketingController.taskName(p, withEmoji);
         assertThat(cut.length()).isLessThanOrEqualTo(200);
         assertThat(cut.codePoints().noneMatch(cp -> Character.getType(cp) == Character.SURROGATE)).isTrue();
         assertThat(cut).endsWith("a…");
-        // Spaces before the cut are trimmed.
         assertThat(com.devsuoa.api.marketing.MarketingController.taskName(p, "a".repeat(187) + "  " + "b".repeat(20)))
                 .endsWith("a…");
     }
@@ -320,7 +312,6 @@ class MarketingApiTest extends IntegrationTest {
 
     @Test
     void aSponsorshipIgnoresAnEventDateAndAnEventIgnoresAPostDate() throws Exception {
-        // Only the chosen type's date counts: the other one can't stand in for it.
         submit(ADMIN, "{\"post_type\":\"sponsorship\",\"sponsor_name\":\"Acme\",\"event_date\":\"2027-03-01\"}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("date_required"));
         submit(ADMIN, "{\"post_type\":\"event\",\"event_name\":\"Gig\",\"sponsorship_post_date\":\"2027-03-01\"}")

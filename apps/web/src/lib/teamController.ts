@@ -5,10 +5,8 @@ export type Member = {
   name: string;
   role?: string;
   lead?: boolean;
-  /** Path relative to /public, e.g. "/team/execs/2026/alanna.jpg" */
   image?: string;
   linkedin?: string;
-  /** A short message for the About page (leads only). */
   message?: string;
 };
 
@@ -38,7 +36,6 @@ const YEARS = Object.keys(TEAMS).sort();
 const DEFAULT_YEAR = teamData.defaultYear in TEAMS ? teamData.defaultYear : YEARS[YEARS.length - 1];
 const FOUNDING_YEAR = "2019";
 
-// gap between dropdown and edge of viewport to determine which way it drops down
 const YEAR_MENU_GAP = 16;
 const YEAR_MENU_MIN_HEIGHT = 120;
 
@@ -48,7 +45,6 @@ const pageTitle = (year: string) => {
   return `Meet Our ${year} Team`;
 };
 
-/** State and behaviour for the Team page: the selected year and the year dropdown. */
 export function useTeamController() {
   const [year, setYear] = useState(DEFAULT_YEAR);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
@@ -89,7 +85,6 @@ export function useTeamController() {
     };
   }, [yearMenuOpen]);
 
-  // Close the year dropdown on outside click or Escape.
   useEffect(() => {
     if (!yearMenuOpen) return;
 
@@ -127,17 +122,13 @@ export function useTeamController() {
     yearMenuOpen,
     toggleYearMenu: () => setYearMenuOpen((open) => !open),
     yearMenuPlacement,
-    /** Attach to the element wrapping the dropdown trigger and list. */
     yearMenuRef,
-    /** Attach to the dropdown list. */
     yearListRef,
   };
 }
 
-/** The id of a section on the Team page, e.g. "Co-Presidents" -> "co-presidents", for /team#co-presidents. */
 export const sectionId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-/** Each team's colour, keyed by a section's `team`: photo borders on the Team page, cards on About. */
 export const TEAM_COLOURS: Record<string, string> = {
   Presidents: "#6E80DA",
   "Senior Advisor": "#EE6EFF",
@@ -149,7 +140,6 @@ export const TEAM_COLOURS: Record<string, string> = {
   Marketing: "#EB75C5",
 };
 
-/** This year's presidents and team leads, for the About page, each with a link to their section. */
 export function currentLeads(): (Member & {
   team: string;
   teamHref: string;
@@ -168,7 +158,6 @@ export function currentLeads(): (Member & {
   });
 }
 
-/** How many execs this year's team has, and how many teams they work in (presidents and advisors aside). */
 export function currentTeamSize() {
   const { sections } = TEAMS[DEFAULT_YEAR];
   return {

@@ -16,16 +16,8 @@ import {
 } from "../../../components/kit";
 import { COLORS, DISPLAY_FONT, TEXT_FONT } from "../../../theme/fonts";
 
-/**
- * Pieces shared by every favourite-team variant: which variant to show, the
- * team's accent colours, the big team word, the "BASED ON YOUR N EVENTS"
- * panel and the tagline. Everything animates as a pure function of `t`
- * (slide-clock ms), handed down from FavouriteTeamSlide.
- */
-
 export type Member = WrappedData["member"];
 
-/** What the slide shows, from `member.favouriteTeam` (an events.tag string). */
 export type FavouriteKind =
   { kind: "team"; team: WrappedTeam } | { kind: "other"; label: string } | { kind: "none" };
 
@@ -39,7 +31,6 @@ export function resolveFavourite(tag: string | null): FavouriteKind {
   return { kind: "other", label: tag!.trim().toUpperCase() };
 }
 
-/** How each team is written in pixel type (competitions is "COMPS" throughout). */
 export const TEAM_LABEL: Record<WrappedTeam, string> = {
   tech: "TECH",
   industry: "INDUSTRY",
@@ -48,11 +39,8 @@ export const TEAM_LABEL: Record<WrappedTeam, string> = {
 };
 
 export type Accent = {
-  /** Face of the big team word. */
   face: string;
-  /** First extrusion step, and the panel's border. */
   shadow: string;
-  /** Second, darker extrusion step. */
   deep: string;
 };
 
@@ -69,27 +57,20 @@ export const NEUTRAL_ACCENT: Accent = {
   deep: COLORS.deepPurple,
 };
 
-// ---------- timing (ms) ----------
-
 export const HEADING_IN = 0;
 export const WORD_IN = 1100;
 export const PANEL_IN = 1500;
 export const SQUARES_IN = 1800;
 export const TAGLINE_IN = 2500;
 export const EXIT_MS = 700;
-/** Reduced motion shows the slide at this (fully built, pre-exit) moment. */
 export const SETTLED_MS = 5600;
 
-// ---------- data helpers ----------
-
-/** This member's events for `team`, most recent first. */
 export function teamEvents(member: Member, team: WrappedTeam): WrappedAttendedEvent[] {
   return member.attendedEvents
     .filter((e) => e.team === team)
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** "First Last", "First" (no surname) or "Member". */
 export function displayName(member: Member): string {
   const name = [member.firstName, member.lastName]
     .map((s) => s?.trim())
@@ -98,13 +79,11 @@ export function displayName(member: Member): string {
   return name || "Member";
 }
 
-/** Cut `text` to `max` characters, ending in "..." when it had to be cut. */
 export function clip(text: string, max: number): string {
   const t = text.trim();
   return t.length <= max ? t : `${t.slice(0, Math.max(1, max - 3)).trimEnd()}...`;
 }
 
-/** Small deterministic PRNG so "random" scatter is identical every render. */
 export function seeded(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
@@ -119,22 +98,17 @@ export function hashString(text: string): number {
   return h >>> 0;
 }
 
-/** Overall slide fade-out over the last EXIT_MS. */
 export function exitStyle(t: number, durationMs: number, reduced: boolean): CSSProperties {
   if (reduced) return {};
   const k = easeOutCubic(progressBetween(t, durationMs - EXIT_MS, EXIT_MS));
   return { opacity: 1 - k, transform: `translateY(${-40 * k}px)` };
 }
 
-/** Standard fade + rise in starting at `start`. */
 export function riseIn(t: number, start: number, dur = 500, dy = 40): CSSProperties {
   const k = easeOutCubic(progressBetween(t, start, dur));
   return { opacity: k, transform: `translateY(${(1 - k) * dy}px)` };
 }
 
-// ---------- the big team word ----------
-
-/** The team name as an extruded PixelWord; letters drop in one by one. */
 export function TeamWord({
   text,
   accent,
@@ -181,10 +155,7 @@ export function TeamWord({
   );
 }
 
-/** Height of the word block (line box plus extrusion), for laying out below it. */
 export const TEAM_WORD_BLOCK = 175;
-
-// ---------- the "BASED ON YOUR N EVENTS" panel ----------
 
 const PANEL_LEFT = 90;
 const PANEL_WIDTH = 900;
@@ -201,7 +172,6 @@ export const panelHeight = (rows: number) => PANEL_HEAD + rows * ROW_PITCH + PAN
 
 type PanelRow = { team: WrappedTeam; count: number; favourite: boolean };
 
-/** Rows: the favourite first (always), then the other teams by count desc, zero rows hidden. */
 export function panelRows(member: Member, favourite: WrappedTeam | null): PanelRow[] {
   const others = WRAPPED_TEAMS.filter((tm) => tm !== favourite && member.eventsByTeam[tm] > 0).sort(
     (a, b) => member.eventsByTeam[b] - member.eventsByTeam[a],
@@ -229,7 +199,6 @@ export function TeamPanel({
 }) {
   const teamTotal = rows.reduce((s, r) => s + r.count, 0);
   const total = Math.max(member.eventsAttended, teamTotal);
-  // One square per event while they fit; past 14, scale so the biggest still fits.
   const scale = total <= CELLS ? 1 : CELLS / total;
   const k = easeOutCubic(progressBetween(t, PANEL_IN, 550));
   return (

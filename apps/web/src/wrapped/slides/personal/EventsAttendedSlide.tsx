@@ -20,17 +20,7 @@ import {
 import type { WrappedAttendedEvent } from "../../../lib/wrappedTypes";
 import { BODY_FONT, COLORS, DISPLAY_FONT } from "../../theme/fonts";
 
-/**
- * "You showed up to 14 DEVS events": the member's three most recent events
- * fall in as "ADMIT ONE" tickets, the count ticks up on the stat card, then a
- * row of blocks (one per event DEVS ran) lights up for each one they came to,
- * capped by a line that depends on how much of the calendar they made.
- * Every frame is a pure function of the slide clock.
- */
-
-// ---------- Layout (canvas px) ----------
 const TICKET = { width: 640, height: 196, stub: 168 };
-/** Fanned stack, oldest of the three at the top; the newest lands last, in front. */
 const TICKET_SLOTS = [
   { cx: 420, top: 70, rotate: -7 },
   { cx: 660, top: 262, rotate: 6 },
@@ -41,7 +31,6 @@ const CARD_CX = (CARD.width - 10) / 2;
 const BLOCKS = { left: 102, width: 876, top: 1520, labelTop: 1458, maxRows: 4, perRow: 14 };
 const MASCOT_SIZE = 190;
 
-// ---------- Timing (ms) ----------
 const TICKET_IN = { start: 150, step: 230, dur: 620 };
 const CARD_IN = { start: 300, dur: 600 };
 const COUNT = { start: 600, dur: 1300 };
@@ -50,9 +39,6 @@ const TIER_MS = 2700;
 const EXIT_MS = 700;
 const SETTLED_MS = 4500;
 
-// ---------- Copy ----------
-
-/** The closing line + blurb, by share of the events DEVS held. */
 function tierCopy(attended: number, held: number): { line: string; blurb: string } {
   if (attended <= 0) {
     return {
@@ -121,14 +107,11 @@ function ticketDate(iso: string): { day: string; month: string } {
   return { day: String(d), month: MONTH_ABBR[m - 1] ?? "" };
 }
 
-/** Rethink Sans bold averages ~0.56em per glyph; shrink long names, then let them wrap to two lines. */
 function nameSize(name: string, maxWidth: number): number {
   const oneLine = maxWidth / (Math.max(1, name.length) * 0.56);
   if (oneLine >= 30) return Math.min(46, Math.floor(oneLine));
   return Math.max(30, Math.min(40, Math.floor((2 * maxWidth) / (name.length * 0.56))));
 }
-
-// ---------- Pieces ----------
 
 function Ticket({
   name,
@@ -211,7 +194,6 @@ function Ticket({
   );
 }
 
-/** Rows x columns for `n` event blocks: 14 a row, more per row past 4 rows. */
 function blockGrid(n: number) {
   const rows = Math.min(BLOCKS.maxRows, Math.max(1, Math.ceil(n / BLOCKS.perRow)));
   const cols = Math.max(1, Math.ceil(n / rows));
@@ -264,7 +246,6 @@ export function EventsAttendedSlide({ data, durationMs }: SlideProps) {
   const shown = Math.round(attended * easeOutCubic(progressBetween(t, COUNT.start, COUNT.dur)));
   const countBump = 1 + 0.08 * Math.sin(Math.PI * progressBetween(t, countDone, 260));
 
-  // Blocks: one per event held; the first `attended` light up one by one.
   const grid = held > 0 ? blockGrid(held) : null;
   const lit = Math.min(attended, held);
   const blockStep = lit > 0 ? Math.min(BLOCKS_IN.maxStep, BLOCKS_IN.span / lit) : 0;
@@ -277,7 +258,6 @@ export function EventsAttendedSlide({ data, durationMs }: SlideProps) {
   const tier = tierCopy(attended, held);
   const tierK = easeOutCubic(progressBetween(t, TIER_MS, 500));
 
-  // Mascot sits on the card's top-right corner and hops when the count lands.
   const hop = Math.sin(Math.PI * progressBetween(t, countDone - 100, 420));
   const mascotIn = easeOutBack(progressBetween(t, CARD_IN.start + 300, 500));
 

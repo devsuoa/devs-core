@@ -1,7 +1,4 @@
-/**
- * Copy for event tags (events.tag) on the top-event-types podium. Keyed by
- * lower-cased tag; tags not listed fall back to the tag itself and a generic quip.
- */
+/** Keyed by lower-cased tag. */
 const SHORT_LABEL: Record<string, string> = {
   tech: "Tech",
   industry: "Industry",

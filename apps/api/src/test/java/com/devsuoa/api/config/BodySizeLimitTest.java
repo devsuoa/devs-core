@@ -31,12 +31,10 @@ class BodySizeLimitTest extends IntegrationTest {
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.code").value("too_large"));
 
-        // Just under the cap still reaches the usual validation.
         mvc.perform(post("/api/members").contentType(MediaType.APPLICATION_JSON).content(bodyOf(900_000)))
                 .andExpect(status().isBadRequest());
     }
 
-    /** A signup that doesn't say how long its body is. */
     private static MockHttpServletRequest chunked(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/members") {
             @Override

@@ -10,10 +10,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
-/**
- * The custom questions an event asks on RSVP ({@code events.rsvp_questions}).
- * Answers are checked in {@link RsvpRules}. Matches {@code src/lib/eventRsvpTypes.ts}.
- */
+/** Matches {@code src/lib/eventRsvpTypes.ts}. */
 public final class RsvpQuestions {
 
     public record Question(String id, String prompt, String type, boolean required, List<String> options) {}
@@ -24,7 +21,6 @@ public final class RsvpQuestions {
 
     private RsvpQuestions() {}
 
-    /** Parses and checks questions an admin saves on an event. */
     public static List<Question> parse(JsonNode node) {
         if (node == null || node.isNull()) return List.of();
         if (!node.isArray()) throw invalidQuestions();
@@ -52,7 +48,6 @@ public final class RsvpQuestions {
         return out;
     }
 
-    /** Questions as stored JSON, with only the known fields. */
     public static ArrayNode toJson(List<Question> questions) {
         ArrayNode arr = JsonNodeFactory.instance.arrayNode();
         for (Question q : questions) {

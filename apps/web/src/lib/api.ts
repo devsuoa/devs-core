@@ -1,20 +1,17 @@
 import { devToken } from "./devLogin";
 
 /**
- * Client for the DEVS API (apps/api). All data goes through it; Supabase is only used to log in.
- * In dev, Vite proxies /api to the API on localhost:8080 (see vite.config.ts), so the base URL
- * can stay empty. In production, set VITE_API_URL to the API's address.
+ * All data goes through the API; Supabase is only used to log in. In dev, Vite proxies /api to
+ * the API on localhost:8080 (see vite.config.ts), so the base URL can stay empty.
  */
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
-/** An error response from the API. `code` is stable and safe to switch on. */
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
     message: string,
     public fields?: Record<string, string>,
-    /** The emails a message is about, e.g. people in a group who aren't registered. */
     public emails?: string[],
   ) {
     super(message);
@@ -24,9 +21,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Sent as JSON. */
   body?: unknown;
-  /** Sent as multipart/form-data instead of `body`. */
   form?: FormData;
 };
 
@@ -81,14 +76,12 @@ async function send(
   return res;
 }
 
-/** Calls the API and returns the parsed JSON response (undefined for empty responses). */
 export async function api<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
   const res = await send(path, options);
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-/** Calls the API for a file (e.g. a payment screenshot) and returns a temporary object URL for it. */
 export async function apiFileUrl(path: string): Promise<string> {
   const res = await send(path, {});
   return URL.createObjectURL(await res.blob());
@@ -99,7 +92,6 @@ export function jsonPart(value: unknown): Blob {
   return new Blob([JSON.stringify(value)], { type: "application/json" });
 }
 
-/** The logged-in user as the API sees them. Roles come from the database, not the browser. */
 export type Me = {
   id: string;
   email: string | null;

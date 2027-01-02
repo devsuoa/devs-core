@@ -6,14 +6,7 @@ import { COLORS } from "../../../theme/fonts";
 import { ArchetypeLayout, rise, useArchetypeClock } from "./shared";
 import type { HeroProps, VariantTheme } from "./shared";
 
-/** The mascot's head, used here instead of the full body. */
 export const HEAD_SRC = "/wrapped/mascot/head.png";
-
-/**
- * ALL-ROUNDER: a diamond radar of the member's four team counts (Tech top,
- * Social right, Industry bottom, Comps left) drawing out from the centre,
- * with the mascot standing in the middle.
- */
 
 const THEME: VariantTheme = {
   accent: COLORS.lilac,
@@ -35,7 +28,6 @@ const AXES: Array<{ team: WrappedTeam; label: string; color: string; dx: number;
   { team: "competitions", label: "Comps", color: COLORS.orange, dx: -1, dy: 0 },
 ];
 
-/** "Unlocked by": which half of the balanced rule they met. */
 function balancedReason(data: WrappedData): string {
   const counts = Object.values(data.member.eventsByTeam);
   const total = counts.reduce((a, b) => a + b, 0);
@@ -49,13 +41,11 @@ function AllRounderHero({ data, ms }: HeroProps) {
   const byTeam = data.member.eventsByTeam;
   const max = Math.max(1, ...AXES.map((a) => byTeam[a.team]));
   const gridK = easeOutCubic(progressBetween(ms, 200, 700));
-  // Each spoke grows out in turn, with a springy overshoot.
   const spoke = (i: number) => easeOutBack(progressBetween(ms, 700 + i * 160, 700));
   const pts = AXES.map((a, i) => {
     const r = R * (byTeam[a.team] / max) * spoke(i);
     return { x: a.dx * r, y: a.dy * r, a, i };
   });
-  // Gentle breathing once drawn.
   const breathe = 1 + 0.025 * Math.sin((2 * Math.PI * Math.max(0, ms - 1800)) / 2200);
   const mascotK = easeOutBack(progressBetween(ms, 500, 600));
   const hop = Math.abs(Math.sin((Math.PI * Math.max(0, ms - 1800)) / 700)) * 14;
@@ -113,7 +103,6 @@ function AllRounderHero({ data, ms }: HeroProps) {
         </g>
       </svg>
 
-      {/* The mascot's monitor head (489x378 art) at the centre of the chart. */}
       <img
         src={HEAD_SRC}
         alt=""

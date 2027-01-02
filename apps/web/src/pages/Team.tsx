@@ -67,7 +67,6 @@ const headingVariants = {
 type SectionProps = {
   title: string;
   itemClass?: string;
-  /** Caps the row width so cards don't stretch out on wide screens. */
   maxWidthClass?: string;
   children: React.ReactNode[];
 };
@@ -186,7 +185,6 @@ const Team: React.FC = () => {
           );
         })}
 
-        {/* Team photo */}
         {teamPhoto && (
           <motion.section
             key={year}
@@ -206,7 +204,6 @@ const Team: React.FC = () => {
           </motion.section>
         )}
 
-        {/* Year selector */}
         <div className="flex justify-center mb-12">
           <div ref={yearMenuRef} className="relative">
             <button

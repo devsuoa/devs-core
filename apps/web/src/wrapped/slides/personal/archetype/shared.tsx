@@ -16,18 +16,8 @@ import {
 import { useSlideClock } from "../../../engine/Timeline";
 import { BODY_FONT, COLORS, DISPLAY_FONT } from "../../../theme/fonts";
 
-/**
- * Shared layout and helpers for the archetype slide's variants. Every
- * variant draws its own hero (canvas px, roughly y 190–1100) and hands the
- * rest — heading, the archetype name, blurb, "UNLOCKED BY | RARITY" panel and
- * tagline — to <ArchetypeLayout>, so all seven read as one system.
- * All motion is a pure function of the slide clock.
- */
-
-/** What every variant's hero gets. `ms` is the slide clock, or a settled moment under reduced motion. */
 export type HeroProps = { data: WrappedData; ms: number; reduced: boolean };
 
-/** Under reduced motion, heroes render as they look at this point: fully built, mid-hold. */
 const SETTLED_MS = 4200;
 const EXIT_MS = 700;
 
@@ -37,29 +27,21 @@ export function useArchetypeClock(durationMs: number) {
   return { elapsed, reduced, ms: reduced ? SETTLED_MS : elapsed };
 }
 
-/** Fade + rise in from `dist` px below, over [startMs, startMs + durMs]. */
 export function rise(ms: number, startMs: number, durMs = 600, dist = 40): CSSProperties {
   const k = easeOutCubic(progressBetween(ms, startMs, durMs));
   return { opacity: k, transform: `translateY(${(1 - k) * dist}px)` };
 }
 
-/** 0 → 1 → 0 hump over `durMs` after `startMs`, else 0. */
 export function pulse(ms: number, startMs: number, durMs: number): number {
   const x = (ms - startMs) / durMs;
   return x >= 0 && x <= 1 ? Math.sin(Math.PI * x) : 0;
 }
 
-/** Deterministic 0..1 pseudo-random from an integer seed (confetti, sparkles). */
 export function seeded(i: number): number {
   const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
   return x - Math.floor(x);
 }
 
-/**
- * Pixel art from a string grid: each character is one cell, coloured from
- * `palette` ("." or any unmapped character is transparent). Drawn as SVG
- * runs, one unit per cell, so it stays crisp at any scale.
- */
 export function PixelGrid({
   rows,
   palette,
@@ -114,20 +96,15 @@ export function PixelGrid({
 }
 
 export type WordLook = {
-  /** Solid colour, or gradient stops. */
   face: string | readonly string[];
-  /** Gradient direction for a multi-stop face. */
   direction?: "to bottom" | "to right";
-  /** Extrusion colour under the face. */
   shadow: string;
-  /** Soft outer glow colour (party animal). */
   glow?: string;
 };
 
 /**
- * The big extruded archetype name. Like kit's PixelWord, but the face can be
- * a gradient: the extrusion is drawn as separate solid copies underneath, so
- * a background-clipped face doesn't let its text-shadow show through.
+ * The extrusion is drawn as separate solid copies underneath, because a background-clipped
+ * gradient face would let its own text-shadow show through.
  */
 export function ArchetypeWord({
   text,
@@ -181,14 +158,11 @@ export function ArchetypeWord({
 }
 
 export type VariantTheme = {
-  /** Panel labels ("UNLOCKED BY", "RARITY"). */
   accent: string;
-  /** Panel border gradient, top to bottom. */
   border: readonly [string, string];
   word: WordLook;
 };
 
-// Layout, canvas px.
 const HEADING_TOP = 108;
 const WORD_TOP = 1112;
 const WORD_MAX_SIZE = 116;
@@ -197,10 +171,6 @@ const BLURB_TOP = 1290;
 const PANEL = { left: 100, top: 1478, width: 880, height: 196 };
 const TAGLINE_TOP = 1782;
 
-/**
- * Everything but the hero. The hero builds in over ~0–2s; the text follows
- * in a stagger, and the whole slide fades up and out over the last 0.7s.
- */
 export function ArchetypeLayout({
   archetype,
   data,
@@ -215,9 +185,7 @@ export function ArchetypeLayout({
   durationMs: number;
   theme: VariantTheme;
   hero: ReactNode;
-  /** Overrides the copy's "unlocked by" line (e.g. computed from the data). */
   unlockedBy?: string;
-  /** Glow multiplier for a glowing word (party animal pulses it on the beat). */
   wordGlow?: number;
 }) {
   const { elapsed, ms } = useArchetypeClock(durationMs);
@@ -225,7 +193,6 @@ export function ArchetypeLayout({
   const rarity = data.member.archetypeRarity;
   const exitK = progressBetween(elapsed, durationMs - EXIT_MS, EXIT_MS);
   const wordSize = fitPixelWord(copy.label, WORD_MAX_SIZE, WORD_MAX_WIDTH);
-  // The name lands with a little overshoot pop.
   const wordK = progressBetween(ms, 1500, 500);
   const wordScale = 0.7 + 0.3 * easeOutCubic(wordK) + 0.06 * Math.sin(Math.PI * wordK);
 
@@ -310,7 +277,6 @@ export function ArchetypeLayout({
   );
 }
 
-/** A small tracked-out pixel label, centred on `centerX`. */
 export function PixelLabelAt({
   centerX = 540,
   top,

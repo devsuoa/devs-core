@@ -61,17 +61,10 @@ const PHOTO_EXT: Record<number, string> = { 7: "jpg", 10: "jpg", 15: "jpg" };
 const photoSrc = (n: number) =>
   `/wrapped/exec-growth/exec-${String(n).padStart(2, "0")}.${PHOTO_EXT[n] ?? "png"}`;
 
-// Headshot drop: the photos start scattered at random (seeded, so it's the
-// same every play) above the frame, fall under physics and pile up on the
-// floor — then just before the slide ends the floor gives way and the whole
-// pile falls out of frame.
 const SCATTER_SEED = 2026;
-/** Space between photos in the starting scatter, so none start overlapping. */
 const SCATTER_GAP = 24;
-/** The floor drops away this long before the slide ends. */
 const FLOOR_OPENS_BEFORE_END_MS = 1800;
 
-/** Small deterministic PRNG (LCG) so the scatter is identical on every play and in export. */
 function seededRandom(seed: number) {
   let state = seed >>> 0;
   return () => {
@@ -80,11 +73,6 @@ function seededRandom(seed: number) {
   };
 }
 
-/**
- * Random non-overlapping centers for every headshot on a sheet 1080 wide (inside the side walls) and
- * as tall as it needs to be: try random spots, and if one won't fit after
- * enough tries, make the sheet a little taller.
- */
 function scatterHeadshots() {
   const rand = seededRandom(SCATTER_SEED);
   const radii = HEADSHOTS.map(([, , size]) => size / 2);
@@ -146,7 +134,6 @@ function Headshot({
   );
 }
 
-/** The scatter, lifted to sit just above the frame, as physics bodies. */
 const HEADSHOT_BODIES: DropBody[] = HEADSHOTS.map(([, , size, dx, dy, w, h], i) => ({
   shape: "circle",
   width: size,
@@ -159,7 +146,6 @@ const HEADSHOT_BODIES: DropBody[] = HEADSHOTS.map(([, , size, dx, dy, w, h], i) 
 const floorOpensAtMs = (durationMs: number) => durationMs - FLOOR_OPENS_BEFORE_END_MS;
 
 function DroppingHeadshots({ durationMs }: { durationMs: number }) {
-  // Reduced motion: the static Figma arrangement instead of the drop.
   if (prefersReducedMotion()) {
     return (
       <Layer>

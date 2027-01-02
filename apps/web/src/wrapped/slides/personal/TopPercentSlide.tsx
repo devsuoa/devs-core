@@ -24,23 +24,13 @@ import type { SlideProps } from "../../engine/SlideRegistry";
 import type { WrappedLeaderboardRow } from "../../../lib/wrappedTypes";
 import { COLORS, DISPLAY_FONT } from "../../theme/fonts";
 
-/**
- * "You were in the TOP 5%": the percent counts down from 100 like a score
- * climbing the board, then an arcade HIGH SCORES table types itself in row by
- * row with the viewer's row lit up orange and pulsing, and a blinking
- * "NEW HIGH SCORE!". Members with no events get an "insert coin" screen.
- * Every frame is a pure function of the slide clock.
- */
-
 const NUMBER_FILL = ["#FFFFFF", "#999999"] as const;
 const NUMBER_STROKE = { width: 8, colors: ["#753EFF", "#A77FFF"] } as const;
 
-// ---------- Layout (canvas px) ----------
 const HEADING_TOP = 172;
 const SCORE_CENTER_Y = 408;
 const SUBHEADING_TOP = 590;
 const PANEL = { left: 100, top: 720, width: 880 } as const;
-/** Inner (padding-box) width of the panel: 5px border each side. */
 const INNER_W = PANEL.width - 10;
 const TITLE_TOP = 40;
 const COLUMNS_TOP = 112;
@@ -53,16 +43,13 @@ const NAME_X = 214;
 const EVTS_RIGHT = 66;
 const ROW_FONT = 34;
 const YOU_ROW_H = 86;
-/** Longest name that fits between the NAME and EVTS columns (~0.92em per glyph with tracking). */
 const NAME_MAX_CHARS = Math.floor((INNER_W - NAME_X - EVTS_RIGHT - 120) / (ROW_FONT * 0.92));
-/** Table height with the most rows the data can hold (top 3, a gap, you and both neighbours). */
 const FULL_TABLE_H = FIRST_ROW_CENTER + 5 * ROW_STEP + GAP_STEP + PANEL_BOTTOM_PAD;
 
 const TOP_SIZE = 96;
 const WORD_GAP = 36;
 const MAX_NUMBER_SIZE = 250;
 
-// ---------- Timing (seconds) ----------
 const COUNT_START = 0.45;
 const COUNT_DUR = 1.6;
 const PANEL_IN = 1.0;
@@ -70,13 +57,11 @@ const ROWS_START = 1.5;
 const ROW_STAGGER = 0.3;
 const ROW_TYPE = 0.22;
 
-/** Blinking labels hold steady from here (the slide is 7.5s). */
 const BLINK_SETTLE = 6.4;
 
 const ORANGE_DARK = "#B8682A";
 const ROW_TEXT = "#E7E0F5";
 
-/** A full-canvas layer that rises and fades in over [start, start + dur]. */
 function Rise({
   t,
   start,
@@ -96,11 +81,7 @@ function Rise({
   );
 }
 
-/**
- * Blink on/off every `periodS` after `start`, then hold steady on from
- * `settleAt` (so the frozen last frame never lands on "off"). Steady on with
- * reduced motion.
- */
+/** Ends steady on, so the frozen last frame never lands on "off". */
 const blinkOn = (
   t: number,
   start: number,
@@ -111,7 +92,6 @@ const blinkOn = (
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-// ---------- Pixel crown (for the viewer at #1) ----------
 const CROWN_PIXELS = ["1...1...1", "11.111.11", "111111111", "121112111", "111111111", "333333333"];
 
 function PixelCrown({ size, style }: { size: number; style?: CSSProperties }) {
@@ -175,8 +155,6 @@ function PixelPercent({
   );
 }
 
-// ---------- The big "TOP N %" line ----------
-
 function ScoreLine({ percent, t, reduced }: { percent: number; t: number; reduced: boolean }) {
   const finalText = String(percent);
   const pctW = pixelWordWidth("%", TOP_SIZE);
@@ -190,13 +168,11 @@ function ScoreLine({ percent, t, reduced }: { percent: number; t: number; reduce
   const numW = pixelWordWidth(finalText, numSize) + stroke;
   const left = CANVAS_CENTER_X - (topW + pctW + numW + 2 * WORD_GAP) / 2;
 
-  // Count down from 100 to the final percent, like a rank climbing the board.
   const k = reduced
     ? 1
     : easeOutCubic(progressBetween(t * 1000, COUNT_START * 1000, COUNT_DUR * 1000));
   const value = Math.round(100 + (percent - 100) * k);
   const shown = String(value);
-  // Keep the number inside its final-width slot while it still has more digits.
   const fit = Math.min(1, finalText.length / shown.length);
   const landed = reduced ? 1 : progressBetween(t * 1000, (COUNT_START + COUNT_DUR) * 1000, 300);
   const thump = landed > 0 && landed < 1 ? 1 + 0.12 * Math.sin(Math.PI * landed) : 1;
@@ -245,12 +221,9 @@ function ScoreLine({ percent, t, reduced }: { percent: number; t: number; reduce
   );
 }
 
-// ---------- HIGH SCORES table ----------
-
 type TableItem =
   { kind: "row"; row: WrappedLeaderboardRow; centerY: number } | { kind: "gap"; centerY: number };
 
-/** Rows plus a "· · ·" gap wherever positions jump, with their vertical centers. */
 function layoutTable(rows: WrappedLeaderboardRow[]): { items: TableItem[]; height: number } {
   const items: TableItem[] = [];
   let y = FIRST_ROW_CENTER;
@@ -287,12 +260,10 @@ function TableRow({
 }: {
   row: WrappedLeaderboardRow;
   centerY: number;
-  /** 0..1 of the row's characters typed so far. */
   typed: number;
   showCursor: boolean;
   t: number;
   reduced: boolean;
-  /** When the #1 crown drops onto the viewer's row, or null. */
   crownStart: number | null;
 }) {
   const rank = `#${pad2(row.position)}`;
@@ -307,12 +278,10 @@ function TableRow({
   const evtsShown = evts.slice(0, Math.max(0, n - rank.length - name.length));
   const top = centerY - ROW_FONT / 2;
 
-  // The viewer's row lights up once typed, then breathes.
   const lit = row.isYou ? (reduced ? 1 : easeOutCubic(clamp01((typed - 0.2) / 0.5))) : 0;
   const breath = reduced || typed < 1 ? 0 : 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.9);
   const textColor = row.isYou ? (lit > 0.5 ? "#2A1245" : ROW_TEXT) : ROW_TEXT;
 
-  // Cursor sits after the last typed character, in whichever column is typing.
   const cursorLeft =
     n <= rank.length
       ? RANK_X + rankShown.length * ROW_FONT * 0.92
@@ -416,7 +385,6 @@ function HighScores({
           height={height}
           border={["#B98AF0", "#666666"]}
         >
-          {/* Faint scanlines, for the arcade-screen feel. */}
           <div
             style={{
               position: "absolute",
@@ -511,8 +479,6 @@ function HighScores({
   );
 }
 
-// ---------- No events: insert coin ----------
-
 function InsertCoin({
   data,
   t,
@@ -525,7 +491,6 @@ function InsertCoin({
   const nextYear = Number(data.period.end.slice(0, 4)) + 1;
   const panelH = 640;
   const panelK = reduced ? 1 : easeOutCubic(progressBetween(t * 1000, 700, 500));
-  // The mascot dances on the empty board, one pose per beat.
   const beat = 0.45;
   const pose = reduced ? 0 : Math.floor(Math.max(0, t - 1) / beat) % 5;
   const hop = reduced ? 0 : Math.abs(Math.sin((Math.max(0, t - 1) / beat) * Math.PI)) * 22;
@@ -594,8 +559,6 @@ function InsertCoin({
   );
 }
 
-// ---------- Slide ----------
-
 export function TopPercentSlide({ data, durationMs }: SlideProps) {
   const elapsedMs = useSlideClock(durationMs);
   const reduced = prefersReducedMotion();
@@ -611,7 +574,6 @@ export function TopPercentSlide({ data, durationMs }: SlideProps) {
   }
 
   const { height } = layoutTable(leaderboard);
-  // Short boards (only a few members ranked): keep the whole composition centered.
   const shiftY = Math.max(0, (FULL_TABLE_H - height) / 2);
 
   return (

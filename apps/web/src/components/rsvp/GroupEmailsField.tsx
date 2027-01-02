@@ -1,7 +1,6 @@
 import React from "react";
 import { MAX_GROUP_EMAILS } from "./rsvpChecks";
 
-/** The other people in a group RSVP, one email each. */
 export const GroupEmailsField: React.FC<{
   groupEmails: string[];
   setGroupEmails: React.Dispatch<React.SetStateAction<string[]>>;

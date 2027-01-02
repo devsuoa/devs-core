@@ -9,12 +9,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** Signed Stripe webhooks, as Stripe sends them, for the tests. */
 final class StripeWebhooks {
 
     private StripeWebhooks() {}
 
-    /** The checkout's own session, paid in full: what Stripe sends after a real payment. */
     static ResultActions paid(MockMvc mvc, UUID pendingId) throws Exception {
         String session = sql("select stripe_checkout_session_id from public.event_rsvp_pending_payments where id = '"
                 + pendingId + "'", String.class);
@@ -32,12 +30,10 @@ final class StripeWebhooks {
         return postEvent(mvc, body);
     }
 
-    /** The card payment the checkout's session made, as {@link #send} reports it. */
     static String paymentIntent(UUID pendingId) {
         return "pi_" + pendingId.toString().replace("-", "");
     }
 
-    /** Stripe's charge.refunded: {@code full} when the whole charge was refunded. */
     static ResultActions refunded(MockMvc mvc, String paymentIntent, boolean full) throws Exception {
         return postEvent(mvc, """
                 {"type": "charge.refunded",

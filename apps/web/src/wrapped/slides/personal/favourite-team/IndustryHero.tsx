@@ -3,10 +3,6 @@ import { WrappedLanyard } from "../../../components/lanyard/WrappedLanyard";
 import { industryPassFaces } from "../../../components/lanyard/badgeFaces";
 import type { Member } from "./shared";
 
-/**
- * Industry: an "INDUSTRY PASS" on the 3D lanyard. It swings in on its strap;
- * drag it to swing it, tap it to flip it to the member's career events.
- */
 export function IndustryHero({
   member,
   periodLabel,

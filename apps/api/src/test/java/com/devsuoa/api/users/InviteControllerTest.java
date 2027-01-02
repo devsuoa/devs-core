@@ -14,7 +14,6 @@ class InviteControllerTest {
 
     @Test
     void anAccountTheInviteCreatedIsNew() {
-        // As Supabase returns it: both stamped in the same request.
         assertThat(InviteController.isNewAccount(user("""
                 {"created_at": "2026-12-15T09:00:00.123456Z", "invited_at": "2026-12-15T09:00:00.125001Z"}
                 """))).isTrue();

@@ -4,9 +4,7 @@ import { createPortal } from "react-dom";
 import type { CardBox } from "./PixelCard";
 
 interface CardLayerValue {
-  /** Layer stacked above the shared StoryCard, owned by StoryController. */
   target: HTMLElement;
-  /** This slide's card box (SlideConfig.card). */
   box: CardBox;
 }
 
@@ -23,11 +21,9 @@ export function CardLayerProvider({
 }
 
 /**
- * Content that sits on this slide's stat card. The card itself is one
- * shared element drawn by StoryController (so it can morph between slides
- * instead of vanishing and reappearing); this portals the slide's text up
- * above it, positioned in the card's own coordinates — (0, 0) is the card's
- * top-left corner, matching the Figma card frame.
+ * The card is one shared element drawn by the story, so it can morph between slides. This
+ * portals the slide's text above it, in the card's own coordinates: (0, 0) is the card's
+ * top-left corner.
  */
 export function OnCard({ children }: { children: ReactNode }) {
   const layer = useContext(CardLayerContext);

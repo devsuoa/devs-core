@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import { fetchMe } from "./api";
 import { devSignOut, devToken } from "./devLogin";
 
-/** True if someone is logged in and the API says they're an exec. Logs out anyone else. */
+/** Logs out anyone who isn't an exec. */
 export async function checkAdminAuthorization(): Promise<boolean> {
   try {
     const devSession = import.meta.env.DEV && devToken() !== null;
@@ -48,7 +48,6 @@ export async function handlePasswordReset(
       return { success: false, error: "Please enter your email address" };
     }
 
-    // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return { success: false, error: "Please enter a valid email address" };

@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Per-event planning page: checklist, notes, document links and checklist comments. */
 @RestController
 public class EventTodoController {
 
@@ -62,7 +61,6 @@ public class EventTodoController {
         this.actor = actor;
     }
 
-    /** The checklist, created with the default items the first time an event's page is opened. */
     @GetMapping("/api/admin/events/{eventId}/todos")
     @Transactional
     List<TodoItem> items(@PathVariable UUID eventId) {

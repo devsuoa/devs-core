@@ -9,7 +9,6 @@ import "react-toastify/dist/ReactToastify.css";
 import CookieDisclaimer from "./components/CookiesDisclaimer";
 // Most visits start here, so it comes with the first download.
 import Landing from "./pages/Landing";
-// import Construction from "./pages/Construction";
 const Links = lazy(() => import("./pages/Links"));
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
 const AdminResetPassword = lazy(() => import("./pages/admin/AdminResetPassword"));
@@ -41,7 +40,6 @@ function PageViewTracker() {
   const location = useLocation();
 
   useEffect(() => {
-    // Links like /team#tech go to that part of the page; everything else starts at the top.
     const target =
       location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (target) target.scrollIntoView();
@@ -88,7 +86,6 @@ function App() {
         <Suspense fallback={null}>
           <PageViewTracker />
           <Routes>
-            {/* Main pages */}
             <Route path="/" element={<Landing />} />
             <Route path="/home" element={<Home />} />
             <Route path="/join" element={<Signup />} />
@@ -101,7 +98,6 @@ function App() {
             <Route path="/sponsors" element={<Sponsors />} />
             <Route path="/wrapped" element={<Wrapped />} />
 
-            {/* Admin pages */}
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/reset-password" element={<AdminResetPassword />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
@@ -115,13 +111,11 @@ function App() {
             <Route path="/admin/event-todo" element={<EventTodo />} />
             <Route path="/admin/*" element={<AdminDashboard />} />
 
-            {/* Utility pages */}
             <Route path="/qr-code" element={<QRCode />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsAndConditions />} />
             <Route path="/404" element={<PageNotFound />} />
 
-            {/* Hidden pages for jokes & glazing */}
             <Route path="/p/b/6/7" element={<Pb />} />
             <Route path="/p/kartik" element={<KartikGlazer />} />
 

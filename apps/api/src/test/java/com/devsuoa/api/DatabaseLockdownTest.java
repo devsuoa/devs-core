@@ -56,7 +56,6 @@ class DatabaseLockdownTest extends IntegrationTest {
         }).isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
     }
 
-    /** Like a PostgREST request: switch to the role and set the JWT claims Supabase would set. */
     @ParameterizedTest
     @ValueSource(strings = {"anon", "authenticated"})
     void newFunctionsAreNotCallableByTheBrowserRoles(String role) throws SQLException {

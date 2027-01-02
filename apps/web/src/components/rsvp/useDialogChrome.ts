@@ -1,21 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 
-/**
- * How the RSVP dialog sits on the page: it stops the page scrolling behind it, and decides when a
- * tap outside or Escape may close it (never while submitting, never on phones).
- */
 export function useDialogChrome(open: boolean, loading: boolean, onClose: () => void) {
   /** Desktop / mouse-primary: allow tap-outside to close. Touch-primary (typical phones): off — avoids Android/iOS stray events while typing or scrolling. */
   const backdropTapDismiss = useMediaQuery("(pointer: fine)");
-  /** Tailwind `md` breakpoint: phones / narrow layouts only dismiss via explicit cancel (no backdrop, no Escape). */
   const narrowViewport = useMediaQuery("(max-width: 767px)");
-  /** Backdrop + Escape dismiss — disabled on mobile-sized viewports and on touch-primary wide screens. */
   const allowChromeDismiss = backdropTapDismiss && !narrowViewport;
   /** Only close on backdrop when press started and ended on overlay — extra guard when backdrop tap is enabled. */
   const backdropCloseGestureRef = useRef(false);
 
-  /** Stop page scroll behind the modal (especially on mobile). */
   useEffect(() => {
     if (!open) return;
 

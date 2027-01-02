@@ -57,7 +57,6 @@ class TasksApiTest extends IntegrationTest {
         send(post("/api/admin/tasks/social-1/archive"), ADMIN, null).andExpect(status().isNotFound());
         send(post("/api/admin/tasks/social-1/comments"), ADMIN, "{\"message\":\"hi\"}").andExpect(status().isNotFound());
 
-        // Moving it onto your own team doesn't work either: you can't see it.
         send(put("/api/admin/tasks/social-1"), ADMIN, task("social-1", "tech", "doing", 0)).andExpect(status().isNotFound());
         assertThat(sql("select team::text || status from public.tasks where id = 'social-1'", String.class)).isEqualTo("socialtodo");
 

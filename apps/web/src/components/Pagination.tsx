@@ -1,6 +1,5 @@
 const getPaginationItems = (currentPage: number, totalPages: number) => {
   if (totalPages <= (window.innerWidth <= 1024 ? 4 : 7)) {
-    // If total pages <= 4, show all pages without ellipsis
     return Array.from({ length: totalPages }, (_, i) => ({
       type: "page" as const,
       value: i,
@@ -10,14 +9,11 @@ const getPaginationItems = (currentPage: number, totalPages: number) => {
   const lastPageIndex = totalPages - 1;
   const items: Array<{ type: "page" | "ellipsis"; value: number }> = [];
 
-  // When near the end (within last 3 pages), show previous pages
   if (currentPage >= lastPageIndex - 2) {
-    // Show: [lastPage-3] [lastPage-2] [lastPage-1] [lastPage]
     for (let i = lastPageIndex - 3; i <= lastPageIndex; i++) {
       items.push({ type: "page", value: i });
     }
   } else {
-    // Show: [currentPage] [currentPage+1] [...] [lastPage]
     items.push({ type: "page", value: currentPage });
     items.push({ type: "page", value: currentPage + 1 });
     items.push({ type: "ellipsis", value: -1 });
@@ -42,9 +38,7 @@ const Pagination = ({
 
   return (
     <div className="flex flex-col items-center gap-0">
-      {/* Primary Pagination Row */}
       <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2">
-        {/* Previous Arrow */}
         <button
           onClick={() => !isFirstPage && onPageChange(currentPage - 1)}
           disabled={isFirstPage}
@@ -56,7 +50,6 @@ const Pagination = ({
           {"<"}
         </button>
 
-        {/* Page Items */}
         {items.map((item, index) => (
           <span key={index}>
             {item.type === "ellipsis" ? (
@@ -78,7 +71,6 @@ const Pagination = ({
           </span>
         ))}
 
-        {/* Next Arrow */}
         <button
           onClick={() => !isLastPage && onPageChange(currentPage + 1)}
           disabled={isLastPage}
@@ -91,7 +83,6 @@ const Pagination = ({
         </button>
       </div>
 
-      {/* First & Last Buttons Row */}
       <div className="flex items-center gap-3 sm:gap-4 md:gap-5 lg:gap-6">
         <button
           onClick={() => !isFirstPage && onPageChange(0)}

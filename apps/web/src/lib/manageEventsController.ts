@@ -3,17 +3,14 @@ import { api } from "./api";
 import { PublicEvent } from "./eventsController";
 import { prepareImageForUpload } from "./imageProcessing";
 
-/** An event as the admin API returns it: the public fields plus two old columns. */
 export type Event = PublicEvent & {
   /** Legacy DB columns; always cleared on save — account details are site-wide. */
   bank_account_name: string | null;
   bank_account_number: string | null;
 };
 
-/** What the admin form edits and saves: every public field but the id. */
 export type EventFormData = Omit<PublicEvent, "id">;
 
-/** Admin events, newest first. Loads once `enabled` (the admin check has passed). */
 export const useEventsManagement = (enabled = true) => {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +43,6 @@ export const useEventsManagement = (enabled = true) => {
     await fetchEvents();
   };
 
-  /** Deletes the event, its RSVPs, and its cover image. */
   const removeEvent = async (id: string) => {
     await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: "DELETE" });
     await fetchEvents();

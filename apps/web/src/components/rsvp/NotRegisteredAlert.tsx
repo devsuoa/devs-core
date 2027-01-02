@@ -1,6 +1,5 @@
 import React from "react";
 
-/** Lists group members who aren't DEVS members yet, with a sign-up link to send them. */
 export const NotRegisteredAlert: React.FC<{
   emails: string[];
   inviteCopied: boolean;

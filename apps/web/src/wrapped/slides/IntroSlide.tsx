@@ -19,18 +19,14 @@ const DEVS_SIZE = 217;
 const WRAPPED_SIZE = 124;
 const YEAR_SIZE = 70;
 const CARD_CENTER_X = 454.5;
-/** Right edge of "WRAPPED", which the year lines up under. */
 const WRAPPED_RIGHT = CARD_CENTER_X + (WRAPPED_SIZE * 0.875 * 7) / 2;
 
 const LOGO_OUTLINE = { width: 6, colors: ["#6A00FF", "#000000"] } as const;
-/** Extruded "shadow" copy sitting just below the face of each word. */
 const LOGO_BACK_FILL = ["#7247B3", "#7247B3"] as const;
 const LOGO_FACE_FILL = ["#FFFFFF", "#AF5FFF"] as const;
 
-/** Line-box tops (card px) of each wordmark line, stacking them centered in the 579px card. */
 const INTRO_TOPS = { devs: 60, wrapped: 290, year: 430 } as const;
 
-/** Two-layer extruded wordmark: a darker copy offset below, the lit face on top. */
 function LogoWord({
   text,
   fontSize,
@@ -58,17 +54,14 @@ function LogoWord({
   );
 }
 
-// Mascot swing: a gentle pendulum hanging from the hand at her top right.
 const SWING_DEG = 7;
 const SWING_PERIOD_S = 2.4;
-/** Her raised hand in hanging-deva.png, as a fraction of the image — the pivot. */
 const HAND_ORIGIN = "69% 11%";
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** The mascot hanging off the card, swaying from her hand. Angle is a pure function of the slide clock. */
 function HangingDeva({
   left,
   top,
@@ -130,7 +123,6 @@ export function IntroSlide({ data, durationMs }: SlideProps) {
         opacity={0.5}
       />
 
-      {/* Card-relative (0, 0 = the intro card's top-left); the card itself is the shared StoryCard. */}
       <OnCard>
         <Layer ref={titleRef}>
           <HangingDeva left={-36} top={460} size={355.64} elapsedMs={elapsedMs} />

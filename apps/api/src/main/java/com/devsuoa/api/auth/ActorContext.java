@@ -35,7 +35,6 @@ public class ActorContext {
         bind(null);
     }
 
-    /** @param undoOf audit log id this change reverts, recorded in {@code admin_audit_log.undo_of} */
     public void bind(String undoOf) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             // Outside a transaction set_config would leak onto a pooled connection.

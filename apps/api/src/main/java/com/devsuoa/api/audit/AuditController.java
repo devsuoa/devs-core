@@ -23,10 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/**
- * The CMS audit log, for superusers only. Restoring an entry replaces the old browser code
- * that sent raw DELETE/POST/PATCH requests for any table name it was given.
- */
 @RestController
 public class AuditController {
 
@@ -86,10 +82,7 @@ public class AuditController {
                 .list();
     }
 
-    /**
-     * Undoes one logged change. Refuses if the row has changed since, so a restore can't
-     * silently overwrite later work.
-     */
+    /** Refuses if the row has changed since, so a restore can't silently overwrite later work. */
     @PostMapping("/api/admin/audit-log/{id}/restore")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -160,7 +153,6 @@ public class AuditController {
                 .optional();
     }
 
-    /** The row must still look exactly like it did right after the logged change. */
     private static void requireUnchanged(Optional<JsonNode> current, JsonNode expected) {
         if (current.isEmpty()) throw ApiException.conflict("row_missing", "That row no longer exists.");
         if (expected == null || !expected.isObject()) throw ApiException.badRequest("not_restorable", "This entry can't be restored.");

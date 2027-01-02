@@ -16,7 +16,6 @@ import {
 } from "../../lib/eventsDashboardController";
 import { PageMessage } from "../../components/PageMessage";
 
-/** Shows a bank transfer screenshot. The image is an object URL, freed when this closes. */
 const ProofViewer: React.FC<{ attendee: AttendeeRow; onClose: () => void }> = ({
   attendee,
   onClose,
@@ -126,7 +125,6 @@ const EventsDashboard: React.FC = () => {
     const sortedGrouped = grouped.map((ev) => ({
       ...ev,
       attendees: [...ev.attendees].sort((a, b) => {
-        // Memoize the length check inside the sort to avoid repeated lowercasing
         const valA =
           (a.dietary_requirements || "").toLowerCase() === "none"
             ? 0
@@ -300,7 +298,6 @@ const EventsDashboard: React.FC = () => {
 
                     {isExpanded && (
                       <>
-                        {/* Mobile: card layout */}
                         <div className="flex flex-col gap-3 md:hidden">
                           {ev.attendees.map((a) => (
                             <div
@@ -342,7 +339,6 @@ const EventsDashboard: React.FC = () => {
                           ))}
                         </div>
 
-                        {/* Desktop: table layout */}
                         <div className="hidden md:block overflow-x-auto">
                           <table className="w-full border-collapse">
                             <thead>

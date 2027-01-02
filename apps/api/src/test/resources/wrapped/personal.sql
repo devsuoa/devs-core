@@ -1,22 +1,17 @@
--- DEVS Wrapped personal-slide tests (pgTAP): archetype, rarity, leaderboard,
--- attended events, events by team. Run by WrappedTest.
--- Everything runs in one transaction and is rolled back.
+-- Run by WrappedTest. Everything runs in one transaction and is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 select plan(53);
 
--- ---------------------------------------------------------------------
--- Fixtures: a closed world (no real members/events), so ranks and rarity
--- are deterministic. The audit trigger is disabled only so real members
--- with a null student_id can be deleted; everything is rolled back.
--- ---------------------------------------------------------------------
+-- A closed world (no real members/events), so ranks and rarity are deterministic. The audit
+-- trigger is disabled only so real members with a null student_id can be deleted.
 alter table public.members disable trigger member_logger;
 -- Old RSVPs include guests and past events, which new ones can't.
 alter table public.events disable trigger events_keep_payment_records;
 alter table public.events_rsvp disable trigger trg_events_rsvp_before_insert_enforce;
-delete from public.events;          -- cascades to events_rsvp
+delete from public.events;
 delete from public.student_degree;
 delete from public.student_major;
 delete from public.members;
@@ -37,7 +32,7 @@ values
   ('notag@p.test',  '2020-01-01', null,    null,      1008),
   ('ghost1@p.test', '2020-01-01', 'Gus',   'Ghost',   1009),
   ('ghost0@p.test', '2020-01-01', 'Zed',   'Zero',    1010),
-  ('late@p.test',   '2100-01-01', 'Lee',   'Late',    1011);  -- joined after the period
+  ('late@p.test',   '2100-01-01', 'Lee',   'Late',    1011);
 
 -- 14 events held: b01..b11 via RSVPs (tag spellings exercise normalisation)
 -- and b12..b14 external sign-up events (passed in p_external, no RSVPs),
@@ -75,31 +70,22 @@ values
   ('00000000-0000-0000-0000-000000000b01', 'coder@p.test',  '["coder@p.test","guest@outside.test"]'),
   ('00000000-0000-0000-0000-000000000b02', 'coder@p.test',  '["coder@p.test","guest@outside.test"]'),
   ('00000000-0000-0000-0000-000000000b02', 'spread@p.test', '["spread@p.test","coder@p.test"]'),
-  -- spread: tech 2 (b02 own, b01 via tied's group), social 1, industry 1,
-  -- competitions 1, 2 non-team → 7 events, top team 2/7 ≈ 29%
   ('00000000-0000-0000-0000-000000000b07', 'spread@p.test', '["spread@p.test"]'),
   ('00000000-0000-0000-0000-000000000b08', 'spread@p.test', '["spread@p.test"]'),
   ('00000000-0000-0000-0000-000000000b10', 'spread@p.test', '["spread@p.test"]'),
   ('00000000-0000-0000-0000-000000000b11', 'spread@p.test', '["spread@p.test"]'),
-  -- party: social 2, tech 1
   ('00000000-0000-0000-0000-000000000b05', 'party@p.test',  '["party@p.test"]'),
   ('00000000-0000-0000-0000-000000000b06', 'party@p.test',  '["party@p.test"]'),
   ('00000000-0000-0000-0000-000000000b04', 'party@p.test',  '["party@p.test"]'),
-  -- comp: 'Competition' + 'Competitions'
   ('00000000-0000-0000-0000-000000000b08', 'comp@p.test',   '["comp@p.test"]'),
   ('00000000-0000-0000-0000-000000000b09', 'comp@p.test',   '["comp@p.test"]'),
-  -- net: industry 1 + Workshop (no team)
   ('00000000-0000-0000-0000-000000000b07', 'net@p.test',    '["net@p.test"]'),
   ('00000000-0000-0000-0000-000000000b10', 'net@p.test',    '["net@p.test"]'),
-  -- tied: tech 1, social 1 (group includes spread on b01 and b05)
   ('00000000-0000-0000-0000-000000000b01', 'tied@p.test',   '["tied@p.test","spread@p.test"]'),
   ('00000000-0000-0000-0000-000000000b05', 'tied@p.test',   '["tied@p.test","spread@p.test"]'),
-  -- notag: no team events at all
   ('00000000-0000-0000-0000-000000000b10', 'notag@p.test',  '["notag@p.test"]'),
   ('00000000-0000-0000-0000-000000000b11', 'notag@p.test',  '["notag@p.test"]'),
-  -- ghost1: one event
   ('00000000-0000-0000-0000-000000000b04', 'ghost1@p.test', '["ghost1@p.test"]'),
-  -- future events never count
   ('00000000-0000-0000-0000-000000000b99', 'ghost0@p.test', '["ghost0@p.test"]');
 
 create function pg_temp.ext() returns jsonb language sql as $$
@@ -121,9 +107,6 @@ select public.get_wrapped('star@p.test')->'wrapped' as w;
 create function pg_temp.mem(p text) returns jsonb language sql as
   $$ select m from pw where email = p || '@p.test' $$;
 
--- ---------------------------------------------------------------------
--- Archetypes (via get_wrapped)
--- ---------------------------------------------------------------------
 select is(pg_temp.mem('star')->>'archetype', 'devs-star',
   'devs-star: 10 of 11 trackable events (>= 90%), takes precedence over code-monkey');
 select is((select (g->>'eventsHeld')::int from pw where email = 'star@p.test'), 14,
@@ -147,9 +130,6 @@ select is(pg_temp.mem('comp')->>'archetype', 'competitor', 'competitor: Competit
 select is(pg_temp.mem('ghost1')->>'archetype', 'ghost-member', 'ghost-member: 1 event');
 select is(pg_temp.mem('ghost0')->>'archetype', 'ghost-member', 'ghost-member: 0 events');
 
--- ---------------------------------------------------------------------
--- Archetype rule boundaries (pure function)
--- ---------------------------------------------------------------------
 select is(public.wrapped_archetype(9, 10, 9, 0, 0, 0), 'devs-star', 'devs-star at exactly 90%');
 select is(public.wrapped_archetype(8, 10, 8, 0, 0, 0), 'code-monkey', 'below 90% is not devs-star');
 select is(public.wrapped_archetype(1, 1, 1, 0, 0, 0), 'ghost-member', 'ghost-member beats devs-star');
@@ -159,9 +139,6 @@ select is(public.wrapped_archetype(20, 100, 8, 5, 4, 3), 'code-monkey', 'top tea
 select is(public.wrapped_archetype(10, 100, 0, 4, 4, 2), 'all-rounder', 'tie between non-tech teams is all-rounder');
 select is(public.wrapped_archetype(10, 100, 1, 1, 1, 6), 'competitor', 'clear plurality is not a tie');
 
--- ---------------------------------------------------------------------
--- Rarity: population = 10 members created on/before period end (late excluded)
--- ---------------------------------------------------------------------
 select is((pg_temp.mem('star')->>'archetypeRarity')::int, 10, 'rarity: 1 of 10 devs-star');
 select is((pg_temp.mem('tied')->>'archetypeRarity')::int, 30, 'rarity: 3 of 10 all-rounders');
 select is((pg_temp.mem('ghost0')->>'archetypeRarity')::int, 20,
@@ -169,9 +146,6 @@ select is((pg_temp.mem('ghost0')->>'archetypeRarity')::int, 20,
 select is((pg_temp.mem('late')->>'archetypeRarity')::int, 20,
   'rarity: members created after the period end are not in the population');
 
--- ---------------------------------------------------------------------
--- Rank, rankedMembers, leaderboard
--- ---------------------------------------------------------------------
 select is((select (g->>'rankedMembers')::int from pw where email = 'star@p.test'), 9,
   'rankedMembers: members with >= 1 event; non-member group emails excluded');
 select is(
@@ -223,9 +197,6 @@ select set_eq(
   array['position', 'name', 'events', 'isYou'],
   'leaderboard rows only have position/name/events/isYou');
 
--- ---------------------------------------------------------------------
--- attendedEvents, eventsByTeam, lastName
--- ---------------------------------------------------------------------
 select is(pg_temp.mem('coder')->'attendedEvents',
   '[{"name":"Event 01","date":"2020-01-10","team":"tech"},
     {"name":"Event 02","date":"2020-01-20","team":"tech"},
@@ -256,9 +227,6 @@ select is(pg_temp.mem('coder')->>'lastName', 'coder', 'lastName is trimmed');
 select is(pg_temp.mem('party')->'lastName', 'null'::jsonb, 'blank lastName is null');
 select is(pg_temp.mem('star')->>'lastName', 'Star', 'lastName returned');
 
--- ---------------------------------------------------------------------
--- External tag overrides apply to personal team stats
--- ---------------------------------------------------------------------
 create temp table pext on commit drop as
 select public.get_wrapped('net@p.test',
   '[{"event_id":"00000000-0000-0000-0000-000000000b10","tag":"Social","attendees":40}]'::jsonb

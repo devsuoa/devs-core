@@ -14,43 +14,18 @@ export enum Team {
 }
 
 type MemberIconProps = {
-  /**
-   * Image of exec
-   * @example "/team/execs/2026/alanna.jpg"
-   */
   image?: string | undefined;
 
-  /**
-   * Name of exec
-   * Automatically prefixed with '>' and converted to uppercase
-   * @example "Alanna Santoso"
-   */
   name: string;
 
-  /**
-   * Role of exec
-   * @example "Secretary"
-   */
   role?: string;
 
-  /**
-   * If the exec is the lead of a team
-   * @example true
-   */
   lead?: boolean;
 
-  /**
-   * Class name for the container for extra styling
-   */
   className?: string;
 
-  /**
-   * Team of exec
-   * @example Team.Presidents
-   */
   team?: Team;
 
-  /** Load the photo straight away; use for photos visible when the page opens. */
   eager?: boolean;
 };
 

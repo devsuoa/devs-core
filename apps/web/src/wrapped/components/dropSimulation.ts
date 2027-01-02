@@ -1,8 +1,6 @@
 /**
- * Deterministic, cached physics for PhysicsDrop: a body set's whole fall is
- * simulated once at a fixed 60fps step and replayed by elapsed time. Lives
- * outside the component so slides can simulate ahead of time (`prepare`)
- * instead of stalling on mount.
+ * Lives outside the component so slides can simulate ahead of time (`prepare`) instead of
+ * stalling on mount.
  */
 import type { ReactNode } from "react";
 import Matter from "matter-js";
@@ -13,27 +11,20 @@ export interface DropBody {
   /** Body size in canvas px. For circles, width is the diameter. */
   width: number;
   height: number;
-  /** Starting center, usually above the canvas (negative y). */
   x: number;
   y: number;
-  /** Starting tilt, clockwise degrees. */
   angle?: number;
-  /** What to draw, filling the body's width x height box. */
   content: ReactNode;
 }
 
-/** Fixed simulation step: 60fps. */
 export const STEP_MS = 1000 / 60;
 const WALL = 400;
 
 export interface DropOptions {
-  /** Canvas y of the floor the pile settles on. Defaults to the bottom edge. */
   floorY?: number;
-  /** When set, the floor drops away at this point in the slide and the pile falls out of frame. */
   floorOpensAtMs?: number;
 }
 
-/** Per frame, per body: x, y, angle (radians). */
 function simulate(
   bodies: DropBody[],
   frames: number,
@@ -83,10 +74,8 @@ function simulate(
   return out;
 }
 
-/** Simulations by body set, then by frame count + options — each drop is only ever simulated once. */
 const tracks = new WeakMap<DropBody[], Map<string, Float32Array>>();
 
-/** The precomputed drop for these bodies; simulates on first request, cached after. */
 export function getDropTrack(
   bodies: DropBody[],
   durationMs: number,

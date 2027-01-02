@@ -1,28 +1,12 @@
 import React from "react";
 
 type PageTitleProps = {
-  /**
-   * Title to display on a page
-   * Automatically prefixed with '>' and converted to uppercase
-   * @example "Upcoming Events"
-   */
   title: string;
 
-  /**
-   * Subtext with more information about the page
-   * @example "See and register for our upcoming events"
-   */
   subtext?: string;
 
-  /**
-   * Class name for the container for extra styling
-   */
   className?: string;
 
-  /**
-   * Reduces the title's vertical padding/margins, e.g. to tighten the gap
-   * before content that follows directly below on smaller layouts.
-   */
   compact?: boolean;
 };
 

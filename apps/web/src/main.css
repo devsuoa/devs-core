@@ -2,7 +2,6 @@
 
 @import "tailwindcss";
 
-/* Animations for the hidden /p/kartik page. */
 @theme {
   --animate-kartik-marquee: kartik-marquee 32s linear infinite;
   --animate-kartik-shimmer: kartik-shimmer 8s ease-in-out infinite;
@@ -80,8 +79,6 @@ html {
   }
 }
 
-/* A retro window (PixelWindow). The frame is four offset shadows, which leaves the corners
-   notched like a pixel drawing, plus a soft glow like the brand's window frames. */
 .pixel-window {
   --frame: #787acd;
   background: rgb(13 10 18 / 0.78);
@@ -93,7 +90,6 @@ html {
     0 0 36px -6px rgb(137 98 232 / 0.5);
 }
 
-/* The blue-pink-blue stripes on DEVA's screen. */
 .brand-stripes {
   background: linear-gradient(90deg, #787acd 0 33.3%, #d780ba 33.3% 66.6%, #787acd 66.6%);
 }
@@ -109,7 +105,6 @@ html {
   }
 }
 
-/* Fills as the page scrolls, where the browser supports scroll-linked animation. */
 .scroll-progress {
   display: none;
 }
@@ -219,7 +214,6 @@ html {
   margin-bottom: 0;
 }
 
-/* A dropdown with its arrow inset like the text, not flush against the border. */
 .pixel-input.pixel-select {
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
@@ -413,7 +407,6 @@ html {
   animation: fadeOut 0.3s ease-in-out forwards;
 }
 
-/* Custom Toast Styles - Purple Theme */
 .Toastify__toast--success {
   background-color: #6e80da !important;
 }

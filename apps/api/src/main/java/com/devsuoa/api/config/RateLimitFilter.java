@@ -18,11 +18,8 @@ import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Caps how often one IP can call the public POST endpoints (sign up, RSVP, contact form, Wrapped),
- * which is what bots and enumeration scripts hammer. Counts reset every minute.
- *
- * <p>This is per instance and in memory. That is enough for one API instance; run it behind
- * the edge's rate limiting as well once there is more than one.
+ * Counts are per instance and in memory. That is enough for one API instance; run it behind the
+ * edge's rate limiting as well once there is more than one.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {

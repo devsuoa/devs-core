@@ -13,7 +13,6 @@ export function wrappedExportFileName(periodLabel: string): string {
   return `devs-wrapped-${slug || "recap"}.png`;
 }
 
-/** Layout size (CSS px) of the off-screen node that gets captured. */
 export const WRAPPED_EXPORT_LAYOUT = {
   width: WRAPPED_EXPORT_LAYOUT_WIDTH_PX,
   height: Math.round(WRAPPED_EXPORT_LAYOUT_WIDTH_PX / WRAPPED_ASPECT_RATIO),
@@ -69,10 +68,6 @@ function download(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * Capture `node` as a PNG (WRAPPED_EXPORT_WIDTH_PX wide) and share it with the
- * Web Share API on touch devices that support sharing files, otherwise download it.
- */
 export async function saveWrappedPng(node: HTMLElement, periodLabel: string): Promise<void> {
   const blob = await renderPng(node);
   const fileName = wrappedExportFileName(periodLabel);

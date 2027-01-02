@@ -31,7 +31,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The links page (link-in-bio style list) and its admin editor. */
 @RestController
 public class LinksController {
 
@@ -48,7 +47,7 @@ public class LinksController {
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
 
-        /** Same rule the site used client-side: spacers follow is_active; links also need to be inside their date window. */
+        /** Keep in step with isLinkCurrentlyActive in the website's linksController.ts. */
         boolean visibleAt(OffsetDateTime now) {
             if (!isActive) return false;
             if (isSpacer) return true;
@@ -142,7 +141,6 @@ public class LinksController {
         if (jdbc.sql("delete from public.links where id = :id").param("id", id).update() == 0) throw ApiException.notFound("Link");
     }
 
-    /** Saves a new order in one transaction: display_order becomes each link's position in {@code ids}. */
     @PutMapping("/api/admin/links/order")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional

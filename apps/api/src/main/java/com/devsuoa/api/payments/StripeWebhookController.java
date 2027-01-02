@@ -121,13 +121,12 @@ public class StripeWebhookController {
         problem.ifPresent(code -> log.warn("Paid checkout {} could not become an RSVP ({}); needs a refund", pendingId, code));
     }
 
-    /** Saves the paid RSVP, or marks the payment failed with the rule it broke (returned). */
     private Optional<String> save(UUID pendingId, JsonNode session) {
         String sessionId = session.path("id").asString();
         return tx.execute(s -> {
             actor.bind();
             Optional<Pending> pending = lockPending(pendingId);
-            if (pending.isEmpty()) return Optional.<String>empty(); // already handled
+            if (pending.isEmpty()) return Optional.<String>empty();
 
             Pending p = pending.get();
             if (!p.isFrom(sessionId)) {

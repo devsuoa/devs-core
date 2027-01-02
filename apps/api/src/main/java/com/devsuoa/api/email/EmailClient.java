@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-/** Sends one-off (transactional) email through PostHog: https://posthog.com/docs/workflows/installation/api */
 @Component
 public class EmailClient {
 
@@ -33,10 +32,7 @@ public class EmailClient {
                 .build();
     }
 
-    /**
-     * Queues a plain-text email to one address. {@code templateKey} groups the sends in PostHog.
-     * Plain text only, so nothing a visitor types can become HTML in the team's inbox.
-     */
+    /** Plain text only, so nothing a visitor types can become HTML in the team's inbox. */
     public void send(String templateKey, String to, String subject, String text) {
         if (!configured) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "email_unavailable", "Email isn't set up yet.");

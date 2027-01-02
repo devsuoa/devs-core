@@ -11,7 +11,6 @@ public record CurrentUser(UUID id, String email, String username, String role, S
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
     public static final String ROLE_SUPERUSER = "ROLE_SUPERUSER";
 
-    /** Teams whose members see every team's tasks. Mirrors the old RLS policy. */
     public static final java.util.Set<String> GLOBAL_TEAMS = java.util.Set.of("president", "senior_advisor");
 
     public boolean isAdmin() {

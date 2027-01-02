@@ -12,7 +12,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import tools.jackson.databind.JsonNode;
 
-/** An event as an admin creates or edits it. */
 public record EventForm(
         @NotBlank @Size(max = 200) String title,
         @Size(max = 10_000) String description,
@@ -31,7 +30,6 @@ public record EventForm(
         @NotNull Boolean bankTransferEnabled,
         JsonNode rsvpQuestions) {
 
-    /** Fills the gaps the old form left to database constraints, with readable errors instead. */
     EventForm normalised(String imageUrl, String registerUrl) {
         return new EventForm(title.trim(), blankToNull(description), imageUrl, blankToNull(tag), eventDate,
                 blankToNull(eventTime), blankToNull(location), registerUrl, isActive, maxAttendees, groupRsvpEnabled,

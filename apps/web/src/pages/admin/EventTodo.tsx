@@ -16,7 +16,6 @@ export default function EventTodo() {
   const { loading: authLoading, authorized } = useAdminDashboard();
   const { events, loading: eventsLoading, error } = useEventsManagement(authorized);
 
-  // Same split as the public events page: upcoming are live and today or later, oldest first.
   const { upcomingEvents, pastEvents } = useMemo(() => {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -40,7 +39,6 @@ export default function EventTodo() {
 
   const closePanel = useCallback(() => setSelectedEvent(null), []);
 
-  // Opening a card opens its to-do panel instead of flipping it.
   const card = (event: PublicEvent) => (
     <EventsCard
       id={event.id}
@@ -80,7 +78,6 @@ export default function EventTodo() {
 
   return (
     <main className="relative min-h-screen select-none">
-      {/* Overlay behind panel on desktop */}
       <AnimatePresence>
         {selectedEvent && (
           <motion.div
@@ -97,7 +94,6 @@ export default function EventTodo() {
       <BinaryBackground />
       <Header />
 
-      {/* Back to dashboard */}
       <div className="mx-[1vw] sm:mx-[5vw] md:mx-[6vw] lg:mx-[7.5vw] mt-4">
         <Link
           to="/admin/dashboard"
@@ -112,7 +108,6 @@ export default function EventTodo() {
 
       <Footer />
 
-      {/* Event todo panel */}
       {selectedEvent && <EventTodoPanel event={selectedEvent} onClose={closePanel} />}
     </main>
   );

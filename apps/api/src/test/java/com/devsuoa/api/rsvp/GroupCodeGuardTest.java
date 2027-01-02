@@ -9,7 +9,6 @@ class GroupCodeGuardTest {
     @Test
     void anIpv4AddressIsItsOwnNetwork() {
         assertThat(GroupCodeGuard.network("203.0.113.7")).isEqualTo("203.0.113.7");
-        // The same address written as IPv6 is the same network.
         assertThat(GroupCodeGuard.network("::ffff:203.0.113.7")).isEqualTo("203.0.113.7");
     }
 

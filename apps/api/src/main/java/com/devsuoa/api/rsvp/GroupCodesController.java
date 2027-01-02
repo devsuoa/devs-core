@@ -28,11 +28,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The Group Codes panel on Manage Events: list, create and expire an event's codes, and unlock code entry. */
 @RestController
 public class GroupCodesController {
 
-    /** Most codes an event can have usable at once. Expired and used-up codes don't count. */
     static final int MAX_ACTIVE_CODES = 10;
     /** Codes an event can ever have, expired ones included (the API can't delete codes). */
     static final int MAX_CODES_EVER = 99;
@@ -66,7 +64,6 @@ public class GroupCodesController {
         this.events = events;
     }
 
-    /** Every code for the event, newest first, and whether code entry is locked. */
     @GetMapping("/api/admin/events/{eventId}/group-codes")
     Panel list(@PathVariable UUID eventId) {
         events.find(eventId).orElseThrow(() -> ApiException.notFound("Event"));
@@ -137,7 +134,6 @@ public class GroupCodesController {
         throw new IllegalStateException("Could not generate a unique group code");
     }
 
-    /** Stops a code working now, e.g. if it was shared too widely. */
     @PostMapping("/api/admin/group-codes/{id}/expire")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional

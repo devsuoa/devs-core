@@ -33,7 +33,6 @@ const Header = () => {
     <>
       <nav className="mt-[30px] px-6 lg:px-[40px] relative z-50">
         <div className="flex items-center justify-between">
-          {/* Logo */}
           <Link to="/home" className="flex items-center">
             <img className="h-[40px] lg:max-w-[8vw] pixelated" src={logo} alt="Logo" />
           </Link>
@@ -64,7 +63,6 @@ const Header = () => {
             )}
           </div>
 
-          {/* Desktop button */}
           <div className="hidden xl:block">
             {isFeatureEnabled("join_us_page_is_enabled") && (
               <PixelatedButton
@@ -77,7 +75,6 @@ const Header = () => {
             )}
           </div>
 
-          {/* Hamburger Menu */}
           <button
             className="xl:hidden hover:cursor-pointer flex flex-col gap-1"
             onClick={() => {
@@ -93,7 +90,6 @@ const Header = () => {
         </div>
       </nav>
 
-      {/* Mobile menu*/}
       {menuOpen && (
         <div
           className={`fixed inset-0 w-screen h-screen overflow-hidden bg-[#04060f] z-[100] flex flex-col ${isClosing ? "animate-fadeOut" : "animate-fadeIn"}`}

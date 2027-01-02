@@ -48,7 +48,6 @@ export function groupBy(
   }));
 }
 
-/** Every member, newest first, with their degrees and majors. */
 export function fetchMemberRegistry(): Promise<MemberRow[]> {
   return api<MemberRow[]>("/api/admin/members");
 }

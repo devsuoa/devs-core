@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -15,7 +14,6 @@ dist-ssr
 package-lock*.json
 yarn.lock
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -28,18 +26,14 @@ yarn.lock
 
 .env
 
-#Template for landing page slideshow
 public/home/slideshow/template.psd
-# Firebase CLI cache
 .firebase/
 
 # Local DB dump / anonymised seed (contains prod schema incl. secrets)
 dump/
 supabase/seed.sql
 
-# Supabase CLI local state
 supabase/.branches
 supabase/.temp
 
-# Personal Claude Code settings
 .claude/

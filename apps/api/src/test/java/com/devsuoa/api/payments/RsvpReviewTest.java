@@ -21,10 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/**
- * Cases found reviewing PR #21 that its own tests didn't cover. Each test makes its own event and
- * members, so it can't clash with other test classes.
- */
+/** Each test makes its own event and members, so it can't clash with other test classes. */
 class RsvpReviewTest extends IntegrationTest {
 
     @Autowired MockMvc mvc;
@@ -35,7 +32,6 @@ class RsvpReviewTest extends IntegrationTest {
         return ThreadLocalRandom.current().nextInt(100_000, 999_999);
     }
 
-    /** A member whose email is stored exactly as given (old rows can have capitals). */
     private static String member(String email) {
         int n = n();
         return sql("""
@@ -74,7 +70,6 @@ class RsvpReviewTest extends IntegrationTest {
                 + pendingId + "'", String.class);
     }
 
-    /** Someone already counted in another group must not take a second seat by RSVPing as a leader. */
     @Test
     void aGroupMemberCannotRsvpAgainAsALeader() throws Exception {
         UUID event = event(false);
@@ -108,7 +103,6 @@ class RsvpReviewTest extends IntegrationTest {
                 .isEqualTo(stored);
     }
 
-    /** Same for group members: someone already in one group can't be put in a second one. */
     @Test
     void someoneAlreadyInAGroupCannotBeAddedToAnother() throws Exception {
         UUID event = event(false);
@@ -124,7 +118,6 @@ class RsvpReviewTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("already_in_group"));
     }
 
-    /** An unexpected error while saving a paid RSVP keeps the payment for a refund, not stuck pending. */
     @Test
     void anUnexpectedErrorKeepsThePaymentAsFailed() throws Exception {
         UUID event = event(true);
@@ -136,7 +129,6 @@ class RsvpReviewTest extends IntegrationTest {
         assertThat(pendingStatus(pending)).isEqualTo("failed:error");
     }
 
-    /** An event unpublished while someone pays keeps the payment as failed, for a refund. */
     @Test
     void aPaymentForAnEventUnpublishedMidCheckoutIsKeptForARefund() throws Exception {
         UUID event = event(true);

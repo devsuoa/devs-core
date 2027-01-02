@@ -73,7 +73,6 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <!-- Tests build the database from db/migrations, the same way CI does. -->
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-database-postgresql</artifactId>
       <scope>test</scope>

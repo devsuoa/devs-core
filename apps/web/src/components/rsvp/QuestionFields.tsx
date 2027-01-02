@@ -3,7 +3,6 @@ import { PixelOption } from "./PixelOption";
 import { RSVPQuestion } from "../../lib/eventRsvpTypes";
 import { RSVPAnswers } from "../../lib/eventsRSVPController";
 
-/** The event's own RSVP questions. The API checks the answers again. */
 export const QuestionFields: React.FC<{
   rsvpQuestions: RSVPQuestion[];
   answers: RSVPAnswers;

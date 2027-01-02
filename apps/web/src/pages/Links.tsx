@@ -78,7 +78,6 @@ const LinkCard: React.FC<{ link: Link; position: number }> = ({ link, position }
     }}
     className={`${panelClass} group flex items-center gap-4 min-h-14 max-w-full px-4 py-4 sm:px-7 sm:py-6 text-white no-underline break-words transition-colors hover:bg-white/10 hover:text-gray-300`}
   >
-    {/* Custom icon wins over the site's favicon. The title says what the link is, so the icon is decorative. */}
     <img
       src={link.custom_icon || getFaviconUrl(link.url)}
       alt=""

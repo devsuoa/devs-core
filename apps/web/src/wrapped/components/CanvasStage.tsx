@@ -13,9 +13,8 @@ const stageStyle: CSSProperties = {
 };
 
 /**
- * The fixed 1080x1920 virtual canvas every slide renders into. Intentionally
- * NOT responsive — desktop scaling/letterboxing is a concern of the caller
- * (see LiveDOM), never of the canvas or the slides themselves.
+ * Intentionally NOT responsive: scaling and letterboxing are a concern of the caller, never of
+ * the canvas or the slides themselves.
  */
 export function CanvasStage({ children }: { children: ReactNode }) {
   return (

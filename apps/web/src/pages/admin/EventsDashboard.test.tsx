@@ -96,7 +96,6 @@ test("only RSVPs with a bank transfer screenshot offer View proof", async () => 
   renderPage();
   await openEvent();
 
-  // One RSVP has proof: one button per layout.
   const buttons = screen.getAllByRole("button", { name: "View proof" });
   expect(buttons).toHaveLength(2);
 

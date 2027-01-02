@@ -10,8 +10,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns a verified JWT into a {@link DevsAuthentication}. The JWT only proves who the
- * caller is. What they may do is looked up in the database on every request, so removing
+ * Roles are looked up in the database on every request, not read from the JWT, so removing
  * someone's admin role takes effect immediately rather than when their token expires.
  */
 @Component

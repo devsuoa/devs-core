@@ -9,7 +9,6 @@ import { PageMessage } from "../../components/PageMessage";
 
 type TextFieldName = Exclude<keyof MarketingForm, "postType">;
 
-/** One labelled form field: a text, date or multi-line input, required unless told otherwise. */
 const Field: React.FC<{
   name: TextFieldName;
   label: string;
@@ -67,12 +66,6 @@ const POST_TYPES = [
   ["sponsorship", "Sponsorship"],
 ] as const;
 
-/**
- * The marketing portal page for submitting marketing requests for events or sponsorship posts.
- * Event & Sponsorship posts have seperate requirements and fields
- * There are some common fields that are shared between the two types of posts
- * @returns The Marketing Portal page
- */
 const MarketingPortal: React.FC = () => {
   const { loading, authorized } = useAdminDashboard();
   const { form, setField, showDialog, closeDialog, handleSubmit, isSubmitting } =
@@ -133,7 +126,6 @@ const MarketingPortal: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
-                {/* Post Type Selection */}
                 <div className="mb-8 sm:mb-10">
                   <label className="block mb-4">
                     Is this for an event or sponsorship post?
@@ -164,7 +156,6 @@ const MarketingPortal: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Event Fields */}
                 {postType === "event" && (
                   <div className="space-y-8 sm:space-y-10">
                     <Field
@@ -219,7 +210,6 @@ const MarketingPortal: React.FC = () => {
                   </div>
                 )}
 
-                {/* Sponsorship Fields */}
                 {postType === "sponsorship" && (
                   <div className="space-y-8 sm:space-y-10">
                     <Field
@@ -259,7 +249,6 @@ const MarketingPortal: React.FC = () => {
                   </div>
                 )}
 
-                {/* Common Fields */}
                 {postType && (
                   <div className="space-y-8 sm:space-y-10 mt-8 sm:mt-10">
                     <Field

@@ -18,7 +18,6 @@ window.addEventListener("vite:preloadError", (event) => {
   window.location.reload();
 });
 
-// Smooth scrolling. Bundled from npm (it used to load from unpkg with no integrity check).
 new Lenis({
   autoRaf: true,
   autoToggle: true,

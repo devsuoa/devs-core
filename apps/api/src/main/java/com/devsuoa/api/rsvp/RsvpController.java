@@ -74,7 +74,6 @@ public class RsvpController {
             @Size(max = 64) String checkoutCode) {
     }
 
-    /** Where to send the person to pay. */
     public record Checkout(String checkoutUrl) {
     }
 
@@ -131,11 +130,6 @@ public class RsvpController {
     }
 
     /**
-     * Someone who went back from Stripe and starts again would otherwise have two checkouts open and
-     * could pay twice. Expire their open ones at Stripe first, so they can't be paid; if one already
-     * was, refuse (its RSVP is on the way).
-     */
-    /**
      * Cancels the leader's open checkouts for this event that this browser started, so starting again
      * doesn't leave two payable. Someone else's open checkout, or one from another browser, is left
      * alone: the rules then refuse the new one until it's paid or expires. Without this, anyone who
@@ -168,7 +162,6 @@ public class RsvpController {
         }
     }
 
-    /** One screenshot pays for one RSVP: the same file on a second one is refused. */
     private void requireUnusedProof(String fingerprint) {
         boolean used = jdbc.sql("""
                 select exists(select 1 from public.events_rsvp where bank_payment_proof_sha256 = :sha and cancelled_at is null)
@@ -183,11 +176,11 @@ public class RsvpController {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // every JVM has SHA-256
+            throw new IllegalStateException(e);
         }
     }
 
-    /** Runs inside a transaction. Returns the cleaned emails. */
+    /** Runs inside a transaction. */
     private List<String> checkBankTransfer(UUID eventId, RsvpForm form, UUID code) {
         actor.bind();
         EventRules event = rules.load(eventId);
@@ -272,10 +265,7 @@ public class RsvpController {
         return new Checkout(session.url());
     }
 
-    /**
-     * What the card is charged, in cents: price per seat × seats, plus the card fee passed on to
-     * the payer. Same formula as cardProcessingFee.ts, which shows it in the RSVP popup.
-     */
+    /** Same formula as cardProcessingFee.ts, which shows it in the RSVP popup. */
     private long amountCents(BigDecimal pricePerSeat, int seats) {
         BigDecimal subtotal = pricePerSeat.multiply(BigDecimal.valueOf(seats)).setScale(2, RoundingMode.HALF_UP);
         BigDecimal total = subtotal.multiply(BigDecimal.ONE.add(props.stripe().cardFeePercent()))
@@ -322,7 +312,6 @@ public class RsvpController {
         }
     }
 
-    /** The group code's id if one was typed in (checked and counted against guessing), else null. */
     private UUID groupCode(UUID eventId, RsvpForm form) {
         String typed = form.groupCode();
         if (typed == null || typed.isBlank()) return null;

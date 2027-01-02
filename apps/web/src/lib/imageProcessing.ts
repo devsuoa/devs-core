@@ -21,12 +21,6 @@ async function shouldSkipProcessing(file: File): Promise<boolean> {
   return false;
 }
 
-/**
- * Resizes (capped at MAX_DIMENSION) and re-encodes an uploaded image as
- * WebP to keep event poster uploads at an appropriate web file size.
- * Returns the original file untouched if it's an SVG, an animated GIF,
- * or if re-encoding doesn't actually come out smaller.
- */
 export async function prepareImageForUpload(file: File): Promise<File> {
   try {
     if (await shouldSkipProcessing(file)) return file;

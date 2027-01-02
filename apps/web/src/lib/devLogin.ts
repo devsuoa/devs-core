@@ -52,7 +52,6 @@ async function signToken(sub: string, email: string): Promise<string> {
   return `${header}.${payload}.${base64url(new Uint8Array(signature))}`;
 }
 
-/** Logs in as a seeded account. False if the email isn't one of them or the password is wrong. */
 export async function devSignIn(email: string, password: string): Promise<boolean> {
   const normalised = email.trim().toLowerCase();
   const sub = ACCOUNTS[normalised];
@@ -61,7 +60,6 @@ export async function devSignIn(email: string, password: string): Promise<boolea
   return true;
 }
 
-/** The current dev login token, or null if there's none or it has expired. */
 export function devToken(): string | null {
   const token = localStorage.getItem(STORAGE_KEY);
   if (!token) return null;

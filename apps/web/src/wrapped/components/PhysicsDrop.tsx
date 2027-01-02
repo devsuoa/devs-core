@@ -13,19 +13,13 @@ function prefersReducedMotion(): boolean {
 interface PhysicsDropProps {
   bodies: DropBody[];
   durationMs: number;
-  /** Canvas y of the floor the pile settles on. Defaults to the bottom edge. */
   floorY?: number;
-  /** When set, the floor drops away at this point in the slide and the pile falls out of frame. */
   floorOpensAtMs?: number;
 }
 
 /**
- * Things that fall in from above the canvas under gravity, bounce, and pile
- * up on the floor. The whole drop is simulated once, up front, at a fixed
- * 60fps step, and each render just looks up the frame for `elapsedMs` from
- * `useSlideClock` — never a live physics loop — so a given elapsedMs renders
- * identically live or under the stepped export clock (same contract as
- * MountainProgressTracker / EventCorkboard).
+ * The whole drop is simulated once, up front, never as a live physics loop, so a given elapsedMs
+ * renders identically live or under the stepped export clock.
  */
 export function PhysicsDrop({
   bodies,
@@ -35,13 +29,11 @@ export function PhysicsDrop({
 }: PhysicsDropProps) {
   const elapsedMs = useSlideClock(durationMs);
   const frames = dropFrameCount(durationMs);
-  // Usually already simulated during the previous slide (see slide `prepare`).
   const track = useMemo(
     () => getDropTrack(bodies, durationMs, { floorY, floorOpensAtMs }),
     [bodies, durationMs, floorY, floorOpensAtMs],
   );
 
-  // Reduced motion skips the fall and shows the settled pile.
   const frame = prefersReducedMotion()
     ? frames - 1
     : Math.min(frames - 1, Math.max(0, Math.floor(elapsedMs / STEP_MS)));

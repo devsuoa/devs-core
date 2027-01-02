@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
-/** Supabase Storage over its REST API, using the server-only service role key. */
 @Component
 @ConditionalOnProperty(name = "devs.storage.mode", havingValue = "supabase", matchIfMissing = true)
 public class SupabaseBlobStore implements BlobStore {

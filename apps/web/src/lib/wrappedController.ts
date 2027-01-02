@@ -1,10 +1,7 @@
 import { api, ApiError } from "./api";
 import type { WrappedData, WrappedLookupResult } from "./wrappedTypes";
 
-/**
- * Fetch a member's Wrapped by the email typed into the form. The email isn't verified (see
- * kb/wrapped.md). Never throws.
- */
+/** The email isn't verified (see kb/wrapped.md). Never throws. */
 export async function fetchWrapped(email: string): Promise<WrappedLookupResult> {
   try {
     const data = await api<WrappedData>("/api/wrapped", {

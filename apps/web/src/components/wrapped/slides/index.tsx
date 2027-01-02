@@ -4,12 +4,6 @@ import {
   type SlideConfig,
 } from "../../../wrapped/engine/SlideRegistry";
 
-/**
- * Single ordered list of slides. Reorder, add or remove slides here only.
- * Each slide lives in src/wrapped/slides and plays on the 1080x1920 StoryStage
- * for its own `durationMs`; its timing, transition and shared card/truss box
- * are set in src/wrapped/engine/SlideRegistry.ts.
- */
 export const WRAPPED_SLIDES: SlideConfig[] = [
   SOCIETY_SLIDES.intro,
   SOCIETY_SLIDES.eventsHeld,
@@ -35,7 +29,6 @@ export const WRAPPED_SLIDES: SlideConfig[] = [
  */
 const START_PRELOAD_SLIDES = 1;
 
-/** The opening slides' images, loaded before the slideshow starts. */
 export const WRAPPED_START_ASSETS: readonly string[] = [
   ...new Set(
     WRAPPED_SLIDES.slice(0, START_PRELOAD_SLIDES).flatMap((s) => s.component.preload ?? []),

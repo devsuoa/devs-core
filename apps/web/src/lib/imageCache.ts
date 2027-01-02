@@ -1,5 +1,5 @@
 const CACHE_NAME = "devsuoa-image-cache-v1";
-const TTL_MS = 30 * 60 * 1000; // 30 minutes
+const TTL_MS = 30 * 60 * 1000;
 const CACHED_AT_HEADER = "x-cached-at";
 
 let prunedOnce = false;
@@ -10,8 +10,6 @@ let prunedOnce = false;
 // Storage lookup and flashing blank in the meantime.
 const objectUrlCache = new Map<string, { url: string; cachedAt: number }>();
 
-// Sweeps out anything past the TTL so the cache doesn't grow unbounded.
-// Fire-and-forget: runs once per session, never blocks a lookup.
 async function pruneExpired(cache: Cache) {
   if (prunedOnce) return;
   prunedOnce = true;
@@ -33,11 +31,6 @@ async function pruneExpired(cache: Cache) {
   );
 }
 
-/**
- * Synchronous lookup of an already-resolved object URL for `src` from this
- * session's in-memory cache. Returns null if nothing's resolved yet (or it
- * expired) — caller should fall back to `getCachedImageUrl`.
- */
 export function peekCachedImageUrl(src: string): string | null {
   const entry = objectUrlCache.get(src);
   if (!entry) return null;
@@ -49,11 +42,6 @@ export function peekCachedImageUrl(src: string): string | null {
   return entry.url;
 }
 
-/**
- * Returns a local object URL for `src`, serving it from the Cache Storage
- * API when a fresh (<1hr old) copy exists. Falls back to the original URL
- * if caching is unsupported or anything goes wrong.
- */
 export async function getCachedImageUrl(src: string): Promise<string> {
   if (!src || typeof caches === "undefined") return src;
 

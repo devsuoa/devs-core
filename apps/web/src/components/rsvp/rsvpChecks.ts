@@ -7,15 +7,11 @@ import {
   RSVPAnswers,
 } from "../../lib/eventsRSVPController";
 
-/**
- * The RSVP dialog's checks before it sends, and the messages for what the API refuses. These only
- * save a round trip: the API checks all of it again.
- */
+/** These checks only save a round trip: the API checks all of it again. */
 
 /** The API refuses longer group lists, code or not. */
 export const MAX_GROUP_EMAILS = 50;
 
-/** The first required question left unanswered, if any. */
 export function missingAnswer(
   questions: RSVPQuestion[],
   answers: RSVPAnswers,
@@ -32,7 +28,6 @@ export function missingAnswer(
   });
 }
 
-/** A short name for why an RSVP failed, for analytics. */
 export function failureReason(err: unknown): string {
   let reason = "unknown";
   if (err instanceof AlreadyRSVPedError) {
@@ -47,7 +42,6 @@ export function failureReason(err: unknown): string {
   return reason;
 }
 
-/** What to tell the person when an RSVP failed. */
 export function failureMessage(reason: string, err: unknown): string {
   if (reason === "already_rsvped") {
     return "You have already RSVP'd to this event";

@@ -14,7 +14,6 @@ const INTERVAL_MS = 3000;
 
 export function useSlideShowController() {
   const [index, setIndex] = useState(0);
-  // stopped: the play/pause button (starts stopped for reduced motion). held: hover or focus.
   const [stopped, setStopped] = useState(
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
   );

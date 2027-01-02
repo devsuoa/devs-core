@@ -23,7 +23,6 @@ const WRONG_CODE_LIMIT = 3;
 const formatWhen = (iso: string) =>
   new Date(iso).toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "short" });
 
-/** Value for a datetime-local input, in the admin's own time zone. */
 const toLocalInput = (date: Date) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
@@ -92,8 +91,6 @@ const CodesTable: React.FC<{
   );
 };
 
-/** Group codes for one event: list, create and expire codes, and unlock code entry. */
-/** A part of the panel that opens and closes, so the admin sees only what they're working on. */
 const Section: React.FC<{ title: string; defaultOpen: boolean; children: React.ReactNode }> = ({
   title,
   defaultOpen,
@@ -161,7 +158,6 @@ const GroupCodesPanel: React.FC<{ eventId: string; eventTitle: string; onClose: 
     load();
   }, [load]);
 
-  /** Runs an admin action, then reloads; the API's message is shown if it's refused. */
   const run = async (action: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     try {

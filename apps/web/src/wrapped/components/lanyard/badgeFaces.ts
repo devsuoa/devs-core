@@ -3,15 +3,12 @@ import type { WrappedData } from "../../../lib/wrappedTypes";
 import { BODY_FONT, COLORS, DISPLAY_FONT } from "../../theme/fonts";
 
 /**
- * Badge art for the 3D lanyard (./Lanyard.tsx), drawn on a 2D canvas and
- * handed to it as front/back images. Faces are 1024x1440 (the card's 1.6:2.25
- * portrait shape). The strap clips through a slot cut in the top ~10% of the
- * card, so nothing is drawn above y = 140 except the card colour.
+ * The strap clips through a slot cut in the top ~10% of the card, so nothing is drawn above y =
+ * 140 except the card colour.
  */
 
 export const FACE_W = 1024;
 export const FACE_H = 1440;
-/** Where the badge's QR code points: the DEVS sign-up page. */
 export const JOIN_URL = "https://www.devsuoa.com/join";
 
 type Member = WrappedData["member"];
@@ -81,7 +78,6 @@ function trackedText(ctx: Ctx, text: string, x: number, y: number, tracking: num
   ctx.textAlign = align;
 }
 
-/** Largest font size (<= max) at which `text` fits `maxWidth` on one line. */
 function fitSize(
   ctx: Ctx,
   text: string,
@@ -106,7 +102,6 @@ function header(ctx: Ctx, label: string) {
   trackedText(ctx, label, FACE_W / 2, HEADER_TOP + HEADER_H / 2, size * 0.18);
 }
 
-/** Purple photo frame with the full-body (clothed, waving) mascot in it. */
 async function photo(ctx: Ctx, x: number, y: number, size: number) {
   roundRect(ctx, x, y, size, size, 34);
   const g = ctx.createLinearGradient(0, y, 0, y + size);
@@ -134,7 +129,6 @@ export function displayName(member: Member): string {
   return name || "Member";
 }
 
-/** The member's name, up to two lines, as large as fits. */
 function nameBlock(ctx: Ctx, name: string, centerY: number, maxWidth = 880) {
   const font = (s: number) => `800 ${s}px ${BODY_FONT}`;
   const oneLine = fitSize(ctx, name, font, 96, maxWidth, 56);
@@ -158,7 +152,6 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-/** A barcode whose bars come from the member's name, so it's stable per member. */
 function barcode(ctx: Ctx, seed: string, x: number, y: number, w: number, h: number) {
   let state = hash(seed) || 1;
   const rand = () => (
@@ -189,7 +182,6 @@ function qr(ctx: Ctx, text: string, x: number, y: number, size: number) {
   return drawn;
 }
 
-/** Purple back with the DEVS wordmark and a title; returns the y to continue from. */
 function backBase(periodLabel: string, title: string) {
   const face = newFace((ctx) => {
     const g = ctx.createLinearGradient(0, 0, 0, FACE_H);
@@ -221,7 +213,6 @@ function footer(ctx: Ctx) {
   trackedText(ctx, "DEVSUOA.COM", FACE_W / 2, FACE_H - 110, 10);
 }
 
-/** The industry favourite team's "INDUSTRY PASS". */
 export async function industryPassFaces(m: Member, periodLabel: string) {
   await loadFonts();
   const name = displayName(m);
@@ -259,7 +250,6 @@ export async function industryPassFaces(m: Member, periodLabel: string) {
   return { front: front.canvas.toDataURL("image/png"), back: back.canvas.toDataURL("image/png") };
 }
 
-/** The networker archetype's "HELLO, I'M A" badge with a QR code to sign up. */
 export async function networkerBadgeFaces(m: Member, periodLabel: string) {
   await loadFonts();
 
@@ -302,7 +292,6 @@ export async function networkerBadgeFaces(m: Member, periodLabel: string) {
   return { front: front.canvas.toDataURL("image/png"), back: back.canvas.toDataURL("image/png") };
 }
 
-/** Purple strap with "DEVS" woven along it. */
 export async function strapImage() {
   await loadFonts();
   const canvas = document.createElement("canvas");

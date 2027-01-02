@@ -21,7 +21,6 @@ const payload = {
   answers: { level: "Some" },
 };
 
-/** Stubs fetch with one response and returns the mock, to inspect what was sent. */
 function stubFetch(response: Response) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => response);
   vi.stubGlobal("fetch", fetchMock);

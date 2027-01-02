@@ -9,7 +9,6 @@ export default function TaskListView({
 }) {
   return (
     <>
-      {/* Mobile: card layout */}
       <div className="md:hidden flex flex-col gap-3">
         {tasks.map((task) => (
           <div
@@ -35,7 +34,6 @@ export default function TaskListView({
         ))}
       </div>
 
-      {/* Desktop: table layout */}
       <div className="hidden md:block overflow-x-auto rounded-2xl border-2 border-[#6E80DA] bg-black/30">
         <table className="w-full text-left text-sm text-white">
           <thead className="border-b border-white/20">

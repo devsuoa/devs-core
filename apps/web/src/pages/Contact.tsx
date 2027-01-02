@@ -27,10 +27,8 @@ const Contact: React.FC = () => {
       <main className="min-h-screen">
         <PageTitle title="Contact Us" className="p-0" />
 
-        {/* ===== MAIN CONTENT ===== */}
         <section className="px-12 -mt-10 mb-20">
           <div className="w-full max-w-[1400px] mx-auto flex flex-col lg:flex-row items-center justify-between gap-16">
-            {/* DESKTOP ONLY — LEFT IMAGE */}
             <div className="hidden lg:flex flex-1 items-center justify-center">
               <div>
                 <p className="pb-4">
@@ -44,18 +42,15 @@ const Contact: React.FC = () => {
               </div>
             </div>
 
-            {/* RIGHT — FORM + MOBILE IMAGE */}
             <div className="flex flex-1 flex-col items-center justify-center w-full">
               <p className="pb-8 text-center lg:hidden">
                 Got a question? Get in touch and we'll get back to you as soon as possible.
               </p>
 
-              {/* Use the refactored SponsorForm component in contact mode */}
               <div className="w-full max-w-[520px]">
                 <SponsorForm formType="contact" />
               </div>
 
-              {/* MOBILE ONLY — IMAGE BELOW FORM */}
               <div className="lg:hidden mt-10 flex justify-center">
                 <img
                   src="/branding/deva_wave.png"

@@ -19,13 +19,11 @@ import { PageMessage } from "../../components/PageMessage";
 
 type Tab = "view" | "add" | "edit" | "codes";
 type FormTab = "add" | "edit";
-/** An Add or Edit form in progress. */
 type Draft = {
   formData: EventFormData;
   startTime: string;
   endTime: string;
   autoCreateLink: boolean;
-  /** The form as it was opened, to tell when there are unsaved changes. */
   openedAs: string;
 };
 const TABS: [Tab, string][] = [
@@ -60,23 +58,18 @@ const ManageEvents: React.FC = () => {
     useEventsManagement(authorized);
 
   const [tab, setTab] = useState<Tab>("view");
-  /** The event the Edit Event tab is for. */
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
-  /** The Add and Edit tabs' forms while another tab is shown; kept until Cancel, a save or leaving the page. */
   const [drafts, setDrafts] = useState<Record<FormTab, Draft | null>>({ add: null, edit: null });
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [autoCreateLink, setAutoCreateLink] = useState(false);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<EventFormData>(buildEmptyEventFormData());
-  // Start and end, as in the marketing form; saved as event_time "6:15pm - 8:00pm".
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
-  // The form as it was opened, to tell when there are unsaved changes.
   const [openedAs, setOpenedAs] = useState(() =>
     JSON.stringify([buildEmptyEventFormData(), "", ""]),
   );
-  // What to do once the admin agrees to discard unsaved changes.
   const [pendingDiscard, setPendingDiscard] = useState<{
     action: () => void;
     title: string;
@@ -85,9 +78,7 @@ const ManageEvents: React.FC = () => {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Event | null>(null);
-  /** The event row that's open, showing its buttons. */
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  /** The event whose group codes are shown where the editor goes. */
   const [groupCodesEvent, setGroupCodesEvent] = useState<Event | null>(null);
   const [search, setSearch] = useState("");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -119,7 +110,6 @@ const ManageEvents: React.FC = () => {
   const isDirty = (d: Draft | null) =>
     d !== null && snapshot(d.formData, d.startTime, d.endTime) !== d.openedAs;
 
-  /** The form on screen, as a draft. */
   const currentDraft = (): Draft => ({ formData, startTime, endTime, autoCreateLink, openedAs });
   const showDraft = (d: Draft) => {
     setFormData(d.formData);
@@ -132,7 +122,6 @@ const ManageEvents: React.FC = () => {
   const formTab: FormTab | null =
     tab === "add" ? "add" : tab === "edit" && editingEvent ? "edit" : null;
 
-  /** Opening a tab from far down the list: bring the tabs back into view. */
   const showTabs = () => {
     const tabs = tabsRef.current;
     if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: "start" });
@@ -149,7 +138,6 @@ const ManageEvents: React.FC = () => {
     setTab(next);
   };
 
-  /** Runs `action` now, or after the admin agrees to discard unsaved changes. */
   const unlessUnsaved = (
     dirty: boolean,
     action: () => void,
@@ -163,7 +151,6 @@ const ManageEvents: React.FC = () => {
     else action();
   };
 
-  /** Cancel, or a finished save: drop this tab's form and go back to the list. */
   const closeForm = () => {
     if (formTab) setDrafts((d) => ({ ...d, [formTab]: null }));
     if (formTab === "edit") setEditingEvent(null);
@@ -175,7 +162,6 @@ const ManageEvents: React.FC = () => {
     unlessUnsaved(snapshot(formData, startTime, endTime) !== openedAs, closeForm);
 
   const startEdit = (event: Event) => {
-    // Already being edited: carry on with that draft.
     if (editingEvent?.id === event.id && drafts.edit) return switchTab("edit");
     const data: EventFormData = {
       title: event.title,
@@ -258,7 +244,6 @@ const ManageEvents: React.FC = () => {
       closeForm();
     } catch (err) {
       console.error(err);
-      // The API's message says what to fix, e.g. "Set the price for a paid event."
       showSiteToast(err instanceof Error ? err.message : "Couldn't save the event.", {
         variant: "error",
       });

@@ -1,6 +1,3 @@
-# Builds and tests the Java API (apps/api). The tests start a Supabase Postgres with
-# Testcontainers, apply db/migrations, and check every endpoint's access rules.
-
 name: API
 
 on:

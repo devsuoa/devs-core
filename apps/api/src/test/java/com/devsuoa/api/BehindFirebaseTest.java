@@ -37,7 +37,6 @@ class BehindFirebaseTest extends IntegrationTest {
     @Test
     void visitorsAreLimitedByTheirOwnIp() throws Exception {
         assertThat(signUp("https://site.test", "203.0.113.7, 66.249.82.130")).isEqualTo(400);
-        // Same visitor, whichever Google server and whatever they fake.
         assertThat(signUp("https://site.test", "1.2.3.4, 203.0.113.7, 192.178.14.9")).isEqualTo(429);
         assertThat(signUp("https://site.test", "1.2.3.4, 203.0.113.7")).isEqualTo(429);
         assertThat(signUp("https://site.test", "203.0.113.8, 66.249.82.130")).isEqualTo(400);

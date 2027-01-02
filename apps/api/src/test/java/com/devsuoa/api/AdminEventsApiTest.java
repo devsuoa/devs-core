@@ -27,7 +27,6 @@ class AdminEventsApiTest extends IntegrationTest {
         return mvc.perform(req);
     }
 
-    /** A valid event, with {@code extra} fields added after (and so overriding) the defaults. */
     static String event(String extra) {
         return """
                 {"title":"End of Year","event_date":"2026-12-01","is_active":false,"group_rsvp_enabled":false,
@@ -47,7 +46,6 @@ class AdminEventsApiTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String id = body.replaceAll("^\\{\"id\":\"([^\"]+)\".*", "$1");
 
-        // Turning payment off also turns bank transfer off and clears the price.
         send(put("/api/admin/events/" + id), event("\"title\":\"Renamed\",\"charge_amount\":5,\"bank_transfer_enabled\":true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Renamed"))
@@ -67,7 +65,6 @@ class AdminEventsApiTest extends IntegrationTest {
 
     @Test
     void eventsWithPaymentsCantBeDeletedSoNoPaymentRecordIsLost() throws Exception {
-        // A failed card payment, waiting for a refund.
         String card = newEvent();
         String payment = sql("""
                 insert into public.event_rsvp_pending_payments (event_id, leader_email, status, failure_reason)
@@ -77,13 +74,11 @@ class AdminEventsApiTest extends IntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("event_has_payments"));
         assertThat(sql("select count(*) from public.event_rsvp_pending_payments where id = '" + payment + "'", Long.class)).isEqualTo(1);
 
-        // A bank transfer RSVP.
         String bank = newEvent();
         String rsvp = AdminRsvpApiTest.rsvp(UUID.fromString(bank), "banked@example.test", "proofs/banked.png");
         send(delete("/api/admin/events/" + bank), null).andExpect(status().isConflict());
         assertThat(sql("select count(*) from public.events_rsvp where id = '" + rsvp + "'", Long.class)).isEqualTo(1);
 
-        // Free RSVPs don't stop a delete.
         String free = newEvent();
         String freeRsvp = AdminRsvpApiTest.rsvp(UUID.fromString(free), "free@example.test", null);
         send(delete("/api/admin/events/" + free), null).andExpect(status().isNoContent());

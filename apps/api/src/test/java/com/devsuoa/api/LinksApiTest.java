@@ -27,7 +27,6 @@ class LinksApiTest extends IntegrationTest {
 
     @Test
     void linksOutsideTheirDatesShowOnlyToAdmins() throws Exception {
-        // The admin page's date picker sends a plain date.
         create("{\"title\":\"Next year\",\"url\":\"https://example.test/later\",\"is_active\":true,\"active_from\":\"2999-01-01\"}");
         mvc.perform(post("/api/admin/links").header("Authorization", bearer(ADMIN)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Bad\",\"url\":\"https://example.test\",\"is_active\":true,\"active_to\":\"soon\"}"))

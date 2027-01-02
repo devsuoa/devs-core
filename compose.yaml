@@ -36,7 +36,6 @@ services:
       FLYWAY_PASSWORD: postgres
     command: -configFiles=flyway.toml migrate
 
-  # Fake people and events, plus a password for the API's role (set out of band in real projects).
   seed:
     image: supabase/postgres:17.6.1.062
     depends_on:

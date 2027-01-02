@@ -25,7 +25,6 @@ type Marker = {
   slideAt: number;
   /** The tab was hidden at some point, so iOS may have evicted it in the background. */
   backgrounded: boolean;
-  /** A PNG export was running. */
   exporting: boolean;
 };
 
@@ -51,7 +50,6 @@ function update(patch: Partial<Marker>) {
   if (marker) write({ ...marker, ...patch });
 }
 
-/** Records the slide now showing. Starts a new marker when none exists. */
 export function markWrappedSlide(slide: {
   period: string;
   slideId: string;
@@ -74,7 +72,6 @@ export function markWrappedExporting(exporting: boolean) {
   update({ exporting });
 }
 
-/** The slideshow closed normally (or its error was already reported). */
 export function clearWrappedMarker() {
   try {
     sessionStorage.removeItem(MARKER_KEY);
@@ -83,10 +80,6 @@ export function clearWrappedMarker() {
   }
 }
 
-/**
- * Watches the open slideshow: notes when the tab is hidden, and reports
- * uncaught errors and rejections that happen while it plays. Returns a cleanup.
- */
 export function watchWrappedSession(): () => void {
   const onVisibility = () => {
     if (document.visibilityState === "hidden") update({ backgrounded: true });
@@ -127,7 +120,6 @@ export function takeCrashedWrappedSession(): Marker | null {
   return marker;
 }
 
-/** Sends a crashed session to PostHog. Returns whether it was sent. */
 export function reportWrappedCrash(marker: Marker): boolean {
   const now = Date.now();
   return Boolean(

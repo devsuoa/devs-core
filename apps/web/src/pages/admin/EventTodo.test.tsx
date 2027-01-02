@@ -56,7 +56,7 @@ function apiByPath(path: string) {
   if (path === "/api/admin/events") return Promise.resolve([event]);
   if (path.endsWith("/todos")) return Promise.resolve([todo]);
   if (path.endsWith("/doc-links")) return Promise.resolve([]);
-  return Promise.resolve(undefined); // no event note yet
+  return Promise.resolve(undefined);
 }
 
 beforeEach(() => {

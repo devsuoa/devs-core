@@ -1,8 +1,8 @@
 import React from "react";
 
 /**
- * A radio or checkbox drawn as a pixel pill, used across the RSVP dialog. The real input stays in
- * the label (visually hidden), so keyboards and screen readers use it as normal.
+ * The real input stays in the label (visually hidden), so keyboards and screen readers use it as
+ * normal.
  */
 export const PixelOption: React.FC<{
   type?: "radio" | "checkbox";
@@ -10,11 +10,8 @@ export const PixelOption: React.FC<{
   id?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-  /** While the dialog is busy: greyed out and ignored. */
   disabled?: boolean;
-  /** Not on offer at all, e.g. bank transfer for an event without it. */
   unavailable?: boolean;
-  /** The tighter size used for the sign-up details. */
   small?: boolean;
   children: React.ReactNode;
 }> = ({ type = "radio", name, id, checked, onChange, disabled, unavailable, small, children }) => (

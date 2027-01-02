@@ -10,7 +10,6 @@ export type AttendeeRow = {
   event_title: string;
   event_date: string | null;
 
-  /** Person for this row (one of the group_emails). */
   member_email: string;
   /** Submitter email for this RSVP; dietary_requirements apply to this person only. */
   rsvp_leader_email: string;
@@ -19,12 +18,10 @@ export type AttendeeRow = {
   member_student_id: number | null;
   member_upi: string | null;
   dietary_requirements: string | null;
-  /** Full group for this RSVP (same on every expanded row). */
   group_emails: string[];
   rsvp_answers: Record<string, string | string[]>;
   /** One flag per RSVP: marking one person present marks their whole group. */
   present: boolean;
-  /** "stripe", "bank_transfer", or null for free events. */
   payment_method: string | null;
   has_payment_proof: boolean;
 };
@@ -37,7 +34,6 @@ type MemberProfile = {
   upi: string | null;
 };
 
-/** One RSVP as GET /api/admin/rsvps returns it. */
 type ApiRsvp = {
   id: string;
   created_at: string;
@@ -107,7 +103,6 @@ export function memberFullName(a: AttendeeRow): string {
   return full.length ? full : "—";
 }
 
-/** Attendees, optionally for one event. Waits until `enabled` (the admin check has passed). */
 export function useEventAttendees(eventIdFilter: string | null, enabled: boolean) {
   const [rows, setRows] = useState<AttendeeRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -173,7 +168,6 @@ export function useEventAttendees(eventIdFilter: string | null, enabled: boolean
       map.get(r.event_id)!.attendees.push(r);
     }
 
-    // Sort events by date desc (nulls last), then title
     const list = Array.from(map.values()).sort((a, b) => {
       const ad = a.event_date ? new Date(a.event_date).getTime() : -Infinity;
       const bd = b.event_date ? new Date(b.event_date).getTime() : -Infinity;
@@ -181,7 +175,6 @@ export function useEventAttendees(eventIdFilter: string | null, enabled: boolean
       return a.title.localeCompare(b.title);
     });
 
-    // Sort attendees per event by name then email
     for (const e of list) {
       e.attendees.sort((x, y) => {
         const xn = memberFullName(x).toLowerCase();
@@ -194,7 +187,6 @@ export function useEventAttendees(eventIdFilter: string | null, enabled: boolean
     return list;
   }, [rows]);
 
-  /** Sets present on every row of one RSVP (its whole group). */
   const setAttendeePresentLocal = (rsvpId: string, present: boolean) => {
     setRows((current) =>
       current.map((row) => (row.rsvp_id === rsvpId ? { ...row, present } : row)),
