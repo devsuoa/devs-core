@@ -14,6 +14,7 @@ What changed on `main`, newest first, grouped by month.
 
 ## January 2027
 
+- 03/01 doc: added a rule to only comment code when it's critical to understanding it, and removed about 1,050 comments that only repeated the code. Changelog lines now start with the date and type, and link the PR and commit. (DV-186)
 - 01/01 chore: pushing a `v*` tag now deploys the database, API and website to production, with the same steps as dev. Only repo admins can create those tags, and merges to `main` still only go to dev. (DV-183, [#47](https://github.com/devsuoa/devs-core/pull/47), [022f37c](https://github.com/devsuoa/devs-core/commit/022f37c))
 
 ## December 2026
